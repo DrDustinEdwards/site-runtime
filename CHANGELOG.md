@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 0.183.4
+
+### Patch Changes
+
+- Foxhound's Strict-Transport-Security adds `preload`, the last requirement for the HSTS preload list.
+
 ## 0.183.3
 
 ### Patch Changes
