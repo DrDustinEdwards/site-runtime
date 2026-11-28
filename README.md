@@ -3191,7 +3191,7 @@ const refusal = authorizeCall(env, caller, SCOPES.write, {
   `unconfigured`, `unreachable` or `malformed`) for a missing binding, origin, token under 32 characters or `require`d
   var, a failed fetch or a body that is not JSON (its `status` then the HTTP status), and returns `{ status, ok, body }` otherwise, so a refusal by the API is
   an answer the server relays verbatim. `anonymous: true` sends no bearer (a public health read).
-- `checkRateLimit` is 30 requests a minute per identity on the family's limiter. A lower `perMinute` (registration's 5)
+- `checkRateLimit` is 300 requests a minute per identity on the family's limiter. A lower `perMinute` (registration's 5)
   is honored and a higher one is not; a missing or failing binding refuses, with `retryAfter` 60. `refuse` is the
   plain-text, `no-store`, `noindex` answer to go with it.
 - `authorizeCall` is the per-call check (rule 12.1): a caller, the administrator (`isAdminUser`) or a well-formed agent
@@ -3265,7 +3265,7 @@ export default adminMcpWorker({
   other than `PUBLIC_ORIGIN`'s, both before the token is read. Then the list-only test key (`probeDoor`), then an agent
   key where `agentKeys: true` (dustinedwards-info's Grok; an admin server is otherwise only its administrator's), then
   the provider. Behind it the door checks the token's audience again, asks `admit` again (default `isAdminUser`), refuses
-  a grant with no scope list, and rate limits by email on `MCP_RATE_LIMIT` (30 a minute, fails closed, a `rate-limited`
+  a grant with no scope list, and rate limits by email on `MCP_RATE_LIMIT` (300 a minute, fails closed, a `rate-limited`
   row). `serve` gets `{ kind: "admin", props, scopes, auth }` (the provider's `ctx.auth`, for a server that hands the
   SDK its `authInfo`), `{ kind: "agent", principal, scopes }` or the probe caller.
 - The provider is bound to `PUBLIC_ORIGIN` + `/mcp` (RFC 8707) with `requiredScopes` both scopes, CIMD on, and DCR

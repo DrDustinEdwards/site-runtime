@@ -46,7 +46,7 @@ export { mcpCacheHints, toolListHash, toolListProblems } from "./mcp-tool-list.m
 // THE DOOR'S RATE LIMIT, on the family's one limiter. Verify with a concurrent burst: a sequential loop straddles the
 // window boundary and refuses nothing.
 
-export const MCP_PER_MINUTE = 30;
+export const MCP_PER_MINUTE = 300;
 
 /**
  * One request by `identity` (`admin:<email>`, `agent:<name>`, `register:<ip>`). A caller may ask for a lower ceiling,
