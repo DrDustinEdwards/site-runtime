@@ -39,7 +39,7 @@
  */
 
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
-import { PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } from "./headers.mjs";
+import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } from "./headers.mjs";
 
 /**
  * `T` with every `reason` key removed, at any depth.
@@ -290,10 +290,10 @@ export const foxhound = {
   id: "foxhound",
   origin: "https://foxhoundapp.com",
   headers: {
+    "Strict-Transport-Security": HSTS_PRELOAD,
     "Referrer-Policy": {
       value: STRICT_ORIGIN,
-      reason:
-        "no-referrer makes browsers send `Origin: null` on same-origin POSTs, which Better Auth refuses (MISSING_OR_NULL_ORIGIN); /api/account/switch also returns the merchant to the page they were on from the Referer.",
+      reason: "Better Auth refuses no-referrer's `Origin: null`; account switch reads the Referer.",
     },
     "Permissions-Policy": {
       value: /* @__PURE__ */ permissionsAllowingSelf(
