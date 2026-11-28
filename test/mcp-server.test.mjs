@@ -15,6 +15,7 @@ import {
   callApi,
   checkRateLimit,
   invokeTool,
+  MCP_PER_MINUTE,
   mcpOriginRefusal,
   mcpScopes,
   outsideResult,
@@ -191,8 +192,8 @@ test("checkRateLimit fails closed for the whole window, and a caller can lower t
     }),
   };
   await checkRateLimit(ns, "register:1.2.3.4", 5);
-  await checkRateLimit(ns, "admin:a@example.com", 500);
-  assert.deepEqual(limits, [5, 30]);
+  await checkRateLimit(ns, "admin:a@example.com", MCP_PER_MINUTE * 2);
+  assert.deepEqual(limits, [5, MCP_PER_MINUTE]);
 });
 
 test("authorizeCall: no caller, not the administrator, a malformed agent, and a write on a read grant are refused; a verified person passes on scope", () => {
