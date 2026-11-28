@@ -290,6 +290,11 @@ export const foxhound = {
   id: "foxhound",
   origin: "https://foxhoundapp.com",
   headers: {
+    "Strict-Transport-Security": {
+      value: "max-age=63072000; includeSubDomains; preload",
+      reason:
+        "foxhoundapp.com is submitted to the HSTS preload list (hstspreload.org): max-age of a year or more, includeSubDomains and preload on every https response, www's redirect included.",
+    },
     "Referrer-Policy": {
       value: STRICT_ORIGIN,
       reason:
