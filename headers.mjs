@@ -65,6 +65,12 @@ export function permissionsAllowingSelf(...features) {
   return [...kept, ...features.map((f) => `${f}=(self)`)].join(", ");
 }
 
+/** The override for a site on the HSTS preload list (hstspreload.org asks for a year or more, includeSubDomains and preload). */
+export const HSTS_PRELOAD = /* @__PURE__ */ Object.freeze({
+  value: "max-age=63072000; includeSubDomains; preload",
+  reason: "The site is on the HSTS preload list.",
+});
+
 /** The override a site that offers passkey sign-in (./sign-in) applies; OSHP's `publickey-credentials-get=()` refuses every passkey. */
 export const PASSKEY_OVERRIDES = /* @__PURE__ */ Object.freeze({
   "Permissions-Policy": /* @__PURE__ */ Object.freeze({
