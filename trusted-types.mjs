@@ -1,30 +1,26 @@
 /**
- * The page's Trusted Types "default" policy, one for every site (W3C Trusted Types; web.dev, "Prevent DOM-based
- * cross-site scripting vulnerabilities with Trusted Types"; Chrome's Modern Web Guidance, trusted-types).
+ * The page's Trusted Types "default" policy, one for every site (W3C Trusted Types).
  *
- * Once a page's policy says `require-trusted-types-for 'script'`, a plain string given to an injection sink (innerHTML,
- * a script's src or text, eval) goes through the "default" policy, and is refused if there is none or it returns
- * nothing. Our own code never relies on it: markup goes in through a named policy (Capsomer's `markup()` and
- * `trustedHtml()`, Enarratio's parser, Turnstile's loader here) or is built as DOM. The default policy is the narrow
- * gate for what a library does that we cannot change:
+ * Once a page's policy says `require-trusted-types-for 'script'`, a plain string given to an injection sink
+ * (innerHTML, a script's src or text, eval) goes through the "default" policy, and is refused if there is none or it
+ * returns nothing. Our own code never relies on it: markup goes in through a named policy or is built as DOM. The
+ * default policy is the narrow gate for what a library does that we cannot change:
  *
- * - HTML: React 19 makes a client-rendered <script> element with `innerHTML = "<script></script>"`
- *   (react-dom-client, createInstance). That exact string passes, and so does any string with no "<", which can make
- *   only text (React Router's JSON-LD on a client navigation, whose "<" is escaped). Anything else is escaped, so it shows as text and
- *   runs nothing, and is reported to the site's own receiver (./csp-report) once per sink and script, so the place can
- *   be fixed. Escaping rather than refusing keeps a page that missed one sink readable instead of breaking it.
- * - Script URLs: same-origin only (the site's own bundles). Any other origin is refused, and the browser reports it.
+ * - HTML: React 19 makes a client-rendered <script> element with `innerHTML = "<script></script>"`. That exact string
+ *   passes, and so does any string with no "<", which can make only text (React Router's JSON-LD on a client
+ *   navigation, whose "<" is escaped). Anything else is escaped, so it shows as text and runs nothing, and is reported
+ *   to the site's own receiver (./csp-report) once per sink and script. Escaping rather than refusing keeps a page that
+ *   missed one sink readable.
+ * - Script URLs: same-origin only. Any other origin is refused, and the browser reports it.
  * - Script text (eval, new Function, a script's text): always refused, and the browser reports it.
- *
  * - Parsing a whole document (DOMParser's parseFromString): escaped like any HTML, except while a page holds
- *   `allowDocumentParsing()`. A parsed document is inert (no browsing context: its scripts never run and it loads
- *   nothing; HTML, "DOMParser"), so only code that later moves its nodes into the page can do harm. A page whose library
- *   must parse markup it fetched, such as an EPUB reader building each chapter's frame, holds it for as long as that
- *   library runs. Nothing else is opened by it.
+ *   `allowDocumentParsing()`. A parsed document is inert (no browsing context: its scripts never run), so only code
+ *   that later moves its nodes into the page can do harm. A page whose library must parse markup it fetched, such as
+ *   an EPUB reader, holds it for as long as that library runs.
  *
  * Call `installTrustedTypes()` first in the client entry, before anything renders. Without Trusted Types in the
- * browser (Firefox before 148, Safari before 26) it does nothing. A page that already has a default policy keeps it.
- * The names a site's Content-Security-Policy lists are TRUSTED_TYPES_NAMES plus any of its own.
+ * browser it does nothing. A page that already has a default policy keeps it. The names a site's
+ * Content-Security-Policy lists are TRUSTED_TYPES_NAMES plus any of its own.
  */
 
 import { CSP_REPORT_PATH } from "./csp.mjs";
@@ -136,12 +132,10 @@ export function defaultRules(report, origin, allowHtml) {
 /**
  * Creates the page's "default" policy. Returns false when the browser has no Trusted Types or the page already has one.
  * @param {{ endpoint?: string, target?: Window, allowHtml?: (html: string, sink: string) => boolean }} [options]
- *   `endpoint`: where escaped strings are reported,
- *   CSP_REPORT_PATH (/csp-report) unless the site's receiver is elsewhere. `target`: the window to give the policy, this
- *   one unless it is a same-origin frame the page builds (a blob: or about:blank frame inherits the page's
- *   Content-Security-Policy, so it needs a default policy of its own); its reports name the frame's page. `allowHtml`:
- *   the markup a library writes that may pass unescaped, matched exactly (a pattern with no room for an attribute or
- *   element of its own), for a frame or page whose library the site cannot change.
+ *   `endpoint`: where escaped strings are reported, CSP_REPORT_PATH unless the site's receiver is elsewhere. `target`:
+ *   the window to give the policy (a blob: or about:blank frame inherits the page's Content-Security-Policy, so it
+ *   needs a default policy of its own). `allowHtml`: the markup a library writes that may pass unescaped, matched
+ *   exactly.
  */
 export function installTrustedTypes({
   endpoint = CSP_REPORT_PATH,

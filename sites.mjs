@@ -1,41 +1,31 @@
 /**
- * The site registry: one entry per live site, holding only where it departs from the bar and why. The header builder
- * (`buildSecurityHeaders({ site })`), the check (`checkSecurityHeaders(headers, { site })`) and the live check
- * (bin/site-runtime-security.mjs) all read it, so a site cannot build one set and be graded against another.
+ * The site registry: one entry per live site, holding only where it departs from the bar and why. The header
+ * builder, the check and the live check (bin/site-runtime-security.mjs) all read it. After a change, run
+ * `node update-sites-values.mjs` (writes sites-values.mjs, which a Worker bundles, and sites-deviations.mjs, which
+ * only the check reads).
  *
- * Change this file, then run `node update-sites-values.mjs` (writes sites-values.mjs, which a Worker bundles, and
- * sites-deviations.mjs, which only the check reads).
- *
- * An entry is filled from the site's own code (the file is named beside it), with the reason that code gives. A
- * deviation an audit marked as a gap is left out on purpose, so the check keeps failing it until the site is fixed:
- * dustinedwards.info's nine-feature Permissions-Policy and one-year HSTS, germomics' wildcard script hosts, and
- * `Cross-Origin-Resource-Policy: cross-origin` on every response (corpFor, ./headers, marks shared media instead).
+ * Entries come from the site's own code (the file is named beside it). A deviation an audit marked as a gap is left
+ * out on purpose, so the check keeps failing it until the site is fixed: dustinedwards.info's nine-feature
+ * Permissions-Policy and one-year HSTS, germomics' wildcard script hosts, and `Cross-Origin-Resource-Policy:
+ * cross-origin` on every response.
  *
  * - `headers`: overrides in buildSecurityHeaders' shape, `{ value, reason }`, `value: null` to send none.
- * - `optIns`: the builder options a check must accept, each `{ value, reason }`: cloudflareWebAnalytics (the edge
- *   injects the beacon, so the policy must let it run), inlineScripts, inlineStyles ('unsafe-inline' on style-src),
- *   formTargets, framedBySameOrigin, baseUriSelf, and passkey (publickey-credentials-get=(self) in the
- *   Permissions-Policy, PASSKEY_OVERRIDES). Some are a promise the check then holds the site to: strictDynamic (C3),
- *   trustedTypes (C7, `true` enforced or "report-only"), denyUnlisted (C9, `true` or "report-only"), integrityPolicy
- *   (S2, "enforce" or "report-only", which buildSecurityHeaders writes), coep (I3, which buildSecurityHeaders writes)
- *   uploads (A3, the path prefix its uploaded files are served under, which the live check samples) and embeds (the
- *   post players of ./embeds: their features in the Permissions-Policy, their origins in frame-src, and coep kept
- *   Report-Only). A "report-only" one is met by the site's Report-Only policy (buildStagedPolicy, ./csp) or header,
- *   whose reports reach the sink (./csp-report).
- * - `deviations`: a checklist item the site does not meet, by item id, with the reason the site's code gives; the
- *   check then reports a warning, not an error. S2, C3, C7, C9 and I3 are graded on every site, so what a site
- *   neither meets nor declines is an error. K1's cookie prefix takes one too, its `value` naming the cookies it
- *   covers. FAMILY_DEVIATIONS holds the items no site can meet.
- * - `aliases`: other origins the same Worker answers for, such as the domain it will move to.
- * - `signIn`: what the live sign-in check (`./sign-in-live.mjs`, area 3) probes beyond the site's own /admin and /mcp:
- *   `admin`, more pages that must be gated (a path on the site or a URL on another host), and `mcp`, MCP servers that
- *   must answer 401 with their sign-in metadata. A declared page or server that does not answer is an error.
- * - `oldSite`: the site's real domain while it still serves the live old site the Worker replaces. A workers.dev
- *   host is noindexed only while it has one (A6, the live check).
- * - `assets`: how the static files reach a reader without the Worker, and the `_headers` site-runtime-headers writes
- *   for them (staticHeaders, ./static-site): `skipWorker`, the patterns `run_worker_first` leaves to the asset server;
- *   `policy`, a static site's one page policy (buildContentSecurityPolicy's options beside the policy opt-ins), with
- *   `reportOrigin` when it reports to another host; and `paths`, the headers a path pattern adds (a cache rule, CORP).
+ * - `optIns`: builder options a check must accept, each `{ value, reason }`. Some are a promise the check then holds
+ *   the site to: strictDynamic (C3), trustedTypes (C7), denyUnlisted (C9), integrityPolicy (S2), coep (I3), uploads
+ *   (A3, the path prefix uploaded files are served under) and embeds (post players: their features in the
+ *   Permissions-Policy, their origins in frame-src, coep kept Report-Only). A "report-only" one is met by the site's
+ *   Report-Only policy or header, whose reports reach the sink (./csp-report).
+ * - `deviations`: a checklist item the site does not meet, by id, with the reason the site's code gives; the check
+ *   then warns instead of failing. S2, C3, C7, C9 and I3 are graded on every site, so what a site neither meets nor
+ *   declines is an error. K1's cookie prefix takes one too, its `value` naming the cookies it covers.
+ * - `aliases`: other origins the same Worker answers for.
+ * - `signIn`: what the live sign-in check probes beyond the site's own /admin and /mcp: `admin`, more pages that
+ *   must be gated, and `mcp`, servers that must answer 401 with sign-in metadata.
+ * - `oldSite`: the real domain while it still serves the live old site the Worker replaces (a workers.dev host is
+ *   noindexed only while it has one, A6).
+ * - `assets`: how static files reach a reader without the Worker, and the `_headers` they get: `skipWorker`
+ *   (`run_worker_first` exclusions), `policy` (a static site's one page policy, with `reportOrigin` when it reports
+ *   to another host) and `paths` (headers a path pattern adds).
  */
 
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
@@ -52,8 +42,7 @@ import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } fro
  */
 
 /**
- * An entry as `./sites` serves it (sites-values.mjs): SiteEntry without its reasons and deviations (only the check
- * reads those, sites-deviations.mjs).
+ * An entry as `./sites` serves it (sites-values.mjs): SiteEntry without its reasons and deviations.
  * @typedef {WithoutReasons<Omit<SiteEntry, "deviations">>} ServedSiteEntry
  */
 
@@ -70,8 +59,7 @@ const beaconManual = (/** @type {string} */ where) => ({
 const passkey = { value: true, reason: "The family sign-in offers a passkey (./sign-in)." };
 const STRICT_ORIGIN = "strict-origin-when-cross-origin";
 
-// A no-JS form post (the sign-in link's confirm page) sends `Origin: null` under no-referrer, which React Router and
-// Better Auth refuse with a 400.
+// A no-JS form post under no-referrer sends `Origin: null`, which React Router and Better Auth refuse with a 400.
 const signInReferrer = {
   value: STRICT_ORIGIN,
   reason:
@@ -209,8 +197,8 @@ const beaconNotStrict = {
     "buildContentSecurityPolicy refuses strictDynamic beside cloudflareWebAnalytics: 'strict-dynamic' makes a browser ignore host sources, and the edge injects the Web Analytics beacon with no nonce, and with an integrity that changes at each Cloudflare release, so neither a nonce nor a hash can let it run.",
 };
 
-// bsw's beacon is the manual one (Cloudflare does not proxy workers.dev), so the automatic beacon's reason does not
-// apply; 'strict-dynamic' still fits neither a shared edge-cached page (no nonce) nor an unpinned beacon (no hash).
+// bsw's beacon is the manual one (workers.dev is not proxied), so the automatic beacon's reason does not apply;
+// 'strict-dynamic' fits neither a shared edge-cached page (no nonce) nor an unpinned beacon (no hash).
 const bswNotStrict = {
   reason:
     "Pages are edge-cached and shared, so a per-request nonce cannot cover them, and a hash admits an external script only with an integrity attribute, which Cloudflare's manual Web Analytics beacon cannot carry (unpinned by design). The policy names /site.js ('self') and the one beacon file exactly, with no wildcard host.",
@@ -238,8 +226,8 @@ const staticPages = (/** @type {string[]} */ patterns, /** @type {string} */ whe
   reason: `run_worker_first leaves them to the asset server (${where}), so they take the set from _headers alone.`,
 });
 
-/* Each entry is its own export, so a Worker that imports one (`import { germomics } from "./sites"`) bundles that
- * entry alone; the calls are marked pure so a bundler can drop the rest. */
+/* Each entry is its own export, so a Worker importing one bundles that entry alone; the calls are marked pure so a
+ * bundler can drop the rest. */
 
 // workers/security-headers.mjs, workers/csp.mjs. COOP is the standard's same-origin: no popup, a full-page Access redirect.
 /** @type {SiteEntry} */

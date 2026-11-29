@@ -8,9 +8,9 @@ const EDIT_FORMATS = new Set(["image/jpeg", "image/png", "image/webp", "image/av
 
 /**
  * One picture edited through the Images binding: turned, mirrored or shrunk, and encoded as `format`. For a site's own
- * writes, not for serving sizes (`respond` does that, from a closed set). Each call is a billed transform.
- * Cloudflare applies `flip` before `rotate`, and turns clockwise. `maxEdge` fits the picture inside a square of that
- * side and never enlarges it. A format alone re-encodes. Options outside these throw before the binding is called.
+ * writes, not for serving sizes (`respond`). Each call is a billed transform. Cloudflare applies `flip` before `rotate`,
+ * and turns clockwise. `maxEdge` fits the picture inside a square of that side and never enlarges it. A format alone
+ * re-encodes. Other options throw before the binding is called.
  * @param {ImagesLike} images the Images binding
  * @param {ReadableStream | ArrayBuffer | ArrayBufferView} input the picture's bytes
  * @param {{ rotate?: 90 | 180 | 270, flip?: "h" | "v" | "hv", maxEdge?: number, format: "image/jpeg" | "image/png" | "image/webp" | "image/avif", quality?: number }} options

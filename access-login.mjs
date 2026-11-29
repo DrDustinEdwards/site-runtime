@@ -1,17 +1,15 @@
 /**
  * The upstream sign-in with Cloudflare Access for SaaS (OIDC), the one login every MCP server in the family uses.
  *
- * The state of a sign-in in flight (the client's request, the PKCE verifier, the nonce) is not kept here. An MCP
- * server keeps it with @cloudflare/workers-oauth-provider's beginUpstream and finishUpstream, which hold it server-side,
- * bind it to the browser by a cookie and spend it once; `newSignIn` makes what goes in it.
+ * The state of a sign-in in flight is not kept here: an MCP server keeps it with @cloudflare/workers-oauth-provider's
+ * beginUpstream and finishUpstream (server-side, bound to the browser by a cookie, spent once); `newSignIn` makes what
+ * goes in it.
  *
- * - Every endpoint derives from the team domain and the SaaS app's client id, as the Access dashboard shows them.
- *   A missing setting keeps the door shut.
- * - PKCE (S256) and an OIDC nonce on every sign-in.
- * - The ID token is verified with WebCrypto against the SaaS app's published keys, so there is no JWT library: RS256
- *   only, the issuer, the audience, expiry and not-before with 60 seconds of skew (Access and Workers clocks are
- *   not the same clock), the nonce, `email_verified` not false, and an email present. A kid not in the cached keys
- *   refetches once, so a key rotation does not lock the door.
+ * Every endpoint derives from the team domain and client id; a missing setting keeps the door shut. PKCE (S256) and an
+ * OIDC nonce on every sign-in. The ID token is verified with WebCrypto against the SaaS app's published keys (no JWT
+ * library): RS256 only, the issuer, the audience, expiry and not-before with 60 seconds of skew (Access and Workers
+ * clocks are not the same clock), the nonce, `email_verified` not false, and an email present. A kid not in the cached
+ * keys refetches once, so a key rotation does not lock the door.
  *
  * Who is admitted is the caller's: the email comes back, and the caller compares it with its administrator.
  */
@@ -19,9 +17,6 @@
 import { base64url, fromBase64url, fromBase64urlText, sha256 } from "./encoding.mjs";
 
 /**
- * The upstream sign-in with Cloudflare Access for SaaS (OIDC), the one login every MCP server in the family uses.
- * The state of a sign-in in flight is kept by the caller, with
- * @cloudflare/workers-oauth-provider's beginUpstream and finishUpstream.
  * @typedef {object} AccessEnv
  * @property {string} [ACCESS_TEAM_DOMAIN] https://<team>.cloudflareaccess.com
  * @property {string} [ACCESS_SAAS_CLIENT_ID]
@@ -66,9 +61,8 @@ const KEYS_TIMEOUT_MS = 5_000;
 const MAX_NAME = 80;
 
 /**
- * The SaaS app's endpoints, or null while any setting is missing. ACCESS_TEAM_DOMAIN is the team domain as the
- * dashboard shows it, https://<team>.cloudflareaccess.com (the scheme and a trailing slash are optional); null for any
- * other host.
+ * The SaaS app's endpoints, or null while any setting is missing or ACCESS_TEAM_DOMAIN is not an
+ * https://<team>.cloudflareaccess.com host (the scheme and a trailing slash are optional).
  * @param {{ ACCESS_TEAM_DOMAIN?: string, ACCESS_SAAS_CLIENT_ID?: string, ACCESS_SAAS_CLIENT_SECRET?: string }} env
  */
 export function accessSaas(env) {
@@ -125,8 +119,7 @@ export async function authorizationUrl(saas, input) {
 /** @typedef {(kid: string, fresh: boolean) => Promise<Jwk | undefined>} KeySource */
 
 /**
- * How long a fetched key set is trusted without a refetch: an hour, for this module's keys and ./access's. Access
- * rotates its signing keys and drops the old one after a window; without a limit an isolate that stays warm would keep
+ * How long a fetched key set is trusted without a refetch: an hour. Without a limit a warm isolate would keep
  * accepting a key Access has retired (ASVS 9.1.1 and 9.1.3: tokens are checked against the issuer's current keys).
  */
 export const KEYS_MAX_AGE_MS = 60 * 60 * 1000;
@@ -139,26 +132,40 @@ export function forgetKeys() {
   cachedKeys.clear();
 }
 
+/** How long an unknown kid waits before it may refetch the keys again, so a forged kid cannot hammer the endpoint. */
+export const REFETCH_COOLDOWN_MS = 30_000;
+
 /**
- * The keys at a JWKS URL, cached per isolate for up to KEYS_MAX_AGE_MS; `fresh` refetches.
- * @param {string} jwksUrl @returns {KeySource}
+ * The keys at a JWKS URL, cached per isolate for up to KEYS_MAX_AGE_MS. A kid not in the cache refetches, at most once
+ * per REFETCH_COOLDOWN_MS. A fetch that fails, times out (KEYS_TIMEOUT_MS) or brings no key list finds no key, or
+ * THROWS with `strict`, so an outage reads as an outage.
+ * @param {string} jwksUrl
+ * @param {{ strict?: boolean }} [options]
+ * @returns {KeySource}
  */
-export function remoteKeys(jwksUrl) {
+export function remoteKeys(jwksUrl, { strict = false } = {}) {
   return async (kid, fresh) => {
-    const entry = cachedKeys.get(jwksUrl);
-    let keys =
-      fresh || !entry || Date.now() - entry.fetchedAt >= KEYS_MAX_AGE_MS ? undefined : entry.keys;
-    if (!keys) {
-      const response = await fetch(jwksUrl, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(KEYS_TIMEOUT_MS),
-      });
-      if (!response.ok) return undefined;
-      const body = /** @type {{ keys?: Jwk[] }} */ (await response.json().catch(() => ({})));
-      keys = Array.isArray(body.keys) ? body.keys : [];
-      cachedKeys.set(jwksUrl, { keys, fetchedAt: Date.now() });
+    let entry = cachedKeys.get(jwksUrl);
+    const age = entry ? Date.now() - entry.fetchedAt : Infinity;
+    if (age >= KEYS_MAX_AGE_MS || (fresh && age >= REFETCH_COOLDOWN_MS)) {
+      /** @type {unknown} */
+      let keys;
+      try {
+        const response = await fetch(jwksUrl, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(KEYS_TIMEOUT_MS),
+        });
+        if (!response.ok) throw new Error(`the keys at ${jwksUrl} answered ${response.status}`);
+        keys = /** @type {{ keys?: unknown }} */ (await response.json().catch(() => ({}))).keys;
+        if (!Array.isArray(keys)) throw new Error(`the keys at ${jwksUrl} are not a key set`);
+      } catch (error) {
+        if (strict) throw error;
+        return undefined;
+      }
+      entry = { keys: /** @type {Jwk[]} */ (keys), fetchedAt: Date.now() };
+      cachedKeys.set(jwksUrl, entry);
     }
-    return keys.find((key) => key.kid === kid);
+    return entry?.keys.find((key) => key.kid === kid);
   };
 }
 
@@ -166,10 +173,7 @@ export function remoteKeys(jwksUrl) {
  * The family's one JWT check, with the reason for a refusal: RS256 only (the algorithm is pinned here, never taken
  * from the token, so `alg: none` and HMAC-with-the-public-key fail), signed by one of `keys`, issued by `issuer`
  * exactly, for `audience` (a string or one entry of an array), with an `exp`, and in date with 60 seconds of skew. A
- * kid not in the cached set refetches once. Both this module's ID token and `./access`'s request token use it.
- *
- * Only a fault in the token is a refusal. A key source that throws (`./access` throws when the keys cannot be fetched)
- * is not caught: an outage reads as an outage.
+ * key source that throws is not caught: an outage reads as an outage.
  * @param {string} token
  * @param {KeySource} keys
  * @param {{ issuer: string, audience: string, now?: number }} expect `now` in epoch milliseconds, for a test's clock
@@ -244,10 +248,9 @@ export async function verifyIdToken(token, keys, expect) {
 }
 
 /**
- * Exchanges Access's code for tokens and verifies the ID token: signed by the SaaS app's keys, issued by it, for this
- * client, carrying this sign-in's nonce, and naming an email that is not marked unverified. Anything else is a
- * refusal with a reason a log can carry; no token or secret is in it.
- * The exchange is bounded, so a hung token endpoint does not hold the sign-in.
+ * Exchanges Access's code for tokens and verifies the ID token (signature, issuer, client, this sign-in's nonce, an
+ * email not marked unverified). A refusal carries a reason a log can carry; no token or secret is in it. The exchange
+ * is bounded, so a hung token endpoint does not hold the sign-in.
  * @param {AccessSaas} saas
  * @param {{ code: string, redirectUri: string, verifier: string, nonce: string, now?: number }} input `now` in epoch ms, for a test's clock
  * @param {KeySource} [keys]

@@ -33,8 +33,8 @@ export const postToHandler = (auth, request, path, headers, body) =>
 
 /**
  * The headers Better Auth's handler is handed for a signed-out POST: the origin it checks, the address its limiter
- * counts and the user agent; and, for a typed code, the one cookie that says this browser asked for it (CODE_COOKIE,
- * under any prefix), never the browser's other cookies.
+ * counts and the user agent; for a typed code, the one cookie that says this browser asked for it (CODE_COOKIE, under
+ * any prefix), never the browser's other cookies.
  * @param {Request} request
  * @param {{ codeCookie?: boolean }} [options]
  */

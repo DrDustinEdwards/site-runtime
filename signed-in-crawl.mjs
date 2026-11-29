@@ -1,5 +1,6 @@
 import { checkSecurityHeaders } from "./check.mjs";
 import { siteForOrigin } from "./sites-values.mjs";
+import { textResponse } from "./http.mjs";
 import { errorMessage } from "./log.mjs";
 
 /**
@@ -27,17 +28,16 @@ import { errorMessage } from "./log.mjs";
  */
 
 // THE SIGNED-IN CRAWL. A stranger's live check (bin/site-runtime-security.mjs) sees only the sign-in redirect of an app
-// behind a sign-in. An app grades the pages behind it itself, where the credential already lives, and publishes the
-// result as a report devkit's scoreboard reads (devkit live/areas.json, the reported check "signed-in-security"; GitHub
-// never holds the credential). Capsid's Portal and Carrel's Desk run it.
+// behind a sign-in, so the app grades the pages behind it itself, where the credential lives, and publishes the result
+// as a report devkit's scoreboard reads (reported check "signed-in-security"; GitHub never holds the credential).
 //
-// `crawlApp` asks the app's own fetch (in-process, or over the network) for its pages with whatever headers sign it in,
-// grades each response with checkSecurityHeaders against the app's registry entry, and grades the first same-origin
-// script a page names and each JSON read. On JSON actions it probes R4: a text/plain and a form body must get 415, so a
-// cross-site form never reaches the action as a simple request. Every cross-origin subresource a page names is a
-// warning (what COEP or default-src 'none' would have to allow). A page without Cache-Control no-transform is an error:
-// Cloudflare would inject the Web Analytics beacon into it. A crawl that never got past the sign-in is "error",
-// never a pass. Findings name a URL, a status and an item; never a page body, a cookie or a token.
+// `crawlApp` asks the app's own fetch for its pages with whatever headers sign it in, grades each response with
+// checkSecurityHeaders against the app's registry entry, and grades the first same-origin script a page names and each
+// JSON read. On JSON actions it probes R4: a text/plain and a form body must get 415, so a cross-site form never
+// reaches the action as a simple request. Every cross-origin subresource a page names is a warning. A page without
+// Cache-Control no-transform is an error: Cloudflare would inject the Web Analytics beacon into it. A crawl that never
+// got past the sign-in is "error", never a pass. Findings name a URL, a status and an item; never a page body, a
+// cookie or a token.
 
 export const SIGNED_IN_CHECK = "signed-in-security";
 export const SIGNED_IN_REPORT_PATH = "/reports/signed-in-security.json";
@@ -231,13 +231,6 @@ export function signedInSummary(report) {
 /** The stored report as GET SIGNED_IN_REPORT_PATH serves it, or a 404 before the first run. Public: findings only.
  *  @param {string | null | undefined} body */
 export function signedInReportResponse(body) {
-  if (!body)
-    return new Response("No report yet.", {
-      status: 404,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
-  return new Response(body, {
-    status: 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
-  });
+  if (!body) return textResponse("No report yet.", 404);
+  return textResponse(body, 200, { "Content-Type": "application/json; charset=utf-8" });
 }

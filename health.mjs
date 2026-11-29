@@ -1,31 +1,22 @@
 /**
- * The /health response for uptime monitors and the Capsid console, in the shape of the IETF health check draft
- * (draft-inadarei-api-health-check-06): `application/health+json` with `status` "pass", "warn" or "fail". Unauthenticated,
- * so the body carries only each check's name, status and a short scrubbed detail, the backup's status, the deployed
- * commit when given and the time. Never cached, never indexed.
+ * The /health response for uptime monitors and the Capsid console, in the shape of draft-inadarei-api-health-check-06:
+ * `application/health+json` with `status` "pass", "warn" or "fail". Unauthenticated, so the body carries only each
+ * check's name, status and a short scrubbed detail, the backup's status, the deployed commit and the time. Never
+ * cached, never indexed.
  *
- * Every check has a level. A failed "fail" check (the database `ping`, by default any site check) makes the status
- * fail and the response 503; a failed "warn" check (a stale backup, a cron that stopped, content drift) makes it warn
- * and leaves it 200, because the site is up. `ok` is `status !== "fail"`: true while the site is up, so a keyword
- * monitor reading `ok` pages only for an outage, and a warning shows in `status` and the checks.
+ * A failed "fail" check (the database `ping`, by default any site check) makes the status fail and the response 503;
+ * a failed "warn" check makes it warn and leaves it 200. `ok` is `status !== "fail"`.
  *
- * A check may also be an alert (`alert: true`): its failure says someone should look now, though the site is up, so
- * its level stays warn (the response stays 200 and `ok` true, so devkit's worker-deploy never rolls a deploy back for
- * it) and its result carries `alert: true`, which a watcher keys on to raise a finding and mail a person. `alerts`
- * names the failing ones. The sign-in spike check is one.
+ * An alert check (`alert: true`) stays level warn, so devkit's worker-deploy never rolls a deploy back for it, but its
+ * result carries `alert: true`, which a watcher keys on to mail a person; `alerts` names the failing ones.
  *
- * Each check is raced against `checkTimeoutMs`, so a binding that hangs fails its check instead of holding /health.
- *
- * The backup read is kept for `backupTtlMs` (an hour by default) in the data center's Cache API, so every isolate
- * there shares it. This route is public and polled all day; the dump runs once a day and the warning threshold is a
- * day long, so an answer an hour old loses nothing. It is not module state: isolates are many and short-lived
- * (developers.cloudflare.com/workers/best-practices/workers-best-practices/, "Do not store request-scoped state in
- * global scope"). The Cache API is per data center, not global (developers.cloudflare.com/workers/runtime-apis/cache/),
- * and Capsid's watcher reaches each site from a dozen data centers an hour (its cron runs somewhere new each tick), so
- * the hold alone left each site reading its bucket about once per data center. That is why the read itself must be
- * cheap: d1-dump 0.13.0's backupHealth reads a pointer object with two gets (R2 Class B) instead of listing the bucket
- * (Class A, developers.cloudflare.com/r2/pricing/). Where `caches` does not exist (Node tests, a workers.dev address,
- * where only custom domains get functional cache operations) or `backupTtlMs` is 0, every request reads.
+ * Each check is raced against `checkTimeoutMs`. The backup read is kept for `backupTtlMs` (an hour by default) in the
+ * data center's Cache API, not module state (isolates are many and short-lived:
+ * developers.cloudflare.com/workers/best-practices/workers-best-practices/). The Cache API is per data center
+ * (developers.cloudflare.com/workers/runtime-apis/cache/), so the read itself must be cheap: backupHealth reads a
+ * pointer object with two gets (R2 Class B) instead of listing the bucket (Class A,
+ * developers.cloudflare.com/r2/pricing/). Where `caches` does not exist (Node tests, workers.dev) or `backupTtlMs` is
+ * 0, every request reads.
  */
 
 import { cronCheck } from "./cron.mjs";
@@ -44,19 +35,17 @@ import { withTimeout } from "./time.mjs";
 /** The longest `detail` a check reports. */
 export const CHECK_DETAIL_MAX = 200;
 
-// The key r2Check and kvCheck read: what comes back does not matter, only that the binding answers.
 const PROBE_KEY = "health-check";
 
 // A cache key must be a URL; nothing is fetched from it. The deployed commit is part of it: Workers on one zone or one
-// workers.dev account share a data center's cache, so a bare key made bsw answer with txasm's backup.
+// workers.dev account share a data center's cache.
 const backupCacheKey = (/** @type {string} */ sha) =>
   `https://health.site-runtime.invalid/backup/${encodeURIComponent(sha)}`;
 const DEFAULT_BACKUP_TTL_MS = 60 * 60_000;
 
 /**
  * The kept backup status, or the result of `read`, which is then kept for `ttlMs`. A cache that is missing or throws
- * is a miss, never a failure: the status is still read. Without a `sha` there is nothing site-specific to key on, so it
- * is read every time.
+ * is a miss. Without a `sha` it is read every time.
  * @param {() => Promise<unknown>} read
  * @param {number} ttlMs
  * @param {string | undefined} sha
@@ -68,9 +57,7 @@ async function keptBackup(read, ttlMs, sha, cache) {
   try {
     const hit = await cache.match(key);
     if (hit) return await hit.json();
-  } catch {
-    // An unreadable entry is a miss.
-  }
+  } catch {}
   const value = await read();
   try {
     await cache.put(
@@ -82,9 +69,7 @@ async function keptBackup(read, ttlMs, sha, cache) {
         },
       }),
     );
-  } catch {
-    // A failed write costs one more read.
-  }
+  } catch {}
   return value;
 }
 
@@ -133,7 +118,6 @@ export async function healthResponse({
       ? "warn"
       : "pass";
   const alerts = results.filter((r) => r.alert).map((r) => r.name);
-  // JSON.stringify leaves out an undefined value, so a field that does not apply is undefined, not a spread.
   const body = {
     status,
     ok: status !== "fail",
@@ -156,8 +140,7 @@ export async function healthResponse({
 
 /**
  * The /health every site with a D1 database answers: `healthResponse` with `ping` on `env.DB`, `sha` from DEPLOY_SHA,
- * and the "cron" check over `jobs` since the deploy, after the site's own `checks`. `jobs` may be a function (sync or
- * async) for a site whose registered jobs depend on its database, such as ones its settings switch off.
+ * and the "cron" check over `jobs` (which may be a function) after the site's own `checks`.
  * @param {{ DB: { prepare(sql: string): { first(): Promise<unknown> } } }} env
  * @param {{ backup?: () => Promise<unknown>, checks?: HealthCheck[], jobs: CronJobs | (() => CronJobs | Promise<CronJobs>) }} site
  * @returns {Promise<Response>}
@@ -185,9 +168,8 @@ export function siteHealthResponse(env, { backup, checks = [], jobs }) {
 
 /**
  * Runs one check against the timeout. It fails when `run` throws, rejects, times out, resolves `false` or resolves
- * `{ ok: false, detail? }`; a failed "fail" check is logged as `health_check_failed`. An alert check raises its alert
- * (`health_alert`, `alert: true`) only when it ran and measured a failure; one that threw or timed out is its level with
- * the detail "could not run: ...", logged as the warning `health_check_unavailable`.
+ * `{ ok: false, detail? }`. An alert check raises its alert only when it measured a failure; one that threw or timed
+ * out is a warning, `health_check_unavailable`.
  * @param {HealthCheck} check
  * @param {number} timeoutMs
  * @returns {Promise<CheckResult>}
@@ -196,8 +178,8 @@ async function runCheck({ name, level = "fail", alert = false, run }, timeoutMs)
   /** @type {string | undefined} */
   let detail;
   let failed = false;
-  // An alert reports what it measured. One that threw or timed out measured nothing (the database stalling, which the
-  // db check reports), so it is a warning that it could not run, never an alert that pages a person.
+  // One that threw or timed out measured nothing, so it is a warning that it could not run, never an alert that pages
+  // a person.
   let ran = true;
   try {
     const value = await withTimeout(Promise.resolve().then(run), timeoutMs);
@@ -253,9 +235,8 @@ export function kvCheck(name, kv) {
 }
 
 /**
- * A check that no cache purge is outstanding: `recordPurge` (edge-cache) keeps the last failed purge in KV until one
- * succeeds, so pages that may be stale show here. Level warn. The detail names only the time, since the reason can
- * name a draft.
+ * A check that no cache purge is outstanding: `recordPurge` keeps the last failed purge in KV until one succeeds.
+ * Level warn. The detail names only the time, since the reason can name a draft.
  * @param {{ get(key: string): Promise<string | null> }} kv
  * @returns {HealthCheck}
  */
@@ -282,10 +263,10 @@ const aiOutcomeKey = (/** @type {string} */ feature) => `ai-outcome:${feature}`;
 const AI_OUTCOME_TTL_SECONDS = 24 * 60 * 60;
 
 /**
- * Keeps whether an AI feature's last real call worked, for `aiOutcomeCheck`. A failure is kept (with the reason kind
- * and the time) until a call succeeds, except `aborted` (a reader leaving a stream), which changes nothing; a success deletes it, after a read, so a healthy feature costs no KV writes. It
- * runs no model and never throws, so a broken KV can never fail the answer a reader is waiting on. `result` is a
- * `./anthropic` `onResult` record (`ok`, `kind`), or `{ ok, kind }` from a caller of any other model.
+ * Keeps whether an AI feature's last real call worked, for `aiOutcomeCheck`. A failure is kept until a call succeeds,
+ * except `aborted` (a reader leaving a stream); a success deletes it after a read, so a healthy feature costs no KV
+ * writes. It never throws, so a broken KV cannot fail the answer a reader is waiting on. `result` is an `onResult`
+ * record (`ok`, `kind`) or `{ ok, kind }`.
  * @param {{ get(key: string): Promise<string | null>, put(key: string, value: string, options?: { expirationTtl?: number }): Promise<unknown>, delete(key: string): Promise<unknown> } | undefined} kv
  * @param {string} feature "ask", "companion", "alt-text"
  * @param {{ ok: boolean, kind?: string | null }} result
@@ -294,7 +275,6 @@ const AI_OUTCOME_TTL_SECONDS = 24 * 60 * 60;
 export async function recordAiOutcome(kv, feature, result, log = console.error) {
   if (!kv) return;
   try {
-    // A reader who leaves a stream early is not the feature failing: leave the record as it was.
     if (result.kind === "aborted") return;
     const key = aiOutcomeKey(feature);
     if (result.ok) {
@@ -313,10 +293,8 @@ export async function recordAiOutcome(kv, feature, result, log = console.error) 
 }
 
 /**
- * A check that an AI feature's last real call worked: `recordAiOutcome` keeps the last failure in KV until a call
- * succeeds (or a day passes), so a feature that fails every call (a spend cap, a revoked key, a removed model) shows
- * here while its bindings still look fine. It runs no model: every call is billed. Level warn. The detail names the
- * kind and time only, never the provider's message.
+ * A check that an AI feature's last real call worked, from the failure `recordAiOutcome` keeps. It runs no model:
+ * every call is billed. Level warn. The detail names the kind and time only, never the provider's message.
  * @param {string} feature the name given to `recordAiOutcome`; the check is named `ai-<feature>`
  * @param {{ get(key: string): Promise<string | null> }} kv
  * @returns {HealthCheck}
@@ -338,10 +316,9 @@ export function aiOutcomeCheck(feature, kv) {
 }
 
 /**
- * The spike alert for sign-in (F3): a check that fails when, in the last `windowMinutes`, failed sign-ins or sign-in
- * mails passed their ceiling, read from `./sign-in`'s `auth_events` table (`eventsDb`). Level warn, so the site stays
- * up and a deploy is never rolled back for it, and an alert (`alert: true` on its result, and in `alerts`), so the
- * watcher mails a person. The detail gives the counts, never an address.
+ * The sign-in spike alert: fails when, in the last `windowMinutes`, failed sign-ins or sign-in mails passed their
+ * ceiling, read from the `auth_events` table (`eventsDb`). Level warn and an alert. The detail gives counts, never an
+ * address.
  * @param {import("./sign-in-account.mjs").D1Like} db
  * @param {{ windowMinutes?: number, failures?: number, mails?: number, now?: () => number }} [limits]
  * @returns {HealthCheck}
@@ -374,8 +351,7 @@ const PROBE_GIF = /* @__PURE__ */ Uint8Array.from(
 );
 
 /**
- * A check that the Images binding answers: `info` on a 1 x 1 GIF, which reads the image's header and transforms
- * nothing. Level warn, so a broken resize path shows without taking the site to 503.
+ * A check that the Images binding answers: `info` on a 1 x 1 GIF, which transforms nothing. Level warn.
  * @param {string} name
  * @param {{ info(stream: ReadableStream<Uint8Array>): Promise<unknown> }} images
  * @returns {HealthCheck}
@@ -389,8 +365,8 @@ export function imagesCheck(name, images) {
 }
 
 /**
- * A check that a Durable Object namespace is bound and can mint an id (`idFromName`, no request to an object, which
- * would wake one and bill it). Level warn.
+ * A check that a Durable Object namespace is bound and can mint an id (`idFromName`; a request would wake and bill an
+ * object). Level warn.
  * @param {string} name
  * @param {{ idFromName(name: string): unknown } | undefined} namespace
  * @returns {HealthCheck}
@@ -456,17 +432,15 @@ function bindingCheck(name, present) {
   };
 }
 
-// isDatabaseDown lives in ./log (cron reads it too, and ./cron cannot import this module).
 export { isDatabaseDown };
 
 /** The statusText Capsomer's ErrorPage reads to say the database is down. */
 export const DATABASE_DOWN_STATUS_TEXT = "Database unavailable";
 
 /**
- * Turns a database-down error into the 503 a React Router loader throws, so the error page says the site's data is
- * briefly unavailable instead of "Something went wrong", and the reader is told to try again (Retry-After 60). A thrown
- * Response reaches the client's error boundary intact, where a thrown Error is replaced by a generic one in production.
- * Any other error is returned unchanged: `catch (error) { throw databaseDown(error); }`.
+ * Turns a database-down error into the 503 a React Router loader throws, with Retry-After 60. A thrown Response
+ * reaches the client's error boundary intact, where a thrown Error is replaced by a generic one in production. Any
+ * other error is returned unchanged.
  * @param {unknown} error
  * @returns {unknown}
  */

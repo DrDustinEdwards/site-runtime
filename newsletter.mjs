@@ -1,16 +1,15 @@
 /**
- * Newsletter signup with double opt-in, from Germomics (app/lib/newsletter.server.ts). A signup is only a request: the
- * address stays pending (never sent the newsletter) until its owner opens the signed link mailed to it, and a signup
- * for an address that unsubscribed does not resubscribe it without that confirmation either, so nobody can put someone
- * else's address on the list or undo their opt-out (CAN-SPAM, GDPR consent).
+ * Newsletter signup with double opt-in. A signup is only a request: the address stays pending until its owner opens
+ * the signed link mailed to it, and a signup for an unsubscribed address does not resubscribe it without that
+ * confirmation either, so nobody can put someone else's address on the list or undo their opt-out (CAN-SPAM, GDPR
+ * consent).
  *
  * The link is the signed token (./signed-token) over `{ p, e, at }`: `at` is the row's `confirm_sent_at`, which the
  * confirmation must match and then clears, so a link works once, an older link stops working when a newer one is sent,
  * and a used link cannot resubscribe the address after a later unsubscribe.
  *
- * What a site brings: the store (four functions over its `subscribers` table, SUBSCRIBERS_SQL), the keys, the mail
- * (it renders it, in its own words), and the routes. Opening a link only reads (`check`, the page's GET: mail scanners
- * open every link); the change happens on the POST (`confirm`).
+ * A site brings the store (SUBSCRIBERS_SQL), the keys, the mail and the routes. Opening a link only reads (`check`:
+ * mail scanners open every link); the change happens on the POST (`confirm`).
  */
 
 import { readSignedToken, signToken } from "./signed-token.mjs";
@@ -61,13 +60,11 @@ const PURPOSE = "subscribe";
  *   linkPath?: string,
  *   confirmDays?: number,
  *   resendMs?: number,
- * }} options `store.upsertPending` inserts a pending row with a fresh unsubscribe token or, for one that exists,
- *   changes only `confirm_sent_at` (a pending row stays pending, an unsubscribed one stays unsubscribed); `confirm`
- *   sets confirmed and consented to `at`, clears the unsubscribe and `confirm_sent_at`, only where `confirm_sent_at`
- *   still equals the link's, and answers whether a row changed; `unsubscribe` sets `unsubscribed_at` on the row with
- *   that token. `send` answers whether the mail went. `origin` and `linkPath` (default `/subscribe/confirm`) make
- *   the link; `confirmDays` (default 7) is how long it works; `resendMs` (default 10 minutes) is the one mail per
- *   address in that window, so the form cannot flood someone's inbox.
+ * }} options `store.upsertPending` inserts a pending row with a fresh unsubscribe token or, for an existing one,
+ *   changes only `confirm_sent_at`; `confirm` acts only where `confirm_sent_at` still equals the link's; `send`
+ *   answers whether the mail went. `origin` and `linkPath` (default `/subscribe/confirm`) make the link; `confirmDays`
+ *   (default 7) is how long it works; `resendMs` (default 10 minutes) is the one mail per address in that window, so
+ *   the form cannot flood someone's inbox.
  */
 export function newsletter({
   store,
@@ -116,7 +113,7 @@ export function newsletter({
     /**
      * Ask for `email` to join: mail it a confirmation link. "sent" also answers an address already on the list or one
      * mailed in the last few minutes (no mail goes; the page says the same either way, so it reveals nothing).
-     * "unavailable" is no key, or a mail that did not go (the send time is undone, so the person can try at once).
+     * "unavailable" is no key, or a mail that did not go (the send time is undone).
      * @param {string} email trimmed and lowercased here, so a change of case is the same row and the same window
      * @param {Date} [now]
      * @returns {Promise<"sent" | "unavailable">}

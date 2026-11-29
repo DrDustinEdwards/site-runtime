@@ -2,30 +2,26 @@
  * A site's scheduled jobs, run so that one failure never stops the next, with each job's last start, success and
  * failure in the site's D1 (`cron_runs`), so /health can say when a cron failed or stopped.
  *
- * - Each job runs in turn, isolated: a throw is caught, logged (`cron_job_failed`) and stored in `last_error`,
- *   scrubbed and cut to CRON_ERROR_MAX characters. A success logs `cron_job_ok`.
- * - Each job is raced against its timeout (`timeoutMs` on the job, else runJobs' `timeoutMs`, CRON_TIMEOUT_MS by
- *   default): past it the job is recorded failed ("timed out after N ms"), its signal aborted, and the next job
- *   starts. A job with `holdOnTimeout` (holding a lock, or moving money) is recorded failed the same way, but the
- *   runner waits for it to end before the next job, and its late end records no success: a money write is never cut
- *   in half.
+ * - Each job is isolated: a throw is caught, logged (`cron_job_failed`) and stored in `last_error`, scrubbed and cut
+ *   to CRON_ERROR_MAX characters.
+ * - Each job is raced against its timeout (`timeoutMs` on the job, else runJobs' option, CRON_TIMEOUT_MS by
+ *   default): past it the job is recorded failed, its signal aborted, and the next job starts. A job with
+ *   `holdOnTimeout` (holding a lock, or moving money) is recorded failed the same way, but the runner waits for it
+ *   to end before the next job, and its late end records no success: a money write is never cut in half.
  * - A job resolving to CRON_SKIPPED (its own gate said not now) is logged `cron_job_skipped`, with no success.
- * - A failed write to `cron_runs` is logged (`cron_run_write_failed`) and the job still runs.
- * - After the last job, if any failed, `runJobs` throws one Error naming them, so Cloudflare marks the invocation failed.
- * - RUN NOW: runJobNow runs one job by name through the same path, and runJobTool serves it as the operator tool
- *   `run_job`, so a job is never run by hand through a second copy of its work. A job marked
- *   `backup` is one Capsid Admin's back up now runs.
- * - HISTORY (opt in, `runJobs(db, jobs, { history })`): each run that came to something is also appended to
- *   `cron_run_log` (CRON_LOG_SQL), the newest few kept per job (trimmed about hourly for a job that runs more often). A job may resolve `{ outcome: "ok" | "refused" |
- *   "skipped", reason }`: `ok` records the reason, `refused` records a failure without throwing, `skipped` records
- *   nothing. readCronRuns reads the runs back and cronStates decides each job's flag (failing, quiet, never).
- * - EVENT JOBS: `everyMinutes: null` is a job whose runs come and go with the work. It has no stale window, so it
- *   is flagged only by a failure inside the last day.
- * - LEASE (`lock`, a CronLock namespace, ./cron-lock): each job runs under its own lease, so two firings of one job never
- *   run at once; a held lease is a skip.
- * - `cronCheck` is the /health check (level warn) that fails when a job's last run failed, its last success is older
- *   than its interval plus a grace (the larger of 10 minutes and a tenth of the interval), or, given the site's
- *   jobs, a job has never run.
+ * - A failed write to `cron_runs` is logged and the job still runs.
+ * - After the last job, if any failed, `runJobs` throws one Error naming them, so Cloudflare marks the invocation
+ *   failed.
+ * - `runJobNow` and `runJobTool` run one job by name through the same path. A job marked `backup` is one Capsid
+ *   Admin's back up now runs.
+ * - History (opt in, `{ history }`): each run that came to something is appended to `cron_run_log`, the newest few
+ *   kept per job. A job may resolve `{ outcome: "ok" | "refused" | "skipped", reason }`: `refused` records a failure
+ *   without throwing, `skipped` records nothing.
+ * - Event jobs (`everyMinutes: null`) have no stale window; only a failure inside the last day flags them.
+ * - Lease (`lock`, a CronLock namespace): each job runs under its own lease, so two firings never overlap; a held
+ *   lease is a skip.
+ * - `cronCheck` is the /health check (level warn): a job's last run failed, its last success is older than its
+ *   interval plus a grace (the larger of 10 minutes and a tenth of the interval), or a listed job has never run.
  */
 
 import { isDatabaseDown, logEvent, scrubText } from "./log.mjs";
@@ -49,7 +45,7 @@ export {
  */
 
 /**
- * What cronFindings and cronCheck read: the grace, the site's own list of jobs, when it was deployed, the clock.
+ * What cronFindings and cronCheck read.
  * @typedef {object} CronFindingsOptions
  * @property {number | ((everyMinutes: number) => number)} [graceMinutes] Minutes past a job's interval, or a function of the interval in minutes.
  * @property {Array<{ name: string; everyMinutes: number | null }>} [jobs]
@@ -120,7 +116,7 @@ function oneLine(text) {
 }
 
 /**
- * What a run resolved to, once history is on: `{ outcome, reason }` from a job that says what it did, else a plain ok.
+ * What a run resolved to once history is on: `{ outcome, reason }` from a job that says what it did, else a plain ok.
  * @param {unknown} value
  * @returns {{ outcome: "ok" | "refused" | "skipped", reason: string, told: boolean }} `told`: the job said it itself
  */
@@ -135,9 +131,9 @@ function verdictOf(value) {
 }
 
 /**
- * Whether this run also trims its job's history. The trim reads every row the job has kept, so a job that runs more
- * than once an hour trims on the one run that starts in the first `every` minutes of the hour (about once an hour,
- * the table holding a few rows over `keep` meanwhile); an hourly or rarer job, and an event job, trims on every run.
+ * Whether this run also trims its job's history. The trim reads every row the job kept, so a job that runs more than
+ * hourly trims only on the run that starts in the first `every` minutes of the hour; an hourly or rarer job, and an
+ * event job, trims on every run.
  * @param {number} startedAt epoch ms
  * @param {number} every minutes, 0 for an event job
  */
@@ -158,7 +154,7 @@ function historyOf(history) {
 
 /**
  * The writer runJob records through: `db` resolved once, on the first write, so a missing binding is logged and the
- * job still runs. Null records nothing (a Worker with no D1): the log lines still go out.
+ * job still runs. Null records nothing.
  * @param {D1Like | (() => D1Like) | null} db
  * @returns {(sql: string, ...values: unknown[]) => Promise<void>}
  */
@@ -218,7 +214,7 @@ async function runOne(
   const every = everyMinutes ?? 0;
   await write(STARTED, name, every, started);
   /**
-   * The history row and its bounded prune, when history is on.
+   * The history row and its bounded prune.
    * @param {number} at
    * @param {string} outcome
    * @param {string} reason
@@ -296,7 +292,7 @@ async function runOne(
 
 /**
  * Runs `jobs` in turn, each isolated, recording each in `cron_runs`; throws one Error naming the jobs that failed.
- * `db` may be a function, called once, so a missing binding is logged and the jobs still run, or null to record nothing.
+ * `db` may be a function, called once, or null to record nothing.
  * @param {D1Like | (() => D1Like) | null} db
  * @param {CronJob[]} jobs
  * @param {CronOptions & { rethrow?: boolean }} [options] the clock in epoch ms (default Date.now), each job's timeout
@@ -324,8 +320,8 @@ export async function runJobs(
 }
 
 /**
- * RUN NOW: one of the site's jobs, by name, through runJobs (same record, same timeout), at once. A failed run is
- * answered as the outcome, not thrown. An unknown name throws, naming the jobs there are.
+ * One of the site's jobs, by name, through runJobs (same record, same timeout), at once. A failed run is answered as
+ * the outcome, not thrown. An unknown name throws, naming the jobs there are.
  * @param {D1Like | (() => D1Like) | null} db
  * @param {CronJob[]} jobs every job the site's triggers run
  * @param {string} name
@@ -348,9 +344,8 @@ export async function runJobNow(
 }
 
 /**
- * The operator tool `run_job` (./operator): `{ job: "<name>" }` runs that job, `{ backup: true }` runs every job
- * marked `backup` in turn. Each through runJobNow. Answers `{ runs: [outcome] }`; a failed run is an outcome, not a
- * thrown error.
+ * The operator tool `run_job`: `{ job: "<name>" }` runs that job, `{ backup: true }` runs every job marked `backup`.
+ * Answers `{ runs: [outcome] }`; a failed run is an outcome, not a thrown error.
  * @param {D1Like | (() => D1Like) | null} db
  * @param {CronJob[] | (() => CronJob[])} jobs every job the site's triggers run, or a function giving them (called per call)
  * @param {CronOptions} [options]
@@ -384,8 +379,8 @@ export function runJobTool(db, jobs, options = {}) {
 }
 
 /**
- * The operator tool `backup_status` (./operator): the backup state read now, uncached. `files` names the site's
- * file passes beside the D1 dump, so the description says what the answer covers.
+ * The operator tool `backup_status`: the backup state read now, uncached. `files` names the site's file passes beside
+ * the D1 dump.
  * @param {() => unknown} status the site's backup read (d1-dump's backupHealth over its bucket, as /health's `backup`)
  * @param {{ files?: string[] }} [options]
  * @returns {import("./operator.mjs").OperatorTool}
@@ -403,9 +398,8 @@ export function backupStatusTool(status, { files = [] } = {}) {
 }
 
 /**
- * The two operator tools every site's scheduled jobs answer through: `backup_status` (backupStatusTool) and `run_job`
- * (runJobTool), for a site's operatorResponse `tools`. `history` is the site's runJobs history, so a job run now is kept
- * in `cron_run_log` as its trigger keeps it, and `lock` the site's CRON_LOCK, so a job run now never runs beside its trigger.
+ * The two operator tools every site's scheduled jobs answer through: `backup_status` and `run_job`. `history` and
+ * `lock` are the site's runJobs options, so a job run now is kept and leased as its trigger does.
  * @param {{ db: D1Like | (() => D1Like) | null, jobs: CronJob[] | (() => CronJob[]), backupStatus: () => unknown, files?: string[], history?: boolean | CronHistory, lock?: CronLockNamespace }} options
  * @returns {{ backup_status: import("./operator.mjs").OperatorTool, run_job: import("./operator.mjs").OperatorTool }}
  */
@@ -417,7 +411,7 @@ export function operatorJobTools({ db, jobs, backupStatus, files, history, lock 
 }
 
 /**
- * One line for what a `run_job` call came to (./operator callOperator). `what` names the call ("run_job { backup: true }").
+ * One line for what a `run_job` call came to. `what` names the call ("run_job { backup: true }").
  * @param {string} what
  * @param {{ ok: boolean, status: number, data: unknown, error: string | null }} call
  * @returns {string}
@@ -436,7 +430,7 @@ export function describeRuns(what, call) {
 
 /**
  * Whether a `run_job` answer shows every run succeeded or skipped by its own gate: false for a failed call, an answer
- * without its runs, or any run that failed or was refused (a run that failed without throwing).
+ * without its runs, or any run that failed or was refused.
  * @param {{ ok: boolean, data: unknown }} call
  * @returns {boolean}
  */
@@ -452,8 +446,8 @@ export function runsSucceeded(call) {
 export const DAILY_MINUTES = 1440;
 
 /**
- * The every-minute job that makes Carrel's scheduled changes go live (site-api's schedules), named "carrel-schedules"
- * on every site. 50 seconds by default, so a hung run never runs into the next minute's.
+ * The every-minute job that makes Carrel's scheduled changes go live, named "carrel-schedules" on every site. 50
+ * seconds by default, so a hung run never runs into the next minute's.
  * @param {(signal: AbortSignal) => Promise<unknown>} run
  * @param {{ timeoutMs?: number }} [options]
  * @returns {CronJob}
@@ -463,8 +457,8 @@ export function carrelSchedulesJob(run, { timeoutMs = 50_000 } = {}) {
 }
 
 /**
- * The nightly D1 dump, named "backup" and marked `backup` (Capsid Admin's back up now runs it). Five minutes by
- * default, inside a scheduled invocation's 15 beside the files passes.
+ * The nightly D1 dump, named "backup" and marked `backup`. Five minutes by default, inside a scheduled invocation's 15
+ * beside the files passes.
  * @param {(signal: AbortSignal) => Promise<unknown>} run
  * @param {{ name?: string, timeoutMs?: number }} [options] `name` for a files pass ("media-backup")
  * @returns {CronJob}

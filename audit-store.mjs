@@ -1,4 +1,4 @@
-/** The tool-call log's Durable Object: the append-only rows, their copy mark and retention (see audit-log.mjs). */
+/** The tool-call log's Durable Object: the append-only rows, their copy mark and retention. */
 
 import { ANCHOR, HASHED, auditChainKey, rowHash } from "./audit-chain.mjs";
 

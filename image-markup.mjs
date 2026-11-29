@@ -11,9 +11,9 @@ import { focalPosition } from "./image-core.mjs";
  */
 
 /**
- * What a `<picture>` for `attributes()` holds, as plain objects with JSX's prop names: `sources` for the `<source>`
- * elements and `img` for the `<img>` (alone when there are no sources). `alt` is required ("" for none). Lazy by
- * default; the page's first large image passes `priority`. `focus` sets the `<img>`'s `objectPosition`.
+ * What a `<picture>` for `attributes()` holds, as plain objects with JSX's prop names: `sources` and `img` (alone
+ * when there are no sources). `alt` is required ("" for none). Lazy by default; the page's first large image passes
+ * `priority`. `focus` sets the `<img>`'s `objectPosition`.
  * @param {ImageAttributes} attrs
  * @param {{ alt: string, priority?: boolean, className?: string, focus?: unknown }} options
  */
@@ -65,7 +65,6 @@ export function imagePreload(attrs) {
   };
 }
 
-/** The HTML attribute for each JSX prop `pictureProps` names differently. */
 const HTML_NAMES = /** @type {Record<string, string>} */ ({
   srcSet: "srcset",
   className: "class",
@@ -73,7 +72,7 @@ const HTML_NAMES = /** @type {Record<string, string>} */ ({
 });
 
 /**
- * `<picture>` markup for `attributes()`: `pictureProps` written out as a string.
+ * `<picture>` markup for `attributes()`, as a string.
  * @param {ImageAttributes} attrs
  * @param {{ alt: string, priority?: boolean, className?: string }} options
  * @param {(value: string) => string} escape the site's HTML attribute escape (`escapeHtml` from ./html)

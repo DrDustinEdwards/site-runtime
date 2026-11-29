@@ -1,6 +1,5 @@
 /**
- * An abort signal that fires when `ms` pass without `touch()` (`first` before the first touch): a stream's no-progress
- * timeout.
+ * An abort signal that fires when `ms` pass without `touch()` (`first` before the first touch): a no-progress timeout.
  * @param {number} ms
  * @param {number} [first]
  */

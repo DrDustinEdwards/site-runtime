@@ -1,15 +1,14 @@
 /**
- * The consent page and the upstream sign-in of a single-administrator MCP server, behind
+ * The consent page and upstream sign-in of a single-administrator MCP server, behind
  * @cloudflare/workers-oauth-provider, and the tightened check on a dynamic client registration.
  *
- * After consent the handler sends the person to Cloudflare Access for SaaS (`./access-login`) and lets in only
- * the email the caller's `admit` accepts. The consent handle and upstream state are the provider's own helpers,
- * each bound to the browser by a cookie and single-use; the PKCE verifier and nonce stay server-side.
+ * After consent the handler sends the person to Cloudflare Access for SaaS (`./access-login`) and lets in only the
+ * email the caller's `admit` accepts. The consent handle and upstream state are the provider's own helpers, each bound
+ * to the browser by a cookie and single-use; the PKCE verifier and nonce stay server-side.
  *
  * Least scope first: the write box starts ticked only when the client asked for write, the grant is what the
- * administrator ticked, and every grant holds the read scope. A server passing `audit` gets a `sign-in` row
- * for every callback. The provider is matched by its errors' names, not imported, so this package keeps no
- * dependencies.
+ * administrator ticked, and every grant holds the read scope. The provider is matched by its errors' names, not
+ * imported, so this package keeps no dependencies.
  */
 
 import { isAdminEmail } from "./access.mjs";
@@ -29,7 +28,6 @@ import { originOf, ownerPage, respond } from "./owner-page.mjs";
 /**
  *
  * - `PUBLIC_ORIGIN`: The server's public origin, for the /callback address; the request's origin when unset.
- * - `DEPLOY_SHA`: The deployed commit, for the default /health's `sha`.
  * - `OAUTH_KV`: The provider's KV namespace; the owner page keeps its sign-ins and sessions there.
  * @typedef {AccessEnv & { PUBLIC_ORIGIN?: string; DEPLOY_SHA?: string; OAUTH_PROVIDER: OAuthHelpers; OAUTH_KV: import("./owner-page.mjs").OwnerKv; }} LoginEnv
  */
@@ -37,13 +35,10 @@ import { originOf, ownerPage, respond } from "./owner-page.mjs";
 /**
  * @template {LoginEnv} E
  *
- * - `name`: The server's name, as the consent page and a refusal show it.
- * - `scopes`: The read scope every grant holds, and the write scope the consent box adds.
- * - `about`: The server's own paragraphs on the consent page (trusted HTML).
+ * - `scopes`: The read scope every grant holds, and the write scope the consent box adds. `about` is trusted HTML.
  * - `admit`: Whether the email Access verified is let in. An object admits and is added to the grant's props (Carrel's personId); false or null refuses.
  * - `admits`: Who is let in, for the consent page's line and the refusal. Default: the single configured administrator.
  * - `wantsWrite`: Whether the consent page's write box starts ticked for the scopes a client asked for. Default: it asked for write.
- * - `health`: The /health answer. Default: healthResponse({ sha: env.DEPLOY_SHA }).
  * - `audit`: The server's serverInfo name and version: when set, every callback writes a `sign-in` row to TOOL_CALL_LOG.
  * - `revokeExistingGrants`: Passed to completeAuthorization. Default true: a new grant revokes the user's earlier ones for the same client. False keeps earlier grants, for two connectors sharing one client id.
  * - `owner`: Default true: /owner serves the owner page (./owner-page; needs OAUTH_KV). A server with several people passes `{ readsLog(env, email) }`, so only its owner reads everyone's calls; false turns the page off.
@@ -103,8 +98,8 @@ function clientLabel(client, clientId) {
 }
 
 /**
- * The consent page's one inline <style>, trusted by hash (`scriptHash(CONSENT_STYLE)` from `./csp`). A minimal
- * copy of Capsomer's consent screen, which site-runtime cannot depend on, as OWNER_STYLE is for the owner page.
+ * The consent page's one inline <style>, trusted by hash (`scriptHash(CONSENT_STYLE)` from `./csp`). A minimal copy of
+ * Capsomer's consent screen, which site-runtime cannot depend on.
  */
 export const CONSENT_STYLE = `
   :root { color-scheme: light dark; --consent-muted: color-mix(in srgb, CanvasText 62%, Canvas); --consent-line: color-mix(in srgb, CanvasText 16%, Canvas); }
@@ -137,8 +132,8 @@ const NOT_CONFIGURED =
   "ACCESS_SAAS_CLIENT_SECRET is unset. Not configured means not open.";
 
 /**
- * The provider's defaultHandler: /health, the consent page and form on /authorize, the Access /callback, and /owner
- * unless `owner` is false. A missing Access setting answers 503 on every sign-in route.
+ * The provider's defaultHandler: /health, the consent page and form, the Access /callback, and /owner unless `owner`
+ * is false. A missing Access setting answers 503 on every sign-in route.
  * @template {LoginEnv} E
  * @param {LoginOptions<E>} options
  */
@@ -391,8 +386,7 @@ ${target.local ? `<div class="cap-alert" data-tone="warn" role="alert"><span cla
 
 /**
  * Whether a signed-in email is an administrator's: `ADMIN_EMAIL` or an entry of `CO_OWNER_EMAILS`, compared without
- * case (`isAdminEmail`, ./access). The email is the one Cloudflare Access verified. Fails closed: an unset or blank
- * `ADMIN_EMAIL` admits nobody.
+ * case (`isAdminEmail`, ./access). Fails closed: an unset or blank `ADMIN_EMAIL` admits nobody.
  * @param {{ ADMIN_EMAIL?: string, CO_OWNER_EMAILS?: string }} env
  * @param {{ email?: unknown }} user
  */

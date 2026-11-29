@@ -30,8 +30,7 @@ export function decideAcquire(lock, now, leaseMs, token) {
 }
 
 /**
- * Whether a release may clear the lock: only its holder's. A stale holder's release is a no-op, the expected end of an
- * overrun.
+ * Whether a release may clear the lock: only its holder's. A stale holder's release is a no-op, the expected end of an overrun.
  * @param {LockRecord | null} lock
  * @param {string} token
  */
@@ -40,8 +39,8 @@ export function decideRelease(lock, token) {
 }
 
 /**
- * The lock's state for an operations page: idle (no lease), running (a lease that has not run out) or not-released (a
- * lease that ran out without its release: the run was cut off or is still going past it).
+ * The lock's state for an operations page: idle, running (a live lease) or not-released (a lease that ran out without
+ * its release: the run was cut off or is still going past it).
  * @param {number | null} heldUntil the lease's end, as `peek` reads it
  * @param {number} now
  * @returns {{ state: "idle" | "running" | "not-released", heldUntil: number | null }}

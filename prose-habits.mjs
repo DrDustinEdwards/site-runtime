@@ -5,9 +5,8 @@
 
 /**
  * The sections of Wikipedia's field guide to AI writing that the checks map to ("Wikipedia:Signs of AI writing",
- * WikiProject AI Cleanup, read 2026-10-30), so a flag can say which known sign it is. The page lists observations, not
- * rules; it files em dashes (2022 to September 2026), knowledge-cutoff statements and prompt refusals under historical
- * signs. A cutoff statement or a refusal left in the text is still an error, whoever wrote the rest.
+ * read 2026-10-30), so a flag can say which known sign it is. The page lists observations, not rules. A cutoff
+ * statement or a refusal left in the text is still an error, whoever wrote the rest.
  */
 export const SIGNS = {
   significance: "Undue emphasis on significance, legacy, and broader trends",
@@ -43,12 +42,10 @@ export const CLOSING_TRIAD =
 export const DASH = /\s*—\s*|\s+–\s+|\s--\s/gu;
 
 /**
- * Phrases current models still write, flagged in any text, each with what to do instead and the sign it maps to. Every
- * one was in the 2026-10-25 sample; a phrase that stops turning up in fresh output comes off.
+ * Phrases current models still write, flagged in any text, each with what to do instead and the sign it maps to.
  * @type {[string, string, string][]}
  */
 export const TELLS = /* @__PURE__ */ (() => [
-  // A companion's reply: the compliment, the reassurance before the answer, the offer after it.
   ["great question", "Answer the question. Cut the compliment.", SIGNS.collaborative],
   ["you're not wrong", "Cut the reassurance and give the answer.", SIGNS.collaborative],
   ["you're not missing anything", "Cut the reassurance and give the answer.", SIGNS.collaborative],
@@ -59,7 +56,6 @@ export const TELLS = /* @__PURE__ */ (() => [
   ],
   ["here's the truth", "Delete it and say the claim.", SIGNS.collaborative],
   ["here is the truth", "Delete it and say the claim.", SIGNS.collaborative],
-  // A book blurb's closing verdict.
   ["stays with you", "End on a fact about the book, or stop.", SIGNS.promotional],
   ["long after the last page", "End on a fact about the book, or stop.", SIGNS.promotional],
   ["impossible to put down", "End on a fact about the book, or stop.", SIGNS.promotional],
@@ -68,20 +64,18 @@ export const TELLS = /* @__PURE__ */ (() => [
     "Say what the book does. Its rank is the reader's to judge.",
     SIGNS.significance,
   ],
-  // A newsletter.
   ["we're delighted", "Delete it and start with the news.", SIGNS.promotional],
   ["that's why we've built", "Say what it does.", SIGNS.promotional],
   ["that's why we built", "Say what it does.", SIGNS.promotional],
   ["here's what's new", "Name the one change that matters, in a sentence.", SIGNS.promotional],
-  // A customer email's reflex permission and sincerity.
   ["no hard feelings", "Say what happens if they do nothing, and stop.", SIGNS.collaborative],
   ["that's completely fine", "Say what happens if they do nothing, and stop.", SIGNS.collaborative],
   ["that's okay too", "Say what happens if they do nothing, and stop.", SIGNS.collaborative],
 ])();
 
 /**
- * Words current models reach for in a blurb, a bio or an email that most writers rarely use. `checkProse` flags them in
- * any text; `slopScan` only when the author's own excerpts never use them, since a word the author writes is theirs.
+ * Words current models reach for that most writers rarely use. `checkProse` flags them in any text; `slopScan` only
+ * when the author's own excerpts never use them, since a word the author writes is theirs.
  */
 export const OUT_OF_PLACE = [
   "unforgettable",
@@ -98,10 +92,9 @@ export const OUT_OF_PLACE = [
 /** @import { PatternRule } from "./prose.mjs" */
 
 /**
- * What a chatbot leaves in text, an error in any published text whoever wrote the rest, so all high: its refusal, its
- * note on its training, a blank it left to fill, its citation markup and tracking tags. Only wording no person writes
- * to a reader: "Let me know if" and "I hope this helps" end real letters, so they are not here. Matched per line,
- * outside code.
+ * What a chatbot leaves in text, an error in any published text, so all high: its refusal, its note on its training,
+ * a blank it left to fill, its citation markup and tracking tags. Only wording no person writes to a reader: "Let me
+ * know if" and "I hope this helps" end real letters, so they are not here. Matched per line, outside code.
  * @type {PatternRule[]}
  */
 export const PATTERNS = /* @__PURE__ */ (() => [
@@ -160,16 +153,13 @@ export function phraseRegExp(phrase) {
 /**
  * Every habit in `text`, each with the words it concerns, the line they are on and the sign in `SIGNS` it maps to.
  *
- * - `TELLS`, `OUT_OF_PLACE` and `PATTERNS` are high severity; `phrases` adds the caller's own (an author's list), also
- *   high. `allow` takes a word or phrase back out of every list and pattern.
- * - `dashes: "allow"` leaves em and en dashes alone, for an author whose own prose uses them; by default each line with
- *   one is flagged.
+ * - `TELLS`, `OUT_OF_PLACE` and `PATTERNS` are high severity; `phrases` adds the caller's own, also high. `allow`
+ *   takes a word or phrase back out of every list and pattern.
+ * - `dashes: "allow"` leaves em and en dashes alone, for an author whose own prose uses them.
  * - `firstLine` is the file line `text` starts on, when it is a body cut from below a header.
  * - `model` is the model that wrote `text` (W4). `TELLS` and `OUT_OF_PLACE` were seen in Claude's output only, so for
- *   any model whose id does not start with `claude` (a Llama on Workers AI) they are left out, and what is left is what
- *   is wrong whoever wrote it: `PATTERNS`, the caller's phrases, and Wikipedia's general signs (the "not X, it's Y"
- *   construction, dashes, a closing list of three). A list for another model goes in only once it is seen in that
- *   model's own fresh output. Unset means Claude.
+ *   any model whose id does not start with `claude` they are left out, leaving what is wrong whoever wrote it:
+ *   `PATTERNS`, the caller's phrases, and Wikipedia's general signs. Unset means Claude.
  *
  * @param {string} text
  * @param {{ phrases?: string[], allow?: string[], dashes?: "flag" | "allow", firstLine?: number, model?: string }} [options]
@@ -207,7 +197,6 @@ export function checkProse(text, options = {}) {
     ),
     ...phrases.map((p) => /** @type {[string, string, string, null]} */ (["phrase", p, "", null])),
   ];
-  // Every occurrence counts, two on one line included.
   for (const [check, phrase, say, sign] of listed) {
     if (allowed.has(phrase.toLowerCase())) continue;
     const re = phraseRegExp(phrase);
@@ -220,7 +209,7 @@ export function checkProse(text, options = {}) {
     });
   }
 
-  // The patterns read the lines outside fenced code, with inline code taken out. A `[label]` that the text defines as a
+  // The patterns read the lines outside fenced code, with inline code taken out. A `[label]` the text defines as a
   // Markdown reference link is a link, not a blank.
   const defined = new Set(
     [...text.matchAll(/^ {0,3}\[([^\]\n]+)\]:[ \t]*\S/gmu)].map((m) => `[${m[1].toLowerCase()}]`),
@@ -281,7 +270,6 @@ export function checkProse(text, options = {}) {
     }
   });
 
-  // Paragraphs, with the line each one ends on.
   let start = 0;
   for (let i = 0; i <= lines.length; i++) {
     if (i === lines.length || lines[i].trim() === "") {
@@ -305,9 +293,8 @@ export function checkProse(text, options = {}) {
 }
 
 /**
- * What a model is told before it writes, in plain words, so the checks have less to find. The habits are the ones
- * current models were seen to write (above); the rest are what the checks cannot see. Callers add the author's own
- * excerpts and guide.
+ * What a model is told before it writes, in plain words, so the checks have less to find. Callers add the author's
+ * own excerpts and guide.
  */
 export const WRITING_RULES = `Write the way the author's excerpts read, not the way a model usually writes.
 

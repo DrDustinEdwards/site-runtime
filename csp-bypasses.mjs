@@ -1,9 +1,8 @@
-// Data, copied from google/csp-evaluator at ad530f3 (https://github.com/google/csp-evaluator, Apache License 2.0,
-// Copyright 2016 Google Inc.): allowlist_bypasses/jsonp.ts, angular.ts and flash.ts, the URLs on commonly allowlisted
-// hosts that serve JSONP endpoints, AngularJS or Flash, any of which lets an attacker run script through a policy that
-// lists the host. The JSONP entries whose host is in jsonp.ts's NEEDS_EVAL are left out: those work only beside
-// 'unsafe-eval', which the builder and the check refuse. Refresh by copying the three lists again. Only the check (./check) reads
-// it, so the list stays out of a Worker that builds its policy.
+// Data from google/csp-evaluator (https://github.com/google/csp-evaluator, Apache License 2.0, Copyright 2016 Google
+// Inc.): allowlist_bypasses/jsonp.ts, angular.ts and flash.ts, the URLs on commonly allowlisted hosts that serve JSONP
+// endpoints, AngularJS or Flash, any of which lets an attacker run script through a policy that lists the host. JSONP
+// entries whose host is in jsonp.ts's NEEDS_EVAL are left out: those work only beside 'unsafe-eval', which the builder
+// and the check refuse. Only the check (./check) reads it, so the list stays out of a Worker that builds its policy.
 
 /** Scheme-relative URLs (`//host/path`) that bypass a script-src listing their host, or a path prefix of them. */
 const ALLOWLIST_BYPASSES = Object.freeze([
@@ -171,9 +170,9 @@ const ALLOWLIST_BYPASSES = Object.freeze([
 ]);
 
 /**
- * The known allowlist bypass a script source would let in, or undefined: csp-evaluator's own match
- * (utils.ts matchWildcardUrls). A host source matches a listed URL on the same host (any subdomain, for a wildcard
- * host); with a path, only a listed URL under that path prefix (a path ending in "/") or at that exact path.
+ * The known allowlist bypass a script source would let in, or undefined: csp-evaluator's own match (utils.ts
+ * matchWildcardUrls). A host source matches a listed URL on the same host (any subdomain, for a wildcard host); with a
+ * path, only a listed URL under that path prefix (a path ending in "/") or at that exact path.
  * @param {string} source
  * @returns {string | undefined} the listed URL, scheme-relative
  */

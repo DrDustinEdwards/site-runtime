@@ -1,10 +1,10 @@
-// The parts of a file's room that need no Durable Object: who a connection is, the size limits, the gate
-// that lets a suggester change only suggestions, and the comment rules. The room itself is ./index.mjs.
+// The parts of a file's room that need no Durable Object: who a connection is, the size limits, the gate that lets a
+// suggester change only suggestions, and the comment rules.
 
 import * as Y from "yjs";
 
 /**
- * Who a connection is: set by the app's door when it lets the connection in, never by the browser. Capsomer collab-editor's RoomViewer.
+ * Who a connection is: set by the app's door when it lets the connection in, never by the browser.
  * @typedef {object} RoomViewer
  * @property {number} id
  * @property {string} name
@@ -20,8 +20,8 @@ import * as Y from "yjs";
  */
 
 /**
- * The shared copy's operations, from the editor that defines it (Capsomer collab-editor): the room is
- * the same for any document model that gives these.
+ * The shared copy's operations, from the editor that defines it: the room is the same for any document model that
+ * gives these.
  *
  * - `metaKey`: The Y.Map holding the room's own state (version, saved text), which a suggester never changes.
  * - `load`: Loads `markdown` as the whole text (and the version and saved text). `input` carries the model's own options too.
@@ -45,7 +45,7 @@ import * as Y from "yjs";
  */
 
 /**
- * One comment as everyone in the room sees it. Capsomer collab-editor's RoomComment.
+ * One comment as everyone in the room sees it.
  * @typedef {object} RoomComment
  * @property {string} id
  * @property {string | null} parentId
@@ -90,7 +90,6 @@ import * as Y from "yjs";
  */
 
 /**
- * Capsomer collab-editor's ServerMessage.
  * @typedef {| { t: "people"; people: RoomPerson[] }
  * | { t: "comments"; comments: RoomComment[] }
  * | { t: "flushed"; n: number }
@@ -100,24 +99,23 @@ import * as Y from "yjs";
  */
 
 /**
- * The header the app's own door sets on the WebSocket it forwards to the room, saying who the person is
- * (JSON of a RoomViewer). The browser never reaches the room directly, so nothing else sets it.
+ * The header the app's own door sets on the forwarded WebSocket, saying who the person is (JSON of a RoomViewer). The
+ * browser never reaches the room directly, so nothing else sets it.
  */
 export const DOC_ROOM_VIEWER_HEADER = "x-doc-room-viewer";
 
 /**
- * How long a connection's access holds before the room asks the app again. Every message from an open
- * editor (its changes, and the presence it renews every 15 seconds while idle) waits on that check once
- * a window, so access taken away stops working within about this long plus 15 seconds.
+ * How long a connection's access holds before the room asks the app again. Every message from an open editor
+ * (including the presence it renews every 15 seconds) waits on that check once a window, so access taken away stops
+ * working within about this long plus 15 seconds.
  */
 export const ROLE_RECHECK_MS = 10_000;
 
 /**
- * The largest message the room takes, in bytes. A suggestion is tried on a copy of the whole document
- * (`suggestOnly`), so a suggester's is a few words to a few pages, far below 256 KiB. An editor's is
- * applied, stored and sent to everyone, and after time offline it is the whole catch-up (sync step 2),
- * which for a book can be a large share of it: refusing it would drop that work, so an editor's cap only
- * bounds a runaway client, well inside Cloudflare's 32 MiB WebSocket message limit.
+ * The largest message the room takes, in bytes. A suggestion is tried on a copy of the whole document, so a
+ * suggester's is far below 256 KiB. An editor's is applied, stored and sent to everyone, and after time offline it is
+ * the whole catch-up (sync step 2), which for a book can be large: refusing it would drop that work, so the editor's
+ * cap only bounds a runaway client, well inside Cloudflare's 32 MiB WebSocket message limit.
  */
 export const MAX_SUGGESTION = 256 * 1024;
 export const MAX_EDIT = 8 * 1024 * 1024;
@@ -127,7 +125,7 @@ export const MAX_QUOTE = 500;
 export const MAX_ANCHOR = 2_000;
 
 /**
- * The forwarded request with the person on it: what the app's door hands the room's stub.
+ * The forwarded request with the person on it.
  * @param {Request} request
  * @param {RoomViewer} viewer
  */
@@ -177,9 +175,9 @@ export function withinLimit(size, access) {
 }
 
 /**
- * Whether `update` changes only suggestions, and only the suggester's own: with every suggestion
- * rejected the document reads the same before and after, the room's own map is untouched, and everyone
- * else's suggestions are as they were. Tried on a copy, so a refused update never reaches the room.
+ * Whether `update` changes only suggestions, and only the suggester's own: with every suggestion rejected the
+ * document reads the same before and after, the room's own map is untouched, and everyone else's suggestions are as
+ * they were. Tried on a copy, so a refused update never reaches the room.
  * @param {DocModel} model
  * @param {Y.Doc} doc
  * @param {Uint8Array} update
@@ -215,10 +213,10 @@ export function suggestOnly(model, doc, update, by) {
 }
 
 /**
- * Carries out one comment message for `viewer` on `store`, and gives back the refusal to show them, or
- * null when it was done. Everyone in the room comments; a comment is changed only by its writer; a
- * thread is resolved by its starter or by someone who edits; a comment is deleted by its writer or by
- * someone who `deletesAny`, and a thread's first comment takes its replies with it.
+ * Carries out one comment message for `viewer` on `store`; gives back the refusal to show them, or null when done.
+ * Everyone in the room comments; a comment is changed only by its writer; a thread is resolved by its starter or
+ * someone who edits; a comment is deleted by its writer or someone who `deletesAny`, and a thread's first comment
+ * takes its replies with it.
  * @param {CommentStore} store
  * @param {RoomViewer} viewer
  * @param {CommentMessage} message
@@ -283,8 +281,8 @@ export async function applyComment(store, viewer, message, now = new Date().toIS
 }
 
 /**
- * A comment thread brought in with a document: the words it is on (`from` to `to`, the document's
- * positions), then its comments in order, the first the thread and the rest its replies.
+ * A comment thread brought in with a document: the words it is on (`from` to `to`, document positions), then its
+ * comments in order, the first the thread and the rest its replies.
  * @typedef {object} BroughtThread
  * @property {number} from
  * @property {number} to

@@ -1,27 +1,10 @@
 /**
- * The admin MCP Worker: the whole door every site's admin MCP server had copied (Dustin Edwards Admin, Foxing Admin,
- * Foxhound Admin). A server passes what is its own (its name, its consent paragraphs, its registry
- * entry, who is let in, the binding to its site and the MCP server that serves a verified caller) and gets back the
- * Worker's `fetch` and `scheduled`.
+ * The admin MCP Worker: the door every site's admin MCP server shares. A server passes what is its own (name,
+ * consent paragraphs, registry entry, who is let in, site binding, MCP handler) and gets back the Worker's
+ * `fetch` and `scheduled`.
  *
- * Request routing, outermost first:
- *
- *   every request          withRequestLog's `request` line, then withMcpHeaders (the set, security.txt, the report sink);
- *                          a throw is a logged 500 that still carries the set
- *   PUBLIC_ORIGIN unset    503 on every route: tokens are bound to PUBLIC_ORIGIN + /mcp, so none could be checked
- *   `routes`               the server's own routes, before anything else (dustinedwards-info's /probe)
- *   /mcp                   a foreign Origin (403), a Host that is not PUBLIC_ORIGIN's (403), the list-only test key,
- *                          an agent key where `agentKeys` is on, then the provider checks the token and the API handler
- *                          checks its audience, admits the person again, rate limits and hands over to `serve`
- *   /authorize /callback   the consent page and the Access sign-in (./mcp-login), /owner the owner page, /health the
- *                          checks below
- *   /register              the registration limit (./mcp-login), then the provider, which allows only exact callbacks
- *   /token /.well-known/*  the provider
- *   /api/operator          the server's own jobs (./operator's door, behind the operator bearer): `run_job`, so Capsid
- *                          Admin runs the tool-call log's copy now through the code the cron runs (./cron runJobTool)
- *
- * Least scope first: the scopes are the provider's (`ctx.auth.scope`, what the consent page granted); a grant with none
- * is refused, never read as read-only. The site's API owns every rule; this door decides only who is talking.
+ * Least scope first: the scopes are the provider's (`ctx.auth.scope`); a grant with none is refused, never read
+ * as read-only. The site's API owns every rule; this door decides only who is talking.
  */
 
 import { agentPrincipal, agentScopes } from "./agent-keys.mjs";
@@ -69,7 +52,7 @@ import {
  * - `CO_OWNER_EMAILS`: Co-owners, comma-separated: admitted like ADMIN_EMAIL, with no say over who is admin.
  * - `MCP_PROBE_KEY`: The list-only test key (./mcp-server probeDoor): lists tools, runs none.
  * - `AGENT_WRITE`: Agent principals that hold the write scope, where `agentKeys` is on.
- * - `DEPLOY_SHA`: The deployed commit, from CI's deploy, reported by /health and the request log.
+ * - `DEPLOY_SHA`: The deployed commit, reported by /health and the request log.
  * @typedef {Omit<LoginEnv, "OAUTH_PROVIDER" | "OAUTH_KV"> & Partial<AuditEnv> & { OAUTH_KV: LoginEnv["OAUTH_KV"] & { put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>; }; MCP_RATE_LIMIT?: Parameters<typeof import("./mcp-server.mjs").checkRateLimit>[0]; AUDIT_BUCKET?: R2Bucket; PUBLIC_ORIGIN?: string; DCR_REDIRECT_URIS?: string; ADMIN_EMAIL?: string; CO_OWNER_EMAILS?: string; MCP_PROBE_KEY?: string; AGENT_WRITE?: string; DEPLOY_SHA?: string; }} AdminMcpEnv
  */
 
@@ -120,8 +103,7 @@ export const ADMIN_MCP_OPERATOR_ROUTE = "/api/operator";
 
 /**
  * The admin server's scheduled jobs: the daily copy of the tool-call log to R2 and the 90-day prune. A failed
- * write throws, so the run shows failed, and /health's log check alerts once rows go uncopied for two days. Its result
- * is exportAuditLog's ({ exported, objects, pruned, verified }), so a run shows whether the copy's chain verified.
+ * write throws, so the run shows failed. Its result is exportAuditLog's ({ exported, objects, pruned, verified }).
  * @param {AdminMcpEnv} env
  * @returns {import("./cron.mjs").CronJob[]}
  */
@@ -183,7 +165,6 @@ export function adminMcpWorker({
 
   /** @param {E} env @param {import("./mcp-server.mjs").McpCaller} caller @param {number} retryAfter @param {string} [clientId] */
   async function rateLimited(env, caller, retryAfter, clientId) {
-    // A burst is a row in the tool-call log beside the calls and sign-ins, naming the caller, never a credential.
     await recordAudit(env, {
       callId: crypto.randomUUID(),
       phase: "rate-limited",
@@ -201,8 +182,7 @@ export function adminMcpWorker({
   }
 
   /**
-   * The authenticated surface. The provider has validated the token; the audience and the person are checked AGAIN here,
-   * because a grant is long lived and this is the boundary a request actually crosses.
+   * The authenticated surface. Audience and person are checked again here: a grant is long lived.
    */
   const apiHandler = {
     /** @param {Request} request @param {E} env @param {ExecutionContext} ctx */
@@ -246,9 +226,9 @@ export function adminMcpWorker({
       );
     /** @type {import("./health.mjs").HealthCheck[]} */
     const list = [
-      // Fail: without OAUTH_KV no token is checked, without the site binding no tool reaches the API, without the limiter
-      // every /mcp call is a 429 (it fails closed) and without the log every tool call is refused. The site binding is
-      // checked by presence: a request over it would be an API call. The Durable Object checks mint an id and wake nothing.
+      // Fail: without OAUTH_KV no token is checked, without the site binding no tool reaches the API, without the
+      // limiter every /mcp call is a 429 (fails closed), without the log every tool call is refused. The Durable
+      // Object checks mint an id and wake nothing.
       { ...bound("oauth-kv", env.OAUTH_KV, (b) => kvCheck("oauth-kv", b)), level: "fail" },
       {
         name: api.name,
@@ -276,9 +256,8 @@ export function adminMcpWorker({
         level: "warn",
       },
     ];
-    // Every server: a real request over the binding, so a site that is down shows here, not only a binding that is
-    // missing. `.invalid` (RFC 6761) names no real host: the site answers it without its API (a redirect to its canonical
-    // host or its 404). Warn: the site is another Worker, and rolling this one back would not mend it.
+    // A real request over the binding, so a site that is down shows here. `.invalid` (RFC 6761) names no real
+    // host: the site answers it without its API. Warn: the site is another Worker; rolling this one back would not mend it.
     if (typeof siteBinding?.fetch === "function") {
       const fetcher = siteBinding.fetch.bind(siteBinding);
       list.push({
@@ -304,7 +283,6 @@ export function adminMcpWorker({
     about,
     admit: (env, user) => admit(/** @type {E} */ (/** @type {unknown} */ (env)), user),
     audit: auditServer,
-    // CI's deploy (devkit's worker-deploy.yml) passes DEPLOY_SHA and waits for /health to report it.
     health: (env) =>
       healthResponse({
         sha: deployedSha(env),
@@ -315,15 +293,11 @@ export function adminMcpWorker({
   /** @type {Map<string, { fetch(request: Request, env: E, ctx: ExecutionContext): Promise<Response> }>} */
   const providers = new Map();
 
-  /**
-   * The registration allowlist: the shared callbacks and this server's DCR_REDIRECT_URIS.
-   * @param {E} env
-   */
+  /** The registration allowlist: the shared callbacks and this server's DCR_REDIRECT_URIS. @param {E} env */
   const dcrAllowlist = (env) => [...DCR_CALLBACKS, env.DCR_REDIRECT_URIS ?? ""].join(",");
 
   /**
-   * One provider per origin and registration allowlist: both are fixed at construction, so a changed allowlist gets a
-   * new provider, never a stale one.
+   * One provider per origin and registration allowlist, both fixed at construction.
    * @param {E} env
    */
   function providerFor(env) {
@@ -346,14 +320,13 @@ export function adminMcpWorker({
           authorization_servers: [origin],
           resource_name: name,
         },
-        // Every scope in the protected resource metadata and the 401's challenge (RFC 9728); least scope
-        // first is still decided at consent (the write box) and per tool (the 403 step-up).
+        // Every scope in the protected resource metadata and the 401's challenge (RFC 9728); least scope is
+        // decided at consent (the write box) and per tool (the 403 step-up).
         requiredScopes: all,
         scopesSupported: all,
-        // CIMD for Claude, Claude Code and ChatGPT, which send their client_id as a metadata URL and never
-        // register (needs the global_fetch_strictly_public flag). Tightened DCR beside it for Grok and Gemini: exact
-        // callbacks only, rate limited before the provider sees it, and a registration grants nothing. Remove DCR when
-        // they support CIMD, at the latest when the specification removes it.
+        // CIMD for Claude, Claude Code and ChatGPT, which send their client_id as a metadata URL (needs the
+        // global_fetch_strictly_public flag). Tightened DCR for Grok and Gemini: exact callbacks only, rate limited
+        // before the provider sees it, and a registration grants nothing. Remove when they support CIMD.
         clientIdMetadataDocumentEnabled: true,
         clientRegistrationEndpoint: "/register",
         clientRegistrationCallback: (
@@ -400,8 +373,8 @@ export function adminMcpWorker({
       // A rebound name pointing here is refused too. On Workers the URL's host is the Host the client sent.
       if (url.hostname !== new URL(origin).hostname)
         return refuse("Forbidden. This is not a host this server answers on.", 403);
-      // THE LIST-ONLY TEST KEY: MCP_PROBE_KEY lets the daily live check connect and list tools, and
-      // nothing else. Before the provider, which answers 401 to any token it did not mint. No key, or none set, is null.
+      // THE LIST-ONLY TEST KEY: MCP_PROBE_KEY lets the daily live check connect and list tools, nothing else.
+      // Before the provider, which answers 401 to any token it did not mint.
       const probed = await probeDoor(request, env, {
         server,
         limiter: env.MCP_RATE_LIMIT,
@@ -409,9 +382,8 @@ export function adminMcpWorker({
       });
       if (probed) return probed;
       if (agentKeys) {
-        // An agent that cannot finish OAuth has a named key (./agent-keys). Tried, never required: no
-        // AGENT_KEY_* secret, or a key matching none, is null and goes on to the provider. The principal comes from the
-        // secret's name, never the request, and has its own limit, so an agent cannot rate limit the owner out.
+        // Named agent keys for agents that cannot finish OAuth (./agent-keys). The principal comes from the secret's
+        // name, never the request, and has its own limit, so an agent cannot rate limit the owner out.
         const principal = await agentPrincipal(
           /** @type {Record<string, unknown>} */ (env),
           request.headers.get("authorization"),
@@ -464,9 +436,8 @@ export function adminMcpWorker({
       { sha: (env) => deployedSha(env) },
     ),
     /**
-     * The server's jobs (adminMcpJobs), through ./cron's runJobs as on every site: isolated, timed out, logged, and a
-     * failure fails the invocation. The admin server has no D1, so nothing goes to cron_runs; /health's log check is
-     * what notices a copy that stopped.
+     * The server's jobs (adminMcpJobs), through ./cron's runJobs. The admin server has no D1, so nothing goes to
+     * cron_runs; /health's log check notices a copy that stopped.
      * @param {unknown} _controller @param {E} env
      */
     async scheduled(_controller, env) {

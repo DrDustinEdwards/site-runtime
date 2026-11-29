@@ -1,27 +1,17 @@
 /**
- * The Worker in front of a static site's assets (Capsomer, Prelum's specimen, Carrel's public page, Enarratio's gallery,
- * the Capsid explorer): one front door, so each gets the same speed and caching headers as the rendered sites.
+ * The Worker in front of a static site's assets, so each gets the same speed and caching headers as the rendered
+ * sites: canonical redirect (`canonical`), CSP report endpoint (`reportPath`), `/health` with `sha` from `DEPLOY_SHA`,
+ * the maintenance page while `MAINTENANCE` is "1" or "true" (every path but `/health`), prefetch rules and the
+ * `Speculation-Rules` header (so Cloudflare's generic Speed Brain rules are not used), the preload `Link` header,
+ * `Server-Timing`, charset=utf-8 and any header of `headers` the page's own `_headers` rules left out.
  *
- * - One hop to the canonical address (`./url` canonicalRedirect: https, no trailing slash), unless `canonical` is false.
- * - Content-Security-Policy reports at `reportPath` (`./csp-report`), limited by the `CSP_REPORT_RATE_LIMIT` binding
- *   when the Worker has one.
- * - `/health` (`./health`), unless `health` is false: `healthResponse` with `sha` from the `DEPLOY_SHA` var, which devkit's
- *   shared deploy (worker-deploy.yml, `sha-var: DEPLOY_SHA`) sets, so its live gate can see the deploy is serving.
- * - While the `MAINTENANCE` var is "1" or "true", every path but `/health` answers the 503 maintenance page
- *   (`./maintenance`), so the owner turns a notice on and off with a variable, no release.
- * - The prefetch rules at `/speculation-rules.json` (`./prefetch`), unless `prefetch` is false, and the
- *   `Speculation-Rules` header on every page, so Cloudflare's generic rules (Speed Brain) are not the ones used.
- * - On a page: the preload `Link` header, which Early Hints answers with a 103 (`./preload`); `Server-Timing` for the
- *   asset read; charset=utf-8; and any header of `headers` the page's own `_headers` rules left out.
- * - A path with no file gets the site's 404 page (`notFound`, `/404` by default) with status 404 and
- *   `private, no-store` and `X-Robots-Tag: noindex`, so no browser or proxy keeps a "not found" after the page exists and
- *   no index lists it. A page answered to a request
- *   carrying a cookie is `private, no-store` too; the 404 page's own address answers 404 as well, never a 200 a crawler
- *   could index as a soft 404, as on the rendered sites (`./edge-cache` forReader).
+ * A path with no file gets the 404 page with status 404, `private, no-store` and `X-Robots-Tag: noindex`, so no
+ * browser or proxy keeps a "not found" after the page exists. A page answered to a request carrying a cookie is
+ * `private, no-store` too; the 404 page's own address answers 404 as well, never a 200 a crawler could index as a
+ * soft 404.
  *
- * Every other file (scripts, styles, fonts, images) passes through untouched, with its `_headers` rules. In wrangler,
- * `run_worker_first` sends the Worker every page and leaves the hashed files to the asset server, such as
- * `["/*", "!/assets/*"]`; `not_found_handling` may be "none" or "404-page".
+ * Other files pass through untouched. In wrangler, `run_worker_first` sends the Worker every page and leaves hashed
+ * files to the asset server, such as `["/*", "!/assets/*"]`.
  */
 
 import {
@@ -83,14 +73,11 @@ const POLICY_OPT_INS = /** @type {const} */ ([
 ]);
 
 /**
- * A site's headers from its registry entry (./sites), for its static files and the Worker in front of them: `set`, what
- * every response carries (buildSecurityHeaders({ site }), then `headers`, what the site adds on top, such as Prelum's
- * TDMRep header), and `file`, the `_headers` text (headersFile with charset: true, then the entry's `assets.paths`). A
- * static site whose entry has `assets.policy` serves every page under that one policy, built with its policy opt-ins
- * (denyUnlisted true, cloudflareWebAnalytics, framedBySameOrigin, embeds...) and reporting to /csp-report on its own origin or
- * `assets.reportOrigin`: it is in `set` with its Reporting-Endpoints, and in `file` as a `/*` rule of its own, since
- * headersFile keeps a policy off the set's block. What the entry stages ("report-only" trustedTypes or denyUnlisted)
- * goes in a Report-Only policy beside it (buildStagedPolicy). The site-runtime-headers bin writes `file`.
+ * A site's headers from its registry entry: `set`, what every response carries (buildSecurityHeaders({ site }), then
+ * `headers`), and `file`, the `_headers` text. A static site whose entry has `assets.policy` serves every page under
+ * that one policy, reporting to /csp-report on its own origin or `assets.reportOrigin`; it is in `file` as a `/*` rule
+ * of its own, since headersFile keeps a policy off the set's block. What the entry stages goes in a Report-Only policy
+ * beside it. The site-runtime-headers bin writes `file`.
  * @param {import("./sites.mjs").ServedSiteEntry} entry
  * @param {{ headers?: Readonly<Record<string, string>> }} [options]
  * @returns {{ set: Record<string, string>, file: string }}
@@ -147,9 +134,8 @@ export function staticHeaders(entry, { headers = {} } = {}) {
 }
 
 /**
- * The fetch handler for a static site. `site` is its registry entry, whose set (staticHeaders) its `_headers` file was
- * written from, with `headers` added to it; without `site`, `headers` is the whole set. `preload` is the `Link` header
- * value from `preloads(...).header`.
+ * The fetch handler for a static site. `site` is its registry entry, with `headers` added to its set; without `site`,
+ * `headers` is the whole set.
  * @param {{
  *   site?: import("./sites.mjs").ServedSiteEntry,
  *   headers?: Readonly<Record<string, string>>,

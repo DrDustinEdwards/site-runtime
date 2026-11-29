@@ -1,12 +1,12 @@
 /**
- * Reading a /health answer: what Capsid's watcher, a site's own deploy readiness and a colophon tile make of another
- * Worker's health body. The writer is health.mjs (`healthResponse`): `status` pass, warn or fail, with `checks`. The
- * reader also takes the older bodies that carry only `ok` and `backup.warning`, and Capsid's own ok, degraded or down,
- * so every site is read the same way. No imports: a page's script can read a body too.
+ * Reading a /health answer: what a watcher, a site's deploy readiness and a colophon tile make of another Worker's
+ * health body. The writer is health.mjs (`healthResponse`): `status` pass, warn or fail, with `checks`. The reader also
+ * takes the older bodies that carry only `ok` and `backup.warning`, and Capsid's own ok, degraded or down, so every
+ * site is read the same way. No imports: a page's script can read a body too.
  */
 
 /**
- * Reading a /health answer (health-read.mjs): the family format, the older `ok` bodies and Capsid's own.
+ * The family format, the older `ok` bodies and Capsid's own.
  * @typedef {object} ParsedHealth
  * @property {"ok" | "degraded" | "down" | null} status Null when the body says nothing about health: no status the format names and no `ok` boolean.
  * @property {string | null} sha The deployed commit, or null when the body reports none.

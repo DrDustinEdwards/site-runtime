@@ -1,26 +1,22 @@
 /**
  * Which engine does a piece of AI work: Dustin's Claude subscription (a Claude Code routine, async) or the Anthropic
- * API (a direct call, sync). One master setting, an optional setting per feature, and a monthly API cap. A site keeps
- * the settings where it likes; this module only decides and runs.
+ * API (a direct call, sync). A site keeps the settings where it likes; this module only decides and runs.
  *
  * - `subscription`: fire the routine. Never falls back.
  * - `api`: call the API.
- * - `auto`: fire the routine; when it certainly started nothing (rate limited, unavailable, unreachable, refused),
- *   call the API instead. An `unknown` fire (a session may exist) never falls back, so one job is never done twice.
- * - A feature setting of `follow` uses the master.
- * - An override ({ engine, until }) beats both until its date: "the subscription is low, use the API until Sunday".
+ * - `auto`: fire the routine; when it certainly started nothing, call the API instead. An `unknown` fire (a session
+ *   may exist) never falls back, so one job is never done twice.
+ * - A feature setting of `follow` uses the master. An override ({ engine, until }) beats both until its date.
  * - API cap: once the month's API spend reaches `apiCapMicros`, the API is closed; `api` uses the routine instead when
- *   there is one, and `auto` stops falling back. No cap (0 or unset) means no limit. An override in force lifts the cap
- *   until its date: choosing the API for a few days is choosing to pay for it.
+ *   there is one, and `auto` stops falling back. 0 or unset means no limit. An override in force lifts the cap until
+ *   its date.
  *
- * Subscription usage is not readable (claude.ai/settings/usage is the only meter), so `auto` reacts to a refusal; it
- * cannot see remaining quota.
+ * Subscription usage is not readable, so `auto` reacts to a refusal; it cannot see remaining quota.
  */
 
 /** @import { FireOnceResult, FireResult } from "./routine.mjs" */
 
 /**
- * Which engine does a piece of AI work: the subscription (a routine) or the API (ai-engine.mjs).
  * @typedef {"subscription" | "api" | "auto"} Engine
  */
 
@@ -126,12 +122,10 @@ export function engineFor(settings, feature, now = Date.now()) {
   return isEngine(own) ? own : settings.master;
 }
 
-// Anthropic's list prices in US dollars per million tokens, from the model pricing table at
-// https://platform.claude.com/docs/en/about-claude/pricing, read 2026-11-11. Keyed like anthropic.mjs MODELS.
-// `cacheWrite` is the 5-minute cache write (1.25x input) and `cacheWrite1h` the 1-hour one (2x input). `long` is the
-// higher price a request pays once its prompt passes `long.above` tokens; the page lists it for Haiku 5.5 only (over
-// 100,000 tokens, "Long context pricing"), and every other listed model bills its whole window at one rate.
-// Refresh from that page; never type a price from memory.
+// Anthropic's list prices in US dollars per million tokens (platform.claude.com/docs/en/about-claude/pricing), keyed
+// like anthropic.mjs MODELS. `cacheWrite` is the 5-minute cache write (1.25x input), `cacheWrite1h` the 1-hour one (2x).
+// `long` is the higher price a request pays once its prompt passes `long.above` tokens (Haiku 5.5 only). Refresh from
+// that page; never type a price from memory.
 /**
  * @typedef {{ input: number, output: number, cacheWrite: number, cacheWrite1h: number, cacheRead: number }} Rates
  * @type {Readonly<Record<string, Readonly<Rates & { long?: Readonly<Rates & { above: number }> }>>>}
@@ -223,11 +217,9 @@ export function promptOf(/** @type {Counts} */ u) {
 }
 
 /**
- * What one call cost, in millionths of a dollar, or null for a model with no listed price. `cacheWrite` counts
- * 5-minute cache writes and `cacheWrite1h` one-hour ones. A model with a `long` price is priced per request: when
- * `usage.long` is present (anthropic.mjs sets it on a call of several requests) it holds the requests whose prompt
- * passed the threshold, and the rest pay the standard price; without it the usage is one request, and its whole prompt
- * decides.
+ * What one call cost, in millionths of a dollar, or null for a model with no listed price. A model with a `long` price
+ * is priced per request: `usage.long`, when present, holds the requests whose prompt passed the threshold; without it
+ * the usage is one request.
  * @param {string} model
  * @param {Counts & { long?: Counts }} usage
  */
@@ -251,11 +243,8 @@ export function costMicros(model, usage) {
 const NOT_STARTED = new Set(["rate_limited", "unavailable", "unreachable", "refused"]);
 
 /**
- * Runs one job on the engine its feature's setting names.
- *
- * `routine` and `api` are the site's own closures (the routine's fireOnce with its prompt, the API's messages or
- * structured call), so the prompt and the result are the site's and the engine choice is this module's. Leave one out
- * when the site has no such path for this job.
+ * Runs one job on the engine its feature's setting names. `routine` and `api` are the site's own closures; leave one
+ * out when the site has no such path for this job.
  *
  * @param {{
  *   settings: EngineSettings,

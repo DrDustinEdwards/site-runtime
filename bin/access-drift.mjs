@@ -7,12 +7,12 @@
 //     site-runtime-access-drift --account <account id> --app "<application name>" --admins-url https://example.com/admin/access-drift
 //
 // The site's list comes from the site itself (--admins-url, its adminListResponse route behind Access, read with an
-// Access service token's id and secret): salted hashes, so no copy of the list is kept anywhere else. For a run on your
-// own machine, ADMIN_EMAIL with CO_OWNER_EMAILS or --admins-file (one address per line or comma-separated, `#` comments) stand in for it.
+// Access service token's id and secret): salted hashes, so no copy of the list is kept elsewhere. On your own machine,
+// ADMIN_EMAIL with CO_OWNER_EMAILS or --admins-file (one address per line or comma-separated, `#` comments) stand in.
 // The token needs Access: Apps and Policies Read (and Zero Trust Read when a policy uses an email list); it and the
-// service token's secret are sent only where they belong and never printed. Each difference is a GitHub annotation;
-// exit 0 when they match, 1 on drift, 2 when the check cannot run. Addresses print masked (d***@example.com), because a
-// public repo's Actions logs are public; --show-addresses prints them whole for a run on your own machine.
+// service token's secret are never printed. Each difference is a GitHub annotation; exit 0 when they match, 1 on
+// drift, 2 when the check cannot run. Addresses print masked (d***@example.com), because a public repo's Actions logs
+// are public; --show-addresses prints them whole for a run on your own machine.
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";

@@ -1,16 +1,15 @@
 /**
  * The browser half of INP attribution: the page's slowest interaction, measured by Google's web-vitals library
  * (attribution build), sent once to the site's own report receiver (./csp-report, CSP_REPORT_PATH) as a Reporting API
- * `web-vital` entry. Chrome's Modern Web Guidance (identify-inp-causes) and web.dev ("Find slow interactions in the
- * field") ask for exactly this: the INP value, its subparts (input delay, processing, presentation delay) and the longest
- * script the Long Animation Frames API saw, beaconed to an endpoint rather than logged in the page.
+ * `web-vital` entry: the INP value, its subparts (input delay, processing, presentation delay) and the longest script
+ * the Long Animation Frames API saw.
  *
- * Nothing leaves the site's own origin, so `connect-src 'self'` covers it and no third party sees a page address. What is
- * sent is the page's address (the receiver keeps origin and path), timings, a CSS selector of the element the visitor
- * used, and the script's address and function name: no text, no identifier, no cookie.
+ * Nothing leaves the site's own origin, so `connect-src 'self'` covers it and no third party sees a page address. What
+ * is sent is the page's address (the receiver keeps origin and path), timings, a CSS selector of the element the
+ * visitor used, and the script's address and function name: no text, no identifier, no cookie.
  *
- * Event Timing is Baseline 2025 (Safari 26.2); where it is missing, web-vitals reports nothing and nothing is sent. The
- * Long Animation Frames fields exist in Chromium only and are left out elsewhere; the subparts still come.
+ * Where Event Timing is missing (Baseline 2025, Safari 26.2) nothing is sent. The Long Animation Frames fields exist in
+ * Chromium only and are left out elsewhere; the subparts still come.
  */
 
 import { onINP } from "web-vitals/attribution";

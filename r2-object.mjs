@@ -1,20 +1,18 @@
 /**
  * One stored R2 object as an HTTP answer, the way a static file server answers: HEAD without the body, byte ranges
  * (206, a suffix range too, 416 for one past the end), If-None-Match (304), the ETag, Accept-Ranges and
- * Content-Length, and nosniff, so a stored file is never read as some other type. For a file a site keeps in R2 and
- * serves whole: a CV's PDF, a book's download, a game's assets, an EPUB's exploded parts. Pictures go through
- * `./image` (`serve`), which adds the sizes.
+ * Content-Length, and nosniff, so a stored file is never read as another type. For a file a site keeps in R2 and
+ * serves whole (a CV's PDF, a book's download); pictures go through `./image`, which adds the sizes.
  *
  * `disposition` and `filename` write Content-Disposition by RFC 6266: an ASCII `filename` for every client and
- * `filename*` (RFC 8187, UTF-8) when the name holds anything else. `attachmentResponse` is the same header on a body
- * the Worker made (an export).
+ * `filename*` (RFC 8187, UTF-8) when the name holds anything else.
  */
 
 import { textResponse } from "./http.mjs";
 import { isDatabaseDown } from "./log.mjs";
 
 /**
- * One stored R2 object as an HTTP answer (r2-object.mjs): HEAD, ranges, 304, ETag, nosniff, Content-Disposition.
+ * One stored R2 object as an HTTP answer.
  * @typedef {{ size: number; httpEtag: string; writeHttpMetadata(headers: Headers): void; }} R2ObjectHeadLike
  */
 
@@ -39,7 +37,7 @@ import { isDatabaseDown } from "./log.mjs";
 
 /**
  * Runs an R2 read again, once after 300 ms, when R2 answers its transient 10001 or 10043 (its docs: retry); any other
- * error, and a second failure, is thrown as it was.
+ * error, and a second failure, is thrown.
  * @template T
  * @param {() => Promise<T>} read
  * @returns {Promise<T>}
@@ -126,8 +124,8 @@ function matches(header, etag) {
 }
 
 /**
- * The object at `key` as the answer to `request`: 405 for a method other than GET and HEAD, 404 when there is no such
- * object, 304 when If-None-Match names it, 206 for a byte range, 416 for a range past its end, else 200.
+ * The object at `key` as the answer to `request`: 405 for a method other than GET and HEAD, 404 when absent, 304 when
+ * If-None-Match names it, 206 for a byte range, 416 for a range past its end, else 200.
  * @param {Request} request
  * @param {R2BucketLike} bucket
  * @param {string} key

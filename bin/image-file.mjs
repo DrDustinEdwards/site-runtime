@@ -1,14 +1,12 @@
 /**
- * A raster file's header read for the image audit (bin/images.mjs): its type, its pixel size and the private metadata
- * it carries.
+ * A raster file's header read for the image audit (bin/images.mjs): its type, pixel size and private metadata.
  */
 
 /** @typedef {{ type: string, width: number, height: number, private: string[] }} ImageFile */
 
 /**
  * A raster file's type and pixel size from its first bytes, and the private metadata it carries (`private`: GPS, serial
- * numbers, owner, MakerNote, from EXIF in JPEG APP1, PNG eXIf, WebP EXIF or an AVIF Exif item, or from XMP); null for
- * anything else or too few bytes.
+ * numbers, owner, MakerNote, from EXIF, XMP or an AVIF Exif item); null for anything else or too few bytes.
  * @param {Uint8Array} bytes
  */
 export function readImage(bytes) {
@@ -97,7 +95,7 @@ export function readImage(bytes) {
       return size && file("image/webp", size.width, size.height);
     }
     if (ascii(4, 4) === "ftyp" && /avi[fs]/.test(ascii(8, Math.min(view.getUint32(0), 64) - 8))) {
-      // The largest "ispe" (image spatial extents) box is the primary image's; smaller ones are thumbnails or tiles.
+      // The largest "ispe" box is the primary image's; smaller ones are thumbnails or tiles.
       let best = null;
       for (
         let at = bytes.indexOf(0x69);
@@ -109,7 +107,6 @@ export function readImage(bytes) {
         const height = view.getUint32(at + 12);
         if (!best || width * height > best.width * best.height) best = { width, height };
       }
-      // An Exif item is "Exif\0\0" and a TIFF block, wherever the file stores it.
       let blocks = 0;
       for (let at = bytes.indexOf(0x45); at !== -1 && blocks < 8; at = bytes.indexOf(0x45, at + 1))
         if (ascii(at, 6) === "Exif\0\0") {
@@ -124,7 +121,6 @@ export function readImage(bytes) {
   return null;
 }
 
-/** EXIF tags in the Exif sub-IFD that say who took a picture or with what. */
 const PRIVATE_TAGS = /** @type {Record<number, string>} */ ({
   0x927c: "a MakerNote",
   0xa430: "an owner name",
@@ -133,8 +129,7 @@ const PRIVATE_TAGS = /** @type {Record<number, string>} */ ({
 });
 
 /**
- * What private metadata a TIFF block (EXIF) holds: a GPS IFD with entries, a camera serial number, and the Exif sub-IFD's
- * private tags.
+ * What private metadata a TIFF block (EXIF) holds: a GPS IFD with entries, a camera serial number, private Exif tags.
  * @param {Uint8Array} tiff
  */
 function privateExif(tiff) {

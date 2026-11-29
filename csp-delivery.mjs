@@ -1,6 +1,6 @@
 /**
- * What goes around the policy csp.mjs builds: the Reporting-Endpoints header, the Report-Only companion for a rollout,
- * the Integrity-Policy header and the nonce renewed on an edge-cached page. ./csp re-exports what a caller imports.
+ * What goes around the policy csp.mjs builds: Reporting-Endpoints, the Report-Only companion for a rollout, the
+ * Integrity-Policy header and the nonce renewed on an edge-cached page. ./csp re-exports what a caller imports.
  */
 
 import { CSP_REPORT_GROUP, buildContentSecurityPolicy, generateNonce } from "./csp.mjs";
@@ -8,10 +8,9 @@ import { CSP_REPORT_GROUP, buildContentSecurityPolicy, generateNonce } from "./c
 
 /**
  * The Reporting-Endpoints header value that defines a policy's `report-to` group: `csp-endpoint="https://example.com/csp-report"`.
- * The URL must be absolute and potentially trustworthy: https, or http on a loopback host (127.0.0.0/8, [::1], localhost or
- * a name under .localhost), so a local dev server works. A browser skips any other endpoint (Reporting API, "process
- * reporting endpoints": "If endpoint url's origin is not potentially trustworthy, then continue"; the hosts are Secure
- * Contexts, https://w3c.github.io/webappsec-secure-contexts/#is-origin-trustworthy), and the group's reports then go nowhere.
+ * The URL must be absolute and potentially trustworthy: https, or http on a loopback host (127.0.0.0/8, [::1], localhost
+ * or a name under .localhost). A browser skips any other endpoint (Reporting API, "process reporting endpoints": "If
+ * endpoint url's origin is not potentially trustworthy, then continue"), and the group's reports then go nowhere.
  *
  * @param {string} group the name the policy's `reportTo` gives
  * @param {string | URL} url the receiver, absolute: `new URL("/csp-report", origin)`
@@ -43,7 +42,7 @@ export function reportingEndpoints(group, url) {
 /**
  * The Report-Only companion for a staged rollout: the site's own policy with `staged` added (Trusted Types first:
  * `{ trustedTypes: ["default"] }`), sent beside the enforced one, so the reports show what the stricter policy would
- * block before it blocks anything. When they show nothing, move `staged` into the enforced policy and drop this one.
+ * block. When they show nothing, move `staged` into the enforced policy and drop this one.
  * @param {SitePolicy} site the options the enforced policy is built from
  * @param {Partial<SitePolicy>} staged what the next policy adds
  * @returns {{ name: "Content-Security-Policy-Report-Only", value: string }}
@@ -56,12 +55,10 @@ export function buildStagedPolicy(site, staged) {
 }
 
 /**
- * The Integrity-Policy header: every script must carry integrity metadata (an `integrity` attribute), and a no-cors
- * script request is blocked (https://w3c.github.io/webappsec-subresource-integrity/#integrity-policy-section). It
- * needs build-time integrity on every bundle, dynamically imported chunks included (React Router's
- * `subResourceIntegrity: true` writes it into the import map and modulepreloads), so ship it Report-Only first.
- * `endpoint` is the Reporting-Endpoints group the reports go to (default CSP_REPORT_GROUP). buildSecurityHeaders
- * writes it from an entry's `integrityPolicy` opt-in.
+ * The Integrity-Policy header: every script must carry integrity metadata, and a no-cors script request is blocked
+ * (https://w3c.github.io/webappsec-subresource-integrity/#integrity-policy-section). It needs build-time integrity on
+ * every bundle, dynamically imported chunks included (React Router's `subResourceIntegrity: true`), so ship it
+ * Report-Only first. `endpoint` is the Reporting-Endpoints group (default CSP_REPORT_GROUP).
  * @param {{ endpoint?: string, reportOnly?: boolean }} [options]
  * @returns {{ name: "Integrity-Policy" | "Integrity-Policy-Report-Only", value: string }}
  */
@@ -82,8 +79,8 @@ const NONCE_SOURCE = /'nonce-([A-Za-z0-9+/_=-]+)'/;
  * one, and an element injected without the old nonce gains none. Call it on every response the cache answers, hit or
  * miss. A response that is not HTML, or whose policy has no nonce, comes back as it is. The attribute's value is swapped
  * in the byte stream, never by re-serializing the tag (HTMLRewriter writes `<link … />` where React wrote `<link …/>`), so
- * a stored page differs from a fresh render of the same page by its nonce alone. This is the third way to trust inline
- * scripts on a cached page, beside hashes, and the one to use before `inlineScripts`.
+ * a stored page differs from a fresh render by its nonce alone. The third way to trust inline scripts on a cached page,
+ * beside hashes, and the one to use before `inlineScripts`.
  * @param {Response} response
  * @param {string} [nonce] the new nonce (generateNonce), when the caller needs to know it
  */

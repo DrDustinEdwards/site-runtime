@@ -1,14 +1,13 @@
-// The room for one file: a Durable Object on y-partyserver holding the shared working copy, the people in
-// it and its comment threads. It speaks the messages of Capsomer's collab editor.
+// The room for one file: a Durable Object on y-partyserver holding the shared working copy, the people in it and its
+// comment threads, speaking the messages of Capsomer's collab editor.
 //
-// Only the app's door reaches it, having checked access and set DOC_ROOM_VIEWER_HEADER (`viewerRequest`).
-// "edit" may change anything; "suggest" only changes that touch nothing but one's own suggestions
-// (`suggestOnly`), anything else refused and the editor told to reload; everyone may comment, resolving
-// takes edit or being the thread's starter. Access is asked of the app again while a connection is open
-// (`access`), so a removed or demoted person loses it at once.
+// Only the app's door reaches it, having checked access and set DOC_ROOM_VIEWER_HEADER (`viewerRequest`). "edit" may
+// change anything; "suggest" only changes that touch nothing but one's own suggestions (`suggestOnly`), anything else
+// refused and the editor told to reload; everyone may comment, resolving takes edit or being the thread's starter.
+// Access is asked of the app again while a connection is open (`access`), so a removed or demoted person loses it at once.
 //
-// The working copy is stored after every change (debounced) and handed to the app's `mirror`. A save is
-// the app's: it reads `snapshot`, writes through its own version check, then tells the room (`saved`).
+// The working copy is stored after every change (debounced) and handed to the app's `mirror`. A save is the app's: it
+// reads `snapshot`, writes through its own version check, then tells the room (`saved`).
 //
 // An app extends DocRoom and gives `model`, `access` and, optionally, `comments` and `mirror`.
 

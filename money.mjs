@@ -1,22 +1,18 @@
 /**
  * Money for display and for form inputs: one formatter for every site, server and browser alike (no DOM, no Node).
  *
- * Amounts are stored as integers in a small unit and only turned into a currency string for display. The unit is the
+ * Amounts are stored as integers in a small unit and turned into a currency string only for display. The unit is the
  * currency's minor unit by default, the one Stripe sends (https://docs.stripe.com/currencies, "Specify amounts in API
- * requests"), and that is not always a hundredth: for Stripe's zero-decimal currencies the amount is the whole unit
- * (5000 JPY is 5,000 yen) and for its three-decimal ones it is a thousandth. `currencyExponent` is the one table that
- * decides it.
+ * requests"): not always a hundredth (zero-decimal currencies are the whole unit, three-decimal ones a thousandth).
+ * `currencyExponent` decides it. A site that stores another unit passes `scale`, the power of ten between its stored
+ * integer and the whole unit (3 for mills, 6 for micros, 0 for whole units).
  *
- * A site that stores some other unit says so with `scale`, the power of ten between its stored integer and the whole
- * unit: 3 for mills (Carrel's X budget), 6 for micros (Carrel's API cap), 0 for a whole-unit number.
- *
- * Intl.NumberFormat does the words, symbol and grouping, in American English (the network's), and a formatter is made
- * once per currency and digit count. A code Intl refuses still prints ("50.00 XYZ"), never throws on a page or in an
- * email.
+ * Intl.NumberFormat does the words, symbol and grouping, in American English. A code Intl refuses still prints
+ * ("50.00 XYZ"), never throws on a page or in an email.
  */
 
 /**
- * The stored unit: the power of ten between the stored integer and the whole unit (3 for mills, 6 for micros, 0 for whole units). Default: the currency's minor unit.
+ * The stored unit: the power of ten between the stored integer and the whole unit. Default: the currency's minor unit.
  * @typedef {object} MoneyScale
  * @property {number} [scale]
  */
@@ -61,7 +57,7 @@ const WHOLE_UNITS_SENT_AS_HUNDREDTHS = new Set(["isk", "ugx"]);
 
 /**
  * The power of ten between a currency's minor unit and its whole unit: 0 for JPY, 3 for KWD, 2 for everything else,
- * including a code nobody recognizes (the commonest case).
+ * including an unrecognized code.
  * @param {string} currency an ISO 4217 code, either case
  * @returns {0 | 2 | 3}
  */
@@ -91,8 +87,7 @@ function scaleOf(currency, options) {
 }
 
 /**
- * A stored amount in whole units of its currency: 5000 JPY is 5000, 5000 USD is 50, 5000 KWD is 5. For charts and
- * exports that need the number.
+ * A stored amount in whole units of its currency: 5000 JPY is 5000, 5000 USD is 50, 5000 KWD is 5.
  * @param {number} amount
  * @param {string} currency
  * @param {{ scale?: number }} [options]
@@ -102,7 +97,7 @@ export function toMajorUnits(amount, currency, options) {
 }
 
 /**
- * The inverse, rounded to a whole stored unit: a chart value or a typed figure back into the stored integer.
+ * The inverse, rounded to a whole stored unit.
  * @param {number} major
  * @param {string} currency
  * @param {{ scale?: number }} [options]
@@ -139,9 +134,8 @@ function formatter(code, digits) {
 }
 
 /**
- * A stored amount as a currency string: formatMoney(4500, "usd") is "$45.00", formatMoney(5000, "jpy") is "¥5,000".
- * `digits` sets the decimal places shown (default the currency's own); `scale` is the stored unit (default the
- * currency's minor unit).
+ * A stored amount as a currency string: formatMoney(4500, "usd") is "$45.00". `digits` sets the decimal places shown
+ * (default the currency's own); `scale` is the stored unit.
  * @param {number} amount
  * @param {string} currency an ISO 4217 code, either case
  * @param {{ scale?: number, digits?: number }} [options]
@@ -155,8 +149,7 @@ export function formatMoney(amount, currency, options) {
 }
 
 /**
- * Whole units, no decimals, rounded ($10.60 reads as $11): for dense surfaces such as stat tiles and lists, where the
- * cents are noise.
+ * Whole units, no decimals, rounded ($10.60 reads as $11): for dense surfaces where the cents are noise.
  * @param {number} amount
  * @param {string} currency
  * @param {{ scale?: number }} [options]
@@ -166,8 +159,8 @@ export function formatMoneyShort(amount, currency, options) {
 }
 
 /**
- * A stored amount as the plain figure a number input or a CSV cell holds, with the currency's own places and no
- * grouping or symbol: "45.00", "5000", "12.345". Null gives "", an empty input.
+ * A stored amount as the plain figure a number input or a CSV cell holds: the currency's own places, no grouping or
+ * symbol ("45.00", "5000"). Null gives "".
  * @param {number | null | undefined} amount
  * @param {string} currency
  * @param {{ scale?: number, digits?: number }} [options]
@@ -180,9 +173,8 @@ export function moneyInputValue(amount, currency, options) {
 }
 
 /**
- * A figure someone typed ("45", "1,250.50", " 12.5 ") back into the stored integer, or null when it is blank,
- * negative or not a number. Commas are allowed only as thousands groups ("1,250.50", not "12,50"); a currency sign is not, so "$45" is null and the form says
- * what it wants.
+ * A figure someone typed ("45", "1,250.50") back into the stored integer, or null when blank, negative or not a
+ * number. Commas only group thousands ("12,50" is null); a currency sign is not allowed ("$45" is null).
  * @param {string | null | undefined} text
  * @param {string} currency
  * @param {{ scale?: number }} [options]

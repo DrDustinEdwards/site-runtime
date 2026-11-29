@@ -14,8 +14,8 @@ const PURGE_RETRIES = 4;
 
 /**
  * Drops every stored response carrying one of `tags`. Never throws: a failed purge is a stale page until it expires
- * and a log line, not a failed save. A purge refused for its rate (a burst of publishes) is asked again after a pause.
- * `null` when this runtime has no purge (Miniflare), else whether it purged.
+ * and a log line. A purge refused for its rate is asked again after a pause. `null` when this runtime has no purge
+ * (Miniflare), else whether it purged.
  * @param {{ purge?: (o: { tags: string[] }) => Promise<{ success: boolean, errors?: unknown[] }> } | undefined} cache
  *   the Renderer's `this.ctx.cache`: a purge reaches only the cache of the entrypoint that calls it, so one made in the
  *   gateway clears nothing
@@ -49,10 +49,10 @@ export async function purgeTags(cache, tags, why, log = console.error, pause = w
 export const PURGE_FAILED_KEY = "purge:failed";
 
 /**
- * Keeps the last failed purge in KV until a purge succeeds, so a write whose pages stayed stale shows on /health
- * (`purgeCheck`) and not only in a log line: the purge runs after the answer has gone, so the writer cannot be told.
- * One key and no TTL, since an expiring record would turn the check green while the pages are still stale. `false`
- * keeps the failure, `true` clears it, `null` (no purge API) changes nothing. Never throws.
+ * Keeps the last failed purge in KV until a purge succeeds, so stale pages show on /health (`purgeCheck`): the purge
+ * runs after the answer has gone, so the writer cannot be told. One key and no TTL, since an expiring record would turn
+ * the check green while the pages are still stale. `false` keeps the failure, `true` clears it, `null` (no purge API)
+ * changes nothing. Never throws.
  * @param {{ put(key: string, value: string): Promise<unknown>, delete(key: string): Promise<unknown> } | undefined} kv
  * @param {string} why
  * @param {boolean | null} purged
@@ -75,10 +75,9 @@ const PURGE_WINDOW_MS = 250;
 const PURGE_MAX_TAGS = 100;
 
 /**
- * Purge requests are rationed per account (Free: 5 a minute, bucket of 25, Workers Caching always on the Free limits), so
- * a write that asks several times, or several writes close together, would empty the bucket. Tags asked for within
- * `PURGE_WINDOW_MS` are merged into one `purgeTags` request; each caller gets that request's outcome. One batch is open
- * at a time per isolate, and a full one (100 tags) closes at once.
+ * Purge requests are rationed per account (Free: 5 a minute, bucket of 25), so tags asked for within
+ * `PURGE_WINDOW_MS` are merged into one `purgeTags` request; each caller gets that request's outcome. One batch is
+ * open at a time per isolate, and a full one (100 tags) closes at once.
  * @type {{ tags: Set<string>, whys: Set<string>, done?: Promise<boolean | null> } | null}
  */
 let openBatch = null;
@@ -113,10 +112,9 @@ export function purgeCoalesced(cache, tags, why, record, pause = wait) {
 
 /**
  * The Renderer's `purgePages` RPC method, mixed into its class: `class Renderer extends withPurgePages(WorkerEntrypoint)`.
- * The method drops `tags` (default `PAGES_CACHE_TAG`) from the Renderer's own cache; RPC methods bypass the cache. Calls
- * close together share one purge request (`purgeCoalesced`). Awaiting it takes the window plus any rate-limit retries,
- * so a write starts it in `waitUntil` and does not wait.
- * With `kv`, the outcome is recorded (`recordPurge`) for /health's `purgeCheck`, whichever way the purge was asked for.
+ * It drops `tags` (default `PAGES_CACHE_TAG`) from the Renderer's own cache; RPC methods bypass the cache. Awaiting it
+ * takes the window plus any rate-limit retries, so a write starts it in `waitUntil`. With `kv`, the outcome is
+ * recorded (`recordPurge`) for `purgeCheck`.
  * @template {abstract new (...args: any[]) => object} T
  * @param {T} Base WorkerEntrypoint, or a class built on it
  * @param {{ kv?: (env: any) => Parameters<typeof recordPurge>[0] }} [options] the KV namespace to record in, from the Renderer's env
@@ -154,8 +152,8 @@ export function purgeAfterWrite(request, response, ctx, why) {
 
 /**
  * From code with no execution context (a cron, a queue, a site-api schedule): asks the Renderer to purge over the
- * Worker's own loopback, `exports` from "cloudflare:workers", imported when called so Node never loads it. Never
- * throws: `null` when the Renderer cannot be reached (logged), else what its purge returned.
+ * Worker's own loopback, `exports` imported when called so Node never loads it. Never throws: `null` when the Renderer
+ * cannot be reached (logged), else what its purge returned.
  * @param {string} why
  * @param {(line: string) => void} [log]
  * @returns {Promise<boolean | null>}

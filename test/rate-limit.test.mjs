@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DatabaseSync } from "node:sqlite";
+import { doSql } from "./sqlite-d1.mjs";
 import {
   hitRules,
   peekRules,
@@ -13,26 +13,12 @@ import {
   emailKey,
 } from "../rate-limit/index.mjs";
 
-/** The Durable Object's `sql.exec(query, ...bindings).toArray()` shape, over an in-memory SQLite. */
-function memorySql() {
-  const db = new DatabaseSync(":memory:");
-  return {
-    db,
-    exec(query, ...bindings) {
-      const statement = db.prepare(query);
-      const rows = /^\s*select/i.test(query)
-        ? statement.all(...bindings)
-        : (statement.run(...bindings), []);
-      return { toArray: () => rows };
-    },
-  };
-}
 const rows = (sql) => sql.db.prepare("SELECT * FROM rate_window ORDER BY window_seconds").all();
 const T0 = 3_600_000 * 1000; // a boundary for every window length used below
 const MIN = [{ limit: 3, windowSeconds: 60 }];
 
 test("window edges: the first hit after the boundary is ok and the count restarts", () => {
-  const sql = memorySql();
+  const sql = doSql();
   for (let i = 0; i < 3; i++) hitRules(sql, MIN, T0 + i);
   assert.equal(
     hitRules(sql, MIN, T0 + 59_999).ok,
@@ -45,7 +31,7 @@ test("window edges: the first hit after the boundary is ok and the count restart
 });
 
 test("a peek counts nothing, and refuses once the failures it guards are spent", () => {
-  const sql = memorySql();
+  const sql = doSql();
   assert.deepEqual([peekRules(sql, MIN, T0).ok, peekRules(sql, MIN, T0).used], [true, 0]);
   for (let i = 0; i < 3; i++) hitRules(sql, MIN, T0);
   assert.equal(peekRules(sql, MIN, T0 + 1).ok, false);
@@ -53,7 +39,7 @@ test("a peek counts nothing, and refuses once the failures it guards are spent",
 });
 
 test("two rules: when one is spent neither is counted", () => {
-  const sql = memorySql();
+  const sql = doSql();
   const rules = [
     { limit: 2, windowSeconds: 60 },
     { limit: 100, windowSeconds: 3600 },
@@ -70,7 +56,7 @@ test("two rules: when one is spent neither is counted", () => {
 });
 
 test("two rules: the refusal names the rule that frees up last", () => {
-  const sql = memorySql();
+  const sql = doSql();
   const rules = [
     { limit: 1, windowSeconds: 60 },
     { limit: 1, windowSeconds: 3600 },
@@ -82,14 +68,14 @@ test("two rules: the refusal names the rule that frees up last", () => {
 });
 
 test("Retry-After is the time left in the window, not the window length", () => {
-  const sql = memorySql();
+  const sql = doSql();
   for (let i = 0; i < 3; i++) hitRules(sql, MIN, T0);
   assert.equal(hitRules(sql, MIN, T0 + 15_000).retryAfterSeconds, 45);
   assert.equal(hitRules(sql, MIN, T0 + 59_500).retryAfterSeconds, 1, "rounded up, never 0");
 });
 
 test("a rule with a bad limit or a repeated window is refused", () => {
-  const sql = memorySql();
+  const sql = doSql();
   assert.throws(() => hitRules(sql, [{ limit: 0, windowSeconds: 60 }], T0), TypeError);
   assert.throws(
     () =>
@@ -215,7 +201,7 @@ test("matchRule: case, slashes and percent-escapes cannot slip past a rule", () 
 });
 
 test("cleanup forgets ended windows only, and reports when the rest end", () => {
-  const sql = memorySql();
+  const sql = doSql();
   const rules = [
     { limit: 5, windowSeconds: 60 },
     { limit: 5, windowSeconds: 3600 },
@@ -241,7 +227,7 @@ test("cleanup forgets ended windows only, and reports when the rest end", () => 
 });
 
 test("cleanup with a clock in the past leaves a live window counted", () => {
-  const sql = memorySql();
+  const sql = doSql();
   for (let i = 0; i < 3; i++) hitRules(sql, MIN, T0);
   purgeExpired(sql, T0 - 1);
   assert.equal(hitRules(sql, MIN, T0).ok, false);

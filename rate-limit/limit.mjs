@@ -8,11 +8,10 @@ import { errorMessage } from "../log.mjs";
 /** @import { Verdict } from "./index.mjs" */
 
 /**
- * One use of `key` against `rules`. `onUnavailable` is required, with no default, so every call site
- * states whether a missing or failing counter lets the request through. "allow" still returns
- * status "unavailable" and logs a structured line: the failure is reported, never swallowed. `peek: true` counts
- * nothing and only says whether the rules are spent, for a limit on failures: peek before the attempt, and `limit`
- * after a failed one.
+ * One use of `key` against `rules`. `onUnavailable` is required, with no default, so every call site states whether a
+ * missing or failing counter lets the request through. "allow" still returns status "unavailable" and logs a
+ * structured line: the failure is never swallowed. `peek: true` counts nothing and only says whether the rules are
+ * spent, for a limit on failures: peek before the attempt, and `limit` after a failed one.
  *
  * @template Id
  * @param {{ idFromName(name: string): Id, get(id: Id): { hit: (rules: import("./core.mjs").Rule[]) => Promise<import("./index.mjs").Hit>, peek?: (rules: import("./core.mjs").Rule[]) => Promise<import("./index.mjs").Hit> } } | undefined} namespace
@@ -85,8 +84,8 @@ export function mustStop(verdict, onUnavailable) {
 }
 
 /**
- * The refusal: 429 with the time left in the window, or 503 with Retry-After 60 when the counter is
- * unavailable and the site refuses. Never a success code.
+ * The refusal: 429 with the time left in the window, or 503 with Retry-After 60 when the counter is unavailable and
+ * the site refuses. Never a success code.
  * @param {Verdict} verdict
  */
 export function limitedResponse(verdict) {
@@ -102,10 +101,9 @@ export function limitedResponse(verdict) {
 }
 
 /**
- * A key for a request: `prefix:ip`, an IPv6 address by its /64 (`prefix:2001-db8-0-1/64`), since one host is
- * handed a whole /64 and would otherwise get a fresh bucket per address. The /64 is written with `-`, so `bucket`
- * drops all of it from a log line. Without a client IP header the request shares one `prefix:anon` bucket and
- * `anonymous` is true, so a site can see it happened.
+ * A key for a request: `prefix:ip`, an IPv6 address by its /64 (`prefix:2001-db8-0-1/64`), since one host is handed a
+ * whole /64 and would otherwise get a fresh bucket per address. Written with `-` so `bucket` drops all of it from a
+ * log line. Without a client IP header the request shares one `prefix:anon` bucket and `anonymous` is true.
  * @param {string} prefix
  * @param {Request} request
  */
@@ -141,8 +139,8 @@ export function normalizePath(pathname) {
 }
 
 /**
- * The first rule whose path matches the request, so `/LOGIN`, `/login///` and `/%4cogin` cannot slip
- * past a rule for `/login`. A rule is `{ path, prefix?, methods? }`.
+ * The first rule whose path matches the request, so `/LOGIN`, `/login///` and `/%4cogin` cannot slip past a rule for
+ * `/login`. A rule is `{ path, prefix?, methods? }`.
  * @template {{ path: string, prefix?: boolean, methods?: string[] }} R
  * @param {Request} request
  * @param {R[]} rules

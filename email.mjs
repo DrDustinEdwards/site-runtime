@@ -1,21 +1,20 @@
 /**
  * The one way a Worker sends mail: Cloudflare Email Service's `send_email` binding
- * (developers.cloudflare.com/email-service/api/send-emails/workers-api/). Every site's sign-in mail, notices and owner
- * alerts go through `sendEmail`, so the guards below hold everywhere:
+ * (developers.cloudflare.com/email-service/api/send-emails/workers-api/). Every site's mail goes through `sendEmail`,
+ * so the guards below hold everywhere:
  *
  * - It never throws. A missing binding, sender or recipient comes back as `not_configured`, a refusal as the binding's
- *   own code (E_SENDER_NOT_VERIFIED, E_RATE_LIMIT_EXCEEDED, ...), each with a message to record or show.
+ *   own code (E_SENDER_NOT_VERIFIED, ...), each with a message.
  * - A line break in an address would start a header of the sender's choosing, so a from, to or reply-to (or a custom
- *   header's name or value) holding one is
- *   refused before the binding is called (`header_line_break`); a subject's line breaks are folded to one space.
+ *   header's name or value) holding one is refused before the binding is called (`header_line_break`); a subject's
+ *   line breaks are folded to one space.
  * - A link, token or code in the mail signs someone in, and a provider can echo the message in its error. Each of
  *   `secrets`, and every recipient, is cut out of the error before it is returned or logged.
- * - A failure is logged once, as `email_send_failed` with its code and the cut message (./log scrubs it again). The
- *   body is never logged. A suppressed recipient (RECIPIENT_SUPPRESSED) is a warning, not an error: Email Service
- *   refuses it by design, before any delivery attempt, because mail to the address bounced or was reported as spam
- *   (developers.cloudflare.com/email-service/concepts/suppressions/), so no code of the site's failed.
+ * - A failure is logged once as `email_send_failed`; the body is never logged. A suppressed recipient
+ *   (RECIPIENT_SUPPRESSED) is a warning, not an error: Email Service refuses it by design because mail to the address
+ *   bounced or was reported as spam (developers.cloudflare.com/email-service/concepts/suppressions/).
  * - A caller that must fail when the mail is not sent throws `EmailNotSent`, which carries the code and none of the
- *   provider's words, so ./sign-in can tell a suppressed address (`isRecipientSuppressed`) from an outage.
+ *   provider's words.
  */
 
 import { logEvent } from "./log.mjs";
@@ -73,9 +72,8 @@ export function isEmail(value) {
 
 /**
  * The binding's code for a recipient on the account's suppression list, with the sending domain's "Drop suppressed
- * recipients" setting off, its default (developers.cloudflare.com/email-service/configuration/domains/). The entry comes
- * from a hard bounce, a spam complaint or a manual suppression; a hard bounce for a mailbox or domain that does not
- * exist, and a complaint, never expire (developers.cloudflare.com/email-service/concepts/suppressions/).
+ * recipients" setting off, its default. A hard bounce for a mailbox or domain that does not exist, and a complaint,
+ * never expire (developers.cloudflare.com/email-service/concepts/suppressions/).
  */
 export const RECIPIENT_SUPPRESSED = "E_RECIPIENT_SUPPRESSED";
 

@@ -1,15 +1,15 @@
 /**
  * The sign-in and access findings for one live site, from what an outside request can see (`bin/sign-in.mjs`). Each
- * finding names the item it fails in the reference checklist of the completeness plan (area 3), the URL that shows it
- * and what was seen. It sends no sign-in mail, makes no account and sends no real token: the only requests that change
- * anything are a passkey challenge (Better Auth stores one for five minutes) and a sign-out with no session.
+ * finding names the checklist item it fails, the URL that shows it and what was seen. It sends no sign-in mail, makes
+ * no account and sends no real token: the only requests that change anything are a passkey challenge (Better Auth
+ * stores one for five minutes) and a sign-out with no session.
  *
  * Each part runs only when the site has it, found by probing: the sign-in page (SIGN_IN_PATH, /login), Better Auth
- * (/api/auth/ok answers ok), admin pages (/admin, plus the registry's `signIn.admin`), an MCP server (/mcp answers 401,
- * plus the registry's `signIn.mcp`). What a site serves beyond its own /admin and /mcp is its entry's `signIn` in the
- * site registry (`./sites.mjs`), found by origin or alias. A site with none of them has no findings.
+ * (/api/auth/ok), admin pages (/admin, plus the registry's `signIn.admin`) and an MCP server (/mcp answers 401, plus
+ * the registry's `signIn.mcp`; `./sites.mjs`).
  */
 
+import { probeFetch } from "./http.mjs";
 import { CONFIRM_PATH, SIGN_IN_PATH } from "./sign-in-link.mjs";
 import { siteForOrigin } from "./sites-values.mjs";
 
@@ -23,35 +23,20 @@ const TIMEOUT_MS = 15_000;
 
 /** One request, never followed. @returns {Promise<Got>} */
 async function get(/** @type {string} */ url, /** @type {RequestInit} */ init = {}) {
-  try {
-    // Headers, not a spread: init.headers may be a Headers object, whose entries a spread drops.
-    const headers = new Headers(init.headers);
-    if (!headers.has("user-agent")) headers.set("user-agent", UA);
-    const r = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...init,
-      headers,
-    });
-    const body = /html|json|text/.test(r.headers.get("content-type") ?? "")
-      ? await r.text()
-      : (await r.arrayBuffer(), "");
-    return { url, status: r.status, headers: r.headers, cookies: r.headers.getSetCookie(), body };
-  } catch (error) {
-    const failure =
-      /** @type {{ message?: string, cause?: { code?: string } } | null | undefined} */ (error);
-    return {
-      url,
-      status: 0,
-      headers: new Headers(),
-      cookies: [],
-      body: "",
-      error: String(failure?.cause?.code ?? failure?.message ?? error),
-    };
-  }
+  const { res, why } = await probeFetch(url, init, { userAgent: UA, timeoutMs: TIMEOUT_MS });
+  if (!res) return { url, status: 0, headers: new Headers(), cookies: [], body: "", error: why };
+  const body = /html|json|text/.test(res.headers.get("content-type") ?? "")
+    ? await res.text()
+    : (await res.arrayBuffer(), "");
+  return {
+    url,
+    status: res.status,
+    headers: res.headers,
+    cookies: res.headers.getSetCookie(),
+    body,
+  };
 }
 
-/** A GET that follows redirects on the same origin, up to three. */
 async function follow(/** @type {string} */ url) {
   let r = await get(url);
   for (let i = 0; i < 3 && r.status >= 300 && r.status < 400 && r.headers.get("location"); i++) {
@@ -77,7 +62,6 @@ const noindex = (/** @type {Got} */ r) =>
   [...r.body.matchAll(/<meta\b[^<>]*>/gi)].some(
     ([tag]) => /name=["']?robots/i.test(tag) && /noindex/i.test(tag),
   );
-/** A Set-Cookie that leaves a cookie in the browser (not one that deletes it). */
 const keeps = (/** @type {string} */ cookie) =>
   !/;\s*max-age=0\b/i.test(cookie) && !/;\s*expires=[^;]*19[67]\d/i.test(cookie);
 
@@ -144,7 +128,6 @@ export async function signInFindings({ origin, from, probes }) {
       );
   };
 
-  // The sign-in page: noindex, no-store (D10) and no-transform (analytics), the email field offers passkeys (A2), Turnstile on the form (B5).
   const pages = new Set();
   for (const path of [SIGN_IN_PATH]) {
     const page = await follow(`${base}${path}`);
@@ -199,7 +182,6 @@ export async function signInFindings({ origin, from, probes }) {
       );
   }
 
-  // Better Auth: the passkey's relying party (A1), sign-out (D4), the origin check (D8), the link's confirm page (B7).
   const ok = await get(`${base}/api/auth/ok`);
   if (ok.status === 200 && json(ok)?.ok === true) {
     found.push("Better Auth");
@@ -210,7 +192,7 @@ export async function signInFindings({ origin, from, probes }) {
     else if (/\.(workers|pages)\.dev$/.test(rpId) || (rpId !== host && !host.endsWith(`.${rpId}`)))
       flag(
         "A1",
-        // Probed through a stand-in (`from`) because the real host serves no site yet: the rpId follows the stand-in until cutover.
+        // Probed through a stand-in (`from`) because the real host serves no site yet.
         base === origin ? "error" : "warning",
         options.url,
         `the passkey's rpId is ${rpId}, not ${host}: a passkey made here will not work on the site`,
@@ -251,8 +233,7 @@ export async function signInFindings({ origin, from, probes }) {
         `a sign-out from another origin with a cookie answered ${foreign.status}, not 403`,
       );
 
-    // The confirm page stays a warning until every site has the route (confirmSignInLink). The
-    // site's own path: the first that is not a 404, beside a sign-in page found first.
+    // The confirm page stays a warning until every site has the route (confirmSignInLink).
     const near = [...pages].map((page) => `${new URL(page).pathname.replace(/\/$/, "")}/confirm`);
     let tried = /** @type {Got | undefined} */ (undefined);
     for (const path of new Set([...near, CONFIRM_PATH])) {

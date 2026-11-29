@@ -1,7 +1,6 @@
 /**
  * The words every site's sign-in pages say, one set for the network, with no dependency so the browser can read them
- * too: `./sign-in-form` answers with them on the server, and Capsomer's sign-in screen shows them (and the passkey's,
- * which only the browser knows).
+ * too.
  */
 import {
   DISPOSABLE_EMAIL,

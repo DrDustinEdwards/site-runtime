@@ -1,4 +1,4 @@
-/** The sign-in's paths, lifetimes and rate rules: a leaf the plugin modules and `./sign-in` share, so none imports back. */
+/** The sign-in's paths, lifetimes and rate rules: a leaf the plugin modules and `./sign-in` share. */
 
 /** Where a page posts the code: Better Auth's email OTP sign-in, which signs in, or makes the account, as the link does. */
 export const SIGN_IN_CODE_PATH = "/sign-in/email-otp";
@@ -21,7 +21,7 @@ export const SESSION_SECONDS = 30 * 24 * 60 * 60;
  */
 export const SESSION_IDLE_SECONDS = 7 * 24 * 60 * 60;
 
-/** Sign-in mails per address: five an hour, Foxhound's limit (the link request, and the app's code request). */
+/** Sign-in mails per address: five an hour (the link request, and the app's code request). */
 export const LINK_EMAIL_RULES = Object.freeze([
   Object.freeze({ limit: 5, windowSeconds: 60 * 60 }),
 ]);

@@ -1,4 +1,4 @@
-/** One Messages request over the wire: the checks, headers, deadline, cache default and retries (see anthropic.mjs). */
+/** One Messages request over the wire: the checks, headers, deadline, cache default and retries. */
 
 import { retryAfterSeconds } from "./http.mjs";
 import { idleTimer } from "./anthropic-stream.mjs";

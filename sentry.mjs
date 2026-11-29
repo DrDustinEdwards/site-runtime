@@ -1,16 +1,16 @@
 /**
- * Error reports to Sentry, one project per site. A site turns them on by setting the `SENTRY_DSN`
- * secret on its Worker; with none, the SDK starts no client and nothing leaves the Worker. siteWorker and siteRenderer
- * (./worker) wrap themselves with `withSiteSentry`; a Worker built without them wraps its default export the same way.
- * Inside a wrapped handler, a throw that leaves it and every `logEvent` line at level "error" (./log) is one report.
+ * Error reports to Sentry, one project per site. A site turns them on by setting the `SENTRY_DSN` secret; with none,
+ * the SDK starts no client and nothing leaves the Worker. siteWorker and siteRenderer (./worker) wrap themselves with
+ * `withSiteSentry`; a Worker built without them wraps its default export the same way. Inside a wrapped handler, a
+ * throw that leaves it and every `logEvent` line at level "error" is one report.
  *
  * Errors only. Traces stay off (a trace carries every request's address, a preview link's token among them, to a third
  * party), and nothing runs in the browser.
  *
- * What a report carries is cut the way a log line is: emails, a URL's query, keys and a failed Drizzle query's bound
- * parameters (./log scrubText and scrubUrl, with the site's token routes); the request's headers, cookies, query string
- * and body, the user, and any breadcrumb or trace field that holds a query, headers, cookies or raw console arguments
- * are dropped. A scrubber that throws drops the report.
+ * What a report carries is cut the way a log line is (./log scrubText and scrubUrl): emails, a URL's query, keys and a
+ * failed Drizzle query's bound parameters. The request's headers, cookies, query string and body, the user, and any
+ * breadcrumb or trace field that holds a query, headers, cookies or raw console arguments are dropped. A scrubber that
+ * throws drops the report.
  */
 
 import {
@@ -21,8 +21,8 @@ import {
 } from "@sentry/cloudflare";
 import { reportErrorLines, scrubFields, scrubText, scrubUrl } from "./log.mjs";
 
-// An error line's report: the thrown Error with its stack, else the event's name, tagged with the event and carrying
-// the line's scrubbed fields. Outside a wrapped handler, or with no SENTRY_DSN, there is no client and nothing is sent.
+// An error line's report: the thrown Error with its stack, else the event's name, with the line's scrubbed fields.
+// With no client, nothing is sent.
 reportErrorLines((event, error, extra) => {
   const repeats = repeatedReports(reportKey(event, error, extra));
   if (repeats === null) return;
@@ -41,10 +41,9 @@ const REPORT_KEYS_MAX = 100;
 const lastReport = new Map();
 
 /**
- * The same error line, sent again and again (a cron failing every five minutes, a scanner's thousand requests hitting
- * one broken query), is one Sentry error each time, and Sentry counts every one against the monthly quota, an ignored
- * issue's included (docs.sentry.io/pricing/quotas, "What Counts Toward Your Quota"). So an isolate reports a kind once
- * per REPORT_REPEAT_MS; the next one that gets through says how many were left out.
+ * The same error line, sent again and again, is one Sentry error each time, and Sentry counts every one against the
+ * monthly quota, an ignored issue's included (docs.sentry.io/pricing/quotas). So an isolate reports a kind once per
+ * REPORT_REPEAT_MS; the next one that gets through says how many were left out.
  * @param {string} key
  * @param {number} [now]
  * @returns {number | null} null to drop this report, else the number of repeats dropped since the last one sent

@@ -1,5 +1,6 @@
 /** The requests and the reporting of the live security check: one site's responses, graded and printed as annotation lines. */
 
+import { annotation } from "./findings.mjs";
 import { checkSecurityHeaders, declined } from "../check.mjs";
 import { timedFetch } from "../http.mjs";
 
@@ -14,7 +15,7 @@ export function createProbe({ served, entry }) {
   const printed = new Set();
   /** @param {"error" | "warning" | "notice"} level @param {string} id @param {string} url @param {string} detail */
   function report(level, id, url, detail) {
-    const line = `::${level} title=${id}::${url} ${detail}`.replace(/\s*\n\s*/g, " ");
+    const line = annotation({ severity: level, item: id, url, detail });
     if (printed.has(line)) return;
     printed.add(line);
     console.log(line);
@@ -57,8 +58,8 @@ export function createProbe({ served, entry }) {
   let behindAccess = false;
   /**
    * True when Cloudflare Access answered instead of the site: a redirect to its sign-in, or, on a host already found
-   * behind it, its own 4xx (a 400 or 403 to a request it will not send on, such as an OPTIONS with no preflight), which
-   * carries Access's no-cache pair (Expires in 1970 and pre-check=0) and none of the site's set. Warned once.
+   * behind it, its own 4xx (such as an OPTIONS with no preflight), which carries Access's no-cache pair (Expires in
+   * 1970 and pre-check=0) and none of the site's set. Warned once.
    * @param {string} url @param {Response} res
    */
   function accessGate(url, res) {

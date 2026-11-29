@@ -21,9 +21,8 @@ import { errorMessage } from "./log.mjs";
 /**
  * A request body read to a byte ceiling, counted as the chunks arrive. The declared Content-Length can be absent or
  * understated, and `request.text()` holds the whole body in memory before any check can run, so neither is a cap.
- *
- * Over the ceiling is `null`, never a truncated body, so the caller answers 413 instead of parsing a fragment. A
- * stream that fails mid-read THROWS: an empty body is no safe stand-in, because every caller parses what it gets.
+ * Over the ceiling is `null`, never a truncated body, so the caller answers 413. A stream that fails mid-read THROWS:
+ * an empty body is no safe stand-in, because every caller parses what it gets.
  */
 
 /**
@@ -74,7 +73,7 @@ export async function readCapped(source, max) {
 /**
  * The refusal for a JSON route's body that is not JSON (ASVS 3.5.2), or null when its Content-Type is
  * `application/json` or a `+json` type. A form or `text/plain` body is one a page on any site can send without a
- * preflight, so a route that reads JSON and takes a cookie refuses both with 415 before it reads a byte.
+ * preflight, so a route that reads JSON and takes a cookie refuses both with 415.
  * @param {{ headers: Headers }} request
  * @returns {Response | null}
  */
@@ -85,7 +84,7 @@ export function requireJson(request) {
 }
 
 /**
- * The refusal for a body over its ceiling: 413, uncacheable. Thrown by the readers below for a route to answer with.
+ * The refusal for a body over its ceiling: 413, uncacheable.
  * @returns {Response}
  */
 export function payloadTooLarge() {
@@ -104,9 +103,8 @@ export async function readText(request, max) {
 }
 
 /**
- * The body parsed as a form, read to `max` bytes as it arrives (`request.formData()` holds the whole body in memory
- * before anything can refuse it). Over the ceiling, throws the 413; a Content-Type that is not a form type throws a 415
- * (as readJson does) and a form body that does not parse a 400, so a stray POST is a refusal and no reported error.
+ * The body parsed as a form, read to `max` bytes as it arrives (`request.formData()` buffers it all first). Throws the
+ * 413 over the ceiling, a 415 for a non-form Content-Type, and a 400 for a form that does not parse.
  * @param {Request} request
  * @param {number} max the ceiling in bytes
  * @returns {Promise<FormData>}
@@ -128,8 +126,8 @@ export async function readForm(request, max) {
 
 /**
  * The body parsed as JSON, read to `max` bytes. Throws the 413 over the ceiling, and (unless `typed` is false) the 415
- * first for a body that is not typed JSON (requireJson): a form or text/plain post is one any page can send with the
- * session cookie and no preflight. A body that is not JSON throws as JSON.parse does.
+ * first for a body that is not typed JSON (requireJson): a form or text/plain post can carry the session cookie with no
+ * preflight. A body that is not JSON throws as JSON.parse does.
  * @param {Request} request
  * @param {number} max the ceiling in bytes
  * @param {{ typed?: boolean }} [options] `typed: false` skips the Content-Type check (a beacon that posts text/plain)
@@ -144,11 +142,10 @@ export async function readJson(request, max, { typed = true } = {}) {
 }
 
 /**
- * The body read to `max` bytes and checked by a schema, for a JSON API that answers in problem details
- * (./http-errors): over the ceiling throws AppError 413 `too_large`, a body that is not typed JSON 415
- * `unsupported_type` (unless `typed` is false), one that does not parse or fails the schema 422 `validation` with the
- * issues as `errors`. An empty body is validated as `empty` when given (an optional body), else refused as not JSON.
- * The schema is anything with zod's `safeParse` (zod 3 or 4); nothing here imports zod.
+ * The body read to `max` bytes and checked by a schema, for a JSON API that answers in problem details (./http-errors):
+ * AppError 413 `too_large` over the ceiling, 415 `unsupported_type` for a non-JSON type (unless `typed` is false), 422
+ * `validation` (issues as `errors`) for a body that fails to parse or the schema. An empty body is validated as
+ * `empty` when given, else refused as not JSON. The schema is anything with zod's `safeParse`; nothing here imports zod.
  * @template T
  * @param {Request} request
  * @param {{ safeParse(value: unknown): { success: true, data: T } | { success: false, error: { issues: unknown[] } } }} schema
@@ -224,10 +221,10 @@ export function multipartBoundary(contentType) {
 }
 
 /**
- * A multipart/form-data body read as it arrives, one part at a time, so a large file goes on to R2 without the whole
- * request held in memory (`request.formData()` and `readForm` buffer every byte). Read each part's body before asking
- * for the next; what is left of a part is skipped. Over `max` bytes in all, throws the 413 (payloadTooLarge); a body
- * that is not multipart, or does not parse, throws a 400 Response. `readForm` stays the reader for small forms.
+ * A multipart/form-data body read one part at a time, so a large file goes on to R2 without the whole request held in
+ * memory (`request.formData()` and `readForm` buffer every byte). Read each part's body before asking for the next;
+ * what is left of a part is skipped. Over `max` bytes in all, throws the 413 (payloadTooLarge); a body that is not
+ * multipart, or does not parse, throws a 400 Response.
  * @param {Request} request
  * @param {number} max the ceiling in bytes, for the whole body
  * @returns {AsyncGenerator<MultipartPart>}

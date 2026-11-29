@@ -1,10 +1,8 @@
 /**
- * One address per page: `/x/` answers with a permanent redirect to `/x`, its query kept, so a page is not indexed,
- * cached and counted twice. `canonicalRedirect` also moves plaintext to https and `www.` to the bare host, all in the
- * one hop, so `http://www.example.com/x/` reaches `https://example.com/x` with a single redirect.
+ * One address per page: `/x/` answers with a permanent redirect to `/x`, query kept, so a page is not indexed, cached
+ * and counted twice. `canonicalRedirect` also moves plaintext to https and `www.` to the bare host in one hop.
  *
  * - "/" is never redirected, nor a path in `except` (an exact path, or a prefix written with a trailing `*`).
- * - Every trailing slash goes (`/x///` to `/x`).
  * - GET and HEAD get 301; any other method 308, so a form body survives the redirect.
  * - The Location is absolute and on the request's own origin, so a path such as `//attacker.example/` can never become
  *   a protocol-relative redirect off the site.
@@ -32,8 +30,8 @@ export function isHttpUrl(value) {
 }
 
 /**
- * The status of every permanent redirect a site answers: 301 for GET and HEAD, 308 for any other method, since a 301
- * lets a browser turn a POST into a GET and drop the form's body.
+ * The status of every permanent redirect a site answers: 301 for GET and HEAD, 308 otherwise (a 301 lets a browser turn
+ * a POST into a GET and drop the form's body).
  * @param {string} method
  * @returns {301 | 308}
  */
@@ -112,9 +110,8 @@ export function pathListed(pathname, list) {
 const GONE_TEXT = "This page is gone. It was taken down on purpose and is not coming back.\n";
 
 /**
- * 410 Gone for a page removed on purpose, so a crawler drops it sooner than a 404 and a reader is told it is not a typo.
- * `gone` is the site's list (`pathListed`). Null when the path is not on it. A site that renders its own 410 page tests
- * `pathListed` and throws its own 410 instead.
+ * 410 Gone for a page removed on purpose, so a crawler drops it sooner than a 404. `gone` is the site's list
+ * (`pathListed`). Null when the path is not on it.
  * @param {Request} request
  * @param {readonly (string | RegExp)[]} gone
  * @param {{ body?: BodyInit | null, contentType?: string }} [options]
@@ -137,11 +134,9 @@ const MAX_RENAMES = 10;
 
 /**
  * A 301 (308 for a method other than GET and HEAD) from a renamed slug to its new one under the same `prefix`, keeping
- * what follows the slug and the query: `/blog/old/comments?page=2` to `/blog/new/comments?page=2`. `renames` is the
- * site's table (old slug to new) or a lookup, which may be async and return null for a slug never renamed. A chain
- * (a to b, b to c) is followed to its end, so the reader takes one hop; a loop throws. Null when nothing matches.
- * Sent `private, no-store`, so a rename that is undone is not held in a browser. The Location is on the request's own
- * origin.
+ * what follows the slug and the query. `renames` is the site's table (old slug to new) or a lookup, which may be async
+ * and return null for a slug never renamed. A chain is followed to its end, so the reader takes one hop; a loop throws.
+ * Null when nothing matches. Sent `private, no-store`, so a rename that is undone is not held in a browser.
  * @param {Request} request
  * @param {{ prefix: string, renames: Readonly<Record<string, string>> | ((slug: string) => string | null | undefined | Promise<string | null | undefined>) }} options
  * @returns {Promise<Response | null>}

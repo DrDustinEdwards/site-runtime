@@ -1,30 +1,23 @@
 /**
- * Share cards: the PNG a link preview shows (og:image), drawn from a site's own card HTML by Takumi
- * (`drawShareCard` in ./share-card-draw). Each site keeps its own design; this module is the part every card needs the
- * same way.
+ * Share cards: the PNG a link preview shows (og:image), drawn from a site's own card HTML by Takumi. Each site keeps
+ * its own design; this module is the part every card needs the same way.
  *
  * The renderer is passed in as `draw`, because it imports WASM that only a Worker bundle can load.
  *
- * What the renderer needs, learned on Foxhound and Foxing:
- * - Card text is HTML, so `<` and `>`, which would start a tag, become the look-alike marks ‹ and › (`cardText`); `&` stays as it is
- *   (Takumi decodes entities, so "&amp;" would also draw as "&"). Card text sits only in element content, never in an attribute.
- * - Whitespace between two tags can become a text child of the flex box, which takes part in justify-content. `renderShareCard` removes it.
+ * What the renderer needs:
+ * - Card text is HTML, so `<` and `>` become the look-alike marks ‹ and › (`cardText`); `&` stays (Takumi decodes
+ *   entities, so "&amp;" would draw as "&"). Card text sits only in element content, never in an attribute.
+ * - Whitespace between two tags can become a text child of the flex box and take part in justify-content;
+ *   `renderShareCard` removes it.
  * - A failed render must never end as an empty image: `renderShareCard` answers null, which the route turns into a
  *   fallback.
- * - A card's root sized `width:100%;height:100%` has nothing to be a percentage of and shrinks to its content (Foxing's
- *   cards did). `renderShareCard` draws the card inside a box of the card's size, so a percentage resolves.
+ * - A root sized `width:100%;height:100%` has nothing to be a percentage of and shrinks to its content, so
+ *   `renderShareCard` draws the card inside a box of the card's size.
  * - Fonts are TTF or OTF, one static weight per file.
  *
- * `cardLayout` is the card most sites want, so a site passes its colors and mark and not a layout of its own: the title
- * set in the largest of three sizes it fits (`titleFontSize`), both texts cut at a word (`clampTitle`) because a line clamp is not
- * reliable here, and `cardKey` for a cache key that changes when the picture would. From dustinedwards.info's
- * build-og.mjs and og-card-text.mjs, measured off rendered 1200x630 cards. A bespoke card passes its own html instead.
- *
- * `shareCardResponse` is the whole route around the render, as Foxhound's /og and Foxing's card routes had it: the edge
- * cache first (under the site's key, which carries whatever changes the card, such as the item's updated time), then
- * the render (every card, from either function, carries Cross-Origin-Resource-Policy: cross-origin: it is an image
- * other sites show, and the default is same-origin), then the PNG kept in the cache, and a 503 with Retry-After when the render fails, never an
- * empty image.
+ * `cardLayout` is the card most sites want; a bespoke card passes its own html instead. `shareCardResponse` is the
+ * whole route: edge cache, render, cache write, and a 503 with Retry-After when the render fails. Every card carries
+ * Cross-Origin-Resource-Policy: cross-origin, since other sites show it and the default is same-origin.
  */
 
 import { fnv1a32 } from "./encoding.mjs";
@@ -48,8 +41,8 @@ export const SHARE_CARD_TYPE = "image/png";
 export const SHARE_CARD_HEADERS = Object.freeze({ "Cross-Origin-Resource-Policy": "cross-origin" });
 
 /**
- * `value` as card text: `<` and `>` become ‹ and ›, so no text can open a tag, and everything else stays as is (an
- * entity would show literally; see the header).
+ * `value` as card text: `<` and `>` become ‹ and › so no text can open a tag; everything else stays as is (an
+ * entity would show literally).
  * @param {unknown} value
  */
 export function cardText(value) {
@@ -60,7 +53,7 @@ export function cardText(value) {
 export const CARD_TITLE_MAX = 150;
 /** The longest description a card draws: two lines at the layout's size. */
 export const CARD_DESCRIPTION_MAX = 132;
-/** The title's size by length, measured off rendered cards: the first rung the title fits is its font size. */
+/** The title's size by length: the first rung the title fits is its font size. */
 export const CARD_TITLE_SIZES = Object.freeze([
   Object.freeze({ maxChars: 72, fontSize: 72 }),
   Object.freeze({ maxChars: 110, fontSize: 54 }),
@@ -71,8 +64,8 @@ export const CARD_TITLE_SIZES = Object.freeze([
 const DANGLING_PUNCTUATION = new RegExp("[,;:.\\u2014\\u2013-]+$");
 
 /**
- * `value` cut at a word to at most `max` characters, ending in an ellipsis; one word longer than `max` is still cut, since
- * running off the card is worse.
+ * `value` cut at a word to at most `max` characters, ending in an ellipsis. One word longer than `max` is still cut,
+ * since running off the card is worse.
  * @param {string | null | undefined} value
  * @param {number} max
  */
@@ -86,8 +79,8 @@ export function clampTitle(value, max = CARD_TITLE_MAX) {
 }
 
 /**
- * The font size a title is drawn at. Throws past the last rung, never falls back: that means the clamp and the ladder
- * disagree.
+ * The font size a title is drawn at. Throws past the last rung, never falls back: that means the clamp and the
+ * ladder disagree.
  * @param {string} title the title as drawn, already through clampTitle
  * @param {ReadonlyArray<{ maxChars: number, fontSize: number }>} [sizes]
  */
@@ -101,10 +94,9 @@ export function titleFontSize(title, sizes = CARD_TITLE_SIZES) {
 }
 
 /**
- * The key a card is cached or stored under: `<prefix><slug>-<hash>.png`, the hash of what the card draws, so the key
- * changes when the picture would and never otherwise. FNV-1a, a cache-busting key and not a security boundary.
- * Pass what is drawn (the clamped title and description, the formatted date), and bump `version` on any change of the
- * template: an immutable cache ignores a restyled PNG under an unchanged key forever.
+ * The key a card is cached or stored under: `<prefix><slug>-<hash>.png`, the hash of what the card draws. FNV-1a, a
+ * cache-busting key and not a security boundary. Pass what is drawn, and bump `version` on any template change: an
+ * immutable cache ignores a restyled PNG under an unchanged key forever.
  * @param {{ slug: string, parts?: Array<string | null | undefined>, version?: number, prefix?: string }} card
  */
 export function cardKey({ slug, parts = [], version = 1, prefix = "og/" }) {
@@ -112,9 +104,8 @@ export function cardKey({ slug, parts = [], version = 1, prefix = "og/" }) {
 }
 
 /**
- * A card's html for renderShareCard: a `mark` (raw html: a logo, an svg) and the `kicker` above, the title in the size it
- * fits, the description, and a band at the foot with `brand` and `footer`. Every text goes through cardText, and the
- * title and description are cut with clampTitle. Cards use inline styles with flex layout, so this is one.
+ * A card's html for renderShareCard: a `mark` (raw html) and the `kicker` above, the title in the size it fits, the
+ * description, and a band at the foot with `brand` and `footer`. Text goes through cardText and is cut with clampTitle.
  * @param {{
  *   brand: string,
  *   title: string,
@@ -195,8 +186,9 @@ export async function renderShareCard(
 }
 
 /**
- * One weight of a Google Font as bytes the renderer reads (TTF: an ancient browser's User-Agent makes Google Fonts serve one file with every glyph, in place of
- * WOFF2 split by script), or null when it cannot be fetched. With `cache`, the file is kept for a year under `cacheOrigin`.
+ * One weight of a Google Font as bytes the renderer reads, or null when it cannot be fetched. TTF, because an ancient
+ * User-Agent makes Google Fonts serve one file with every glyph instead of WOFF2 split by script. With `cache`, the
+ * file is kept for a year under `cacheOrigin`.
  * @param {string} family
  * @param {number} weight
  * @param {{ cache?: Cache, cacheOrigin?: string, fetch?: typeof fetch }} [options]
@@ -234,9 +226,9 @@ export async function googleFont(
 
 /**
  * The card route's answer: the cached PNG under `cacheKey` when there is one, else the render of `html` with `fonts`
- * (each may be a function, called only on a miss, so a hit fetches no font and builds no HTML), kept in `cache` (in
- * `ctx.waitUntil` when given), or a 503 (`Retry-After: 300`, `no-store`) when the render fails. `cache` defaults to the
- * Workers zone cache; with no `cacheKey` nothing is cached. `headers` are added to the PNG's (after SHARE_CARD_HEADERS).
+ * (either may be a function, called only on a miss), kept in `cache` (via `ctx.waitUntil` when given), or a 503
+ * (`Retry-After: 300`, `no-store`) when the render fails. `cache` defaults to the Workers zone cache; with no
+ * `cacheKey` nothing is cached. `headers` are added to the PNG's (after SHARE_CARD_HEADERS).
  * @param {(html: string, options: { width: number, height: number, fonts: unknown[] }) => Promise<Uint8Array | ArrayBuffer>} draw
  * @param {{
  *   html: string | (() => string | Promise<string>),

@@ -56,12 +56,10 @@ export const SESSION_FIELDS = Object.freeze({
 });
 
 /**
- * A session read through /get-session (the browser's useSession, or the site's `auth.api.getSession`) moves its
- * `updatedAt` at most every SESSION_TOUCH_SECONDS (`sessionTouch`), after the answer through Better Auth's
- * `runInBackgroundOrAwait`; that is what the idle limit counts from. With `sessionDetails` it also fills the session's
- * place from the request's `cf`, so a site's own `auth.api.getSession` passes the request as well, through
- * `sessionLookup(request)`: `getSession(sessionLookup(request))`. A failed write is logged (`session_touch_failed`) and
- * never fails the read.
+ * A session read through /get-session moves its `updatedAt` at most every SESSION_TOUCH_SECONDS (`sessionTouch`),
+ * after the answer; that is what the idle limit counts from. With `sessionDetails` it also fills the session's place
+ * from the request's `cf`, so a site's own `auth.api.getSession` passes the request as well:
+ * `getSession(sessionLookup(request))`. A failed write is logged (`session_touch_failed`) and never fails the read.
  * @param {boolean} details
  */
 export function sessionTouchPlugin(details) {
@@ -97,10 +95,9 @@ export function sessionTouchPlugin(details) {
 }
 
 /**
- * Ends a session unused for SESSION_IDLE_SECONDS (ASVS 5 v7.3.1): any request carrying its cookie (but a sign-out, which
- * is the end it wants) finds it by Better Auth's own session read, deletes it and clears the cookie; /get-session then
- * answers null, and any other route 401s with SESSION_IDLE. Runs before the route, so every route is covered, not only
- * the page's session read.
+ * Ends a session unused for SESSION_IDLE_SECONDS (ASVS 5 v7.3.1): any request carrying its cookie (but a sign-out)
+ * finds it by Better Auth's own session read, deletes it and clears the cookie; /get-session then answers null, and
+ * any other route 401s with SESSION_IDLE. Runs before the route, so every route is covered.
  * A function, not a top-level constant: a module-level `createAuthMiddleware(...)` call is kept by the bundler, which
  * pulled better-auth's server API (+52 KB gzip) into every auth page that imports `signInMethods`.
  */

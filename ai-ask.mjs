@@ -1,8 +1,8 @@
 /**
- * What a public "ask" box over a site's own writing needs between the model and the reader, from dustinedwards.info's
- * Ask (app/lib/search/sse.mjs, ask-prompt.mjs, ask-guard.server.ts): the event-stream frames read one way, the cache
- * key of a question, and the guard that shows an answer a paragraph at a time and ends it where a check refuses.
- * The budget in front of it is ./ai-caps; the site keeps its prompt, its retrieval and what a citation means.
+ * What a public "ask" box over a site's own writing needs between the model and the reader: the event-stream frames
+ * read one way, the cache key of a question, and the guard that shows an answer a paragraph at a time and ends it
+ * where a check refuses. The budget in front of it is ./ai-caps; the site keeps its prompt, its retrieval and what a
+ * citation means.
  *
  * The upstream is OpenAI's stream shape (`choices[0].delta.content`, `finish_reason`), which Cloudflare AI Search
  * streams, with one `event: chunks` frame naming the passages the answer was written from.
@@ -33,8 +33,8 @@ export function frameFields(frame) {
 }
 
 /**
- * The complete frames off the front of a buffer, with the unfinished tail as `rest`. A frame with no data, the `[DONE]`
- * sentinel, or data that is not JSON carries nothing to show and is left out.
+ * The complete frames off the front of a buffer, with the unfinished tail as `rest`. A frame with no data, the
+ * `[DONE]` sentinel, or non-JSON data is left out.
  * @param {string} buffer everything decoded and not yet consumed
  * @returns {{ frames: Array<{ event: string, data: unknown }>, rest: string }}
  */
@@ -56,7 +56,7 @@ export function takeSseFrames(buffer) {
 }
 
 /**
- * The text a completion frame adds to the answer, or undefined for a frame that adds none.
+ * The text a completion frame adds to the answer, or undefined.
  * @param {unknown} data a parsed frame's data
  * @returns {string | undefined}
  */
@@ -67,8 +67,8 @@ export function answerDelta(data) {
 }
 
 /**
- * Why the model stopped, from a frame's `choices[0].finish_reason`, or undefined for a frame that does not say.
- * `"stop"` is a finished answer; `"length"` one cut at `max_tokens`.
+ * Why the model stopped (`choices[0].finish_reason`), or undefined. `"stop"` is a finished answer; `"length"` one cut
+ * at `max_tokens`.
  * @param {unknown} data a parsed frame's data
  * @returns {string | undefined}
  */
@@ -102,7 +102,7 @@ export async function answerKey(question, prefix = "ask:answer:") {
 }
 
 /**
- * A cached answer as the frames the live one sends: the chunks, the text, the end.
+ * A cached answer as the frames the live one sends.
  * @param {{ answer: string, chunks: unknown[] }} cached
  * @returns {string[]}
  */
@@ -131,22 +131,21 @@ function paragraphEnd(text) {
 const DONE_FRAME = "data: [DONE]\n\n";
 
 /**
- * The answer shown a paragraph at a time: each is held until its blank line (or the end of the stream), checked whole,
- * and only then sent. The chunks frame is checked first (a refusal there stops the model at once) and is held with the
+ * The answer shown a paragraph at a time: each is held until its blank line (or the end of the stream), checked
+ * whole, then sent. The chunks frame is checked first (a refusal there stops the model at once) and is held with the
  * first paragraph, so no citations show for an answer that never does. A refused paragraph ends the answer where it
- * stands; if nothing was shown yet, `noAnswerText` takes its place. `onRefused` hears every refusal, and the caller must
- * not cache that answer: a cut answer is not the answer. Only the chunks frame and the text reach the reader.
+ * stands; if nothing was shown yet, `noAnswerText` takes its place. `onRefused` hears every refusal, and the caller
+ * must not cache that answer.
  *
- * - A zero-chunk answer came from the model's weights, not the site, and is replaced. FAILS CLOSED: a chunks frame that
- *   is not a JSON array, or a stream that ends without one, cannot be checked, so it is replaced too and logged as
- *   `ask_guard_unverifiable`, which is how a changed upstream frame order shows up.
- * - A chunks frame citing anything `resolveVisible` does not return refuses the whole answer, not just the link: the
- *   prose was written from those passages.
+ * - A zero-chunk answer came from the model's weights, not the site, and is replaced. FAILS CLOSED: a chunks frame
+ *   that is not a JSON array, or a stream that ends without one, cannot be checked, so it is replaced too and logged
+ *   as `ask_guard_unverifiable` (how a changed upstream frame order shows up).
+ * - A chunks frame citing anything `resolveVisible` does not return refuses the whole answer: the prose was written
+ *   from those passages.
  * - A paragraph `checkProse` flags at high severity is not shown.
- * - An answer the model did not finish (a `finish_reason` other than `stop`) is shown as far as it got, then a `cut` event
- *   names the reason; `onCut` hears it, and the caller must not cache that answer either.
- * - A stalled upstream ends the answer once `timeoutMs` passes with nothing read (an idle timeout: an answer that keeps
- *   streaming is never cut for its length).
+ * - An answer the model did not finish (`finish_reason` other than `stop`) is shown as far as it got, then a `cut`
+ *   event names the reason; `onCut` hears it, and the caller must not cache it either.
+ * - A stalled upstream ends the answer once `timeoutMs` passes with nothing read (an idle timeout, not a length cap).
  * @param {ReadableStream} upstream
  * @param {{
  *   resolveVisible: (slugs: string[]) => Promise<Set<string>>,

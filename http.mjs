@@ -7,11 +7,10 @@
 export const OUTBOUND_TIMEOUT_MS = 20_000;
 
 /**
- * The caller as a rate-limit key: Cloudflare's edge address (`cf-connecting-ip`, set by the edge and never taken from
- * the client), an IPv4 address as it is and an IPv6 one by its /64 (`2001-db8-0-1/64`), since one host is handed a
- * whole /64 and would otherwise get a fresh bucket per address. Without the header (local dev, a test) every caller
- * shares the one key "unknown", so a request with no address fails closed into one bucket rather than minting a fresh
- * identity each time. Not for Turnstile's `remoteip` or anything that needs the address itself.
+ * The caller as a rate-limit key: Cloudflare's edge address (`cf-connecting-ip`, never taken from the client), an IPv4
+ * address as it is and an IPv6 one by its /64 (`2001-db8-0-1/64`), since one host is handed a whole /64. Without the
+ * header every caller shares the key "unknown", so a request with no address fails closed into one bucket. Not for
+ * Turnstile's `remoteip` or anything that needs the address itself.
  * @param {Request} request
  * @returns {string}
  */
@@ -111,8 +110,8 @@ export function mediaType(value) {
 /**
  * The coding to compress an answer with for this reader: br, else gzip, else null (RFC 9110 12.5.3; a q of 0 refuses,
  * `*` stands for any coding not named). The reader's own header is `request.cf.clientAcceptEncoding`: Cloudflare
- * rewrites the Accept-Encoding a Worker sees (developers.cloudflare.com/workers/runtime-apis/request/), so read alone it
- * hands br to a reader who takes only gzip.
+ * rewrites the Accept-Encoding a Worker sees (developers.cloudflare.com/workers/runtime-apis/request/), so read alone
+ * it hands br to a reader who takes only gzip.
  * @param {Request | undefined} request
  * @returns {"br" | "gzip" | null}
  */
@@ -147,12 +146,41 @@ function neverCached(body, status, type, extra) {
 }
 
 /**
- * fetch with a timeout: a hung upstream would otherwise hold the request, or a cron run, until the runtime cuts it
- * off. A caller's own signal wins.
+ * fetch with a timeout: a hung upstream would otherwise hold the request until the runtime cuts it off. A caller's own
+ * signal wins.
  * @type {typeof fetch}
  */
 export const timedFetch = (input, init) =>
   fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(OUTBOUND_TIMEOUT_MS) });
+
+/**
+ * One request of a live check: never followed, under a timeout that covers the body too, with `userAgent` unless
+ * `init` names one. Never throws: a request that fails is `res: null` and `why`, one line.
+ * @param {string} url
+ * @param {RequestInit} init
+ * @param {{ userAgent: string, timeoutMs: number }} options
+ * @returns {Promise<{ res: Response, why: "" } | { res: null, why: string }>}
+ */
+export async function probeFetch(url, init, { userAgent, timeoutMs }) {
+  // Headers, not a spread: init.headers may be a Headers object, whose entries a spread drops.
+  const headers = new Headers(init.headers);
+  if (!headers.has("user-agent")) headers.set("user-agent", userAgent);
+  try {
+    const res = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+      ...init,
+      headers,
+    });
+    return { res, why: "" };
+  } catch (error) {
+    const failure =
+      /** @type {{ name?: string, message?: string, cause?: { code?: string } } | null} */ (error);
+    if (failure?.name === "TimeoutError")
+      return { res: null, why: `no answer in ${timeoutMs / 1000} s` };
+    return { res: null, why: String(failure?.cause?.code ?? failure?.message ?? error) };
+  }
+}
 
 /**
  * A fetch that also stops when `signal` aborts (a reader who closed the stream, an MCP call canceled), keeping
@@ -180,9 +208,8 @@ export function isWorkerPreview(env) {
 }
 
 /**
- * The origin the site is served at today, for what tells another site about a page (IndexNow, webmentions, Carrel's
- * links): the `PUBLIC_ORIGIN` var when set (a site still on workers.dev before its cutover), else `canonical`, the
- * production origin canonicals and the sitemap always name.
+ * The origin the site is served at today, for what tells another site about a page: the `PUBLIC_ORIGIN` var when set
+ * (a site still on workers.dev), else `canonical`.
  * @param {{ PUBLIC_ORIGIN?: string }} env
  * @param {string} canonical
  */

@@ -1,29 +1,26 @@
 /**
- * The check that a request came through Cloudflare Access: the token Access signs for each request it lets through,
- * read from the `Cf-Access-Jwt-Assertion` header (or, on request, the `CF_Authorization` cookie) and verified against
- * the team's published keys, with the WebCrypto verifier `./access-login` uses, so there is no JWT library.
+ * Verifies that a request came through Cloudflare Access: the token Access signs for each request, read from the
+ * `Cf-Access-Jwt-Assertion` header (or, on request, the `CF_Authorization` cookie) and verified with WebCrypto
+ * against the team's published keys.
  *
- * Presence of the header proves nothing, since anyone can send one. What proves a request passed Access is a signature
- * by a key Access publishes, an `aud` naming THIS application's tag, and an `iss` equal to the team domain,
+ * Presence of the header proves nothing, since anyone can send one. What proves a request passed Access is a
+ * signature by a key Access publishes, an `aud` naming THIS application's tag, and an `iss` equal to the team domain,
  * https://<team>.cloudflareaccess.com with no trailing slash. RS256 is pinned. 60 seconds of clock skew either way.
  *
  * Only a fault in the token is a refusal. When the keys cannot be fetched, `accessKeys` throws, so an outage reads as
  * an outage and not as every administrator being locked out silently.
  *
- * `accessAdmin` is the admin check four sites had copied (txasm, Foxing, Foxhound, Germomics): a verified token whose
- * email, folded to lower case, is on the site's list, with the local development bypass (ACCESS_DEV_BYPASS="1", and
- * only on a localhost URL, so a stray copy in production does nothing). It never throws: a refused token, an email off
- * the list and keys that cannot be fetched are all null, the last one logged. What a refusal shows stays the site's.
+ * `accessAdmin` never throws: a refused token, an email off the list and unfetchable keys are all null, the last one
+ * logged. ACCESS_DEV_BYPASS="1" works only on a localhost URL, so a stray copy in production does nothing.
  *
  * `adminIdle` ends an admin's Access session after ADMIN_IDLE_SECONDS (an hour) without a request: NIST SP 800-63B-4's
- * inactivity timeout at AAL2 ("SHOULD be no more than 1 hour"). Access has session lengths but no idle timeout
- * (developers.cloudflare.com/cloudflare-one/identity/users/session-management, read 2026-10-31); its own 24 hours is
- * the overall limit.
+ * inactivity timeout at AAL2 ("SHOULD be no more than 1 hour"). Access itself has none; its 24 hours is the overall limit.
  */
 
-import { KEYS_MAX_AGE_MS, verifyJwt } from "./access-login.mjs";
+import { remoteKeys, verifyJwt } from "./access-login.mjs";
 import { safeEqual } from "./compare.mjs";
 import { base64url, fromBase64urlText, hmacSha256 } from "./encoding.mjs";
+import { cookiePairs } from "./headers.mjs";
 import { logEvent } from "./log.mjs";
 import { isSameOriginPath } from "./url.mjs";
 
@@ -62,15 +59,9 @@ import { isSameOriginPath } from "./url.mjs";
 export const ACCESS_JWT_HEADER = "cf-access-jwt-assertion";
 export const ACCESS_COOKIE = "CF_Authorization";
 
-/** How long a key fetch may take before it fails, so a slow Access endpoint cannot hold a request open. */
-const KEYS_TIMEOUT_MS = 5_000;
-
-/** How long an unknown kid waits before it may refetch the keys again, so a forged kid cannot hammer the endpoint. */
-export const REFETCH_COOLDOWN_MS = 30_000;
-
 /**
- * The issuer Access writes, https://<team domain>, from the team domain as either site keeps it: with or without the
- * scheme, with or without a trailing slash. Null when it is missing or not a <team>.cloudflareaccess.com host.
+ * The issuer Access writes, https://<team domain>, from a team domain with or without the scheme and trailing slash.
+ * Null when it is missing or not a <team>.cloudflareaccess.com host.
  * @param {string | undefined} teamDomain
  * @returns {string | null}
  */
@@ -79,65 +70,30 @@ export function accessIssuer(teamDomain) {
     .trim()
     .replace(/^https:\/\//i, "")
     .replace(/\/+$/, "");
-  // Only an Access team host: the keys fetched from it are trusted to sign who a request is.
   if (!host || !/^[a-z0-9-]+\.cloudflareaccess\.com$/i.test(host)) return null;
   return `https://${host.toLowerCase()}`;
 }
 
-/** @typedef {import("./access-login.mjs").Jwk} Jwk */
 /** @typedef {import("./access-login.mjs").KeySource} KeySource */
 
-/** @type {Map<string, { keys: Jwk[], fetchedAt: number }>} */
-const cachedKeys = new Map();
-
 /**
- * The team's signing keys at https://<team domain>/cdn-cgi/access/certs, cached per isolate. A kid not in the cache
- * refetches, at most once per REFETCH_COOLDOWN_MS. A failed or timed-out fetch (KEYS_TIMEOUT_MS), an error status or a
- * body with no key list THROWS.
+ * The team's signing keys, as `remoteKeys` with `strict`: a key set that cannot be fetched THROWS.
  * @param {string} teamDomain
  * @returns {KeySource}
  */
 export function accessKeys(teamDomain) {
   const issuer = accessIssuer(teamDomain);
   if (!issuer) throw new Error("accessKeys: the Access team domain is missing or not a host");
-  const url = `${issuer}/cdn-cgi/access/certs`;
-  return async (kid, fresh) => {
-    let entry = cachedKeys.get(url);
-    if (
-      !entry ||
-      Date.now() - entry.fetchedAt >= KEYS_MAX_AGE_MS ||
-      (fresh && Date.now() - entry.fetchedAt >= REFETCH_COOLDOWN_MS)
-    ) {
-      const response = await fetch(url, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(KEYS_TIMEOUT_MS),
-      });
-      if (!response.ok) throw new Error(`the Access keys at ${url} answered ${response.status}`);
-      const body = /** @type {{ keys?: unknown }} */ (await response.json().catch(() => ({})));
-      if (!Array.isArray(body.keys)) throw new Error(`the Access keys at ${url} are not a key set`);
-      entry = { keys: /** @type {Jwk[]} */ (body.keys), fetchedAt: Date.now() };
-      cachedKeys.set(url, entry);
-    }
-    return entry.keys.find((key) => key.kid === kid);
-  };
+  return remoteKeys(`${issuer}/cdn-cgi/access/certs`, { strict: true });
 }
 
-/**
- * The value of one cookie, or null.
- * @param {Request} request
- * @param {string} name
- */
-function cookieValue(request, name) {
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const eq = part.indexOf("=");
-    if (eq !== -1 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim() || null;
-  }
-  return null;
-}
+/** @param {Request} request @param {string} name */
+const cookieValue = (request, name) =>
+  cookiePairs(request).find(([key]) => key === name)?.[1] || null;
 
 /**
  * The Access token a request carries: the header, else (with `cookie`) the CF_Authorization cookie, else null. The
- * header is added only on paths an Access application covers; the cookie rides on every path of the host.
+ * header exists only on paths an Access application covers; the cookie rides on every path of the host.
  * @param {Request} request
  * @param {{ cookie?: boolean }} [options]
  * @returns {string | null}
@@ -149,9 +105,9 @@ export function accessToken(request, { cookie = false } = {}) {
 }
 
 /**
- * One Access application's verdict on a request. `not-configured` when the team domain or the audience is missing,
- * `no-token` when the request carries none, a token reason when it fails; otherwise the token's claims, which the
- * caller reads for `email` (a person) or `common_name` (a service token). Throws when the keys cannot be fetched.
+ * One Access application's verdict on a request: `not-configured` (no team domain or audience), `no-token`, a token
+ * failure reason, or the token's claims (`email` for a person, `common_name` for a service token). Throws when the
+ * keys cannot be fetched.
  * @param {Request} request
  * @param {{ teamDomain: string | undefined, audience: string | undefined, cookie?: boolean, keys?: KeySource, now?: number }} options
  * @returns {Promise<AccessVerdict>}
@@ -170,10 +126,9 @@ export async function verifyAccessRequest(
 
 /**
  * The network's one admin model, from the environment: `ADMIN_EMAIL` is the main admin, the one address that may change
- * who is admin, and `CO_OWNER_EMAILS` (comma-separated) are the co-owners, who have full use and cannot change admins.
- * Addresses are trimmed and lower-cased, blanks dropped. An unset `ADMIN_EMAIL` closes the site to everyone, co-owners
- * included, so losing the main admin's secret never leaves a co-owner as the only way in. Both settings are set only
- * in Cloudflare; nothing inside a site can change who is admin.
+ * who is admin, and `CO_OWNER_EMAILS` (comma-separated) are co-owners, who cannot change admins. Addresses are trimmed
+ * and lower-cased. An unset `ADMIN_EMAIL` closes the site to everyone, co-owners included, so losing the main admin's
+ * secret never leaves a co-owner as the only way in. Nothing inside a site can change who is admin.
  * @param {{ ADMIN_EMAIL?: string, CO_OWNER_EMAILS?: string }} env
  * @returns {{ admin: string | null, coOwners: string[], all: string[] }}
  */
@@ -185,7 +140,7 @@ export function adminRoster(env) {
 }
 
 /**
- * Every admin, the main admin first: who may use the site. Unset `ADMIN_EMAIL` is an empty list, which admits nobody.
+ * Every admin, the main admin first. Unset `ADMIN_EMAIL` is an empty list, which admits nobody.
  * @param {{ ADMIN_EMAIL?: string, CO_OWNER_EMAILS?: string }} env
  * @returns {string[]}
  */
@@ -220,9 +175,8 @@ function emailList(value) {
 }
 
 /**
- * The admin Access signed this request for, or null. `admins` (a list, or a comma-separated string; default
- * `adminEmails(env)`) is who may pass; a site that checks the token against its own signed-in user passes that one
- * email. With ACCESS_DEV_BYPASS="1" on a localhost URL the first admin passes with no token.
+ * The admin Access signed this request for, or null. `admins` (a list or comma-separated string; default
+ * `adminEmails(env)`) is who may pass. With ACCESS_DEV_BYPASS="1" on a localhost URL the first admin passes with no token.
  * @param {Request} request
  * @param {Partial<AccessSecrets> & { ADMIN_EMAIL?: string, CO_OWNER_EMAILS?: string }} env
  * @param {{ admins?: string | readonly string[], keys?: import("./access-login.mjs").KeySource, now?: number }} [options]
@@ -253,8 +207,8 @@ export async function accessAdmin(request, env, { admins, keys, now } = {}) {
 }
 
 /**
- * Where an admin without Access's cookie goes: `path` (the one path the Access application covers, which sets the
- * cookie and comes back), with the current page as `next`.
+ * Where an admin without Access's cookie goes: `path` (the one path the Access application covers), with the current
+ * page as `next`.
  * @param {Request} request
  * @param {{ path?: string }} [options]
  * @returns {string}
@@ -301,10 +255,9 @@ function tokenClaims(token) {
 }
 
 /**
- * HMAC-SHA-256, keyed by `secret`, of the session (the token's `sub` and `iat`, which stay the same if Access signs the
- * token again) and the time, so a stale cookie or one copied from another session is ignored. Only the server holds
- * the key: `sub` and `iat` are in the token the admin's browser carries, so a cookie keyed by them alone could be
- * written by whoever holds the token, with any time, and never go idle.
+ * HMAC-SHA-256, keyed by `secret`, of the session (the token's `sub` and `iat`) and the time, so a stale cookie or
+ * one copied from another session is ignored. `sub` and `iat` are in the token the admin's browser carries, so a
+ * cookie keyed by them alone could be written with any time and never go idle: only the server holds the key.
  * @param {Record<string, unknown>} claims
  * @param {string} time
  * @param {string} secret
@@ -313,15 +266,15 @@ async function seenMac(claims, time, secret) {
   return base64url(await hmacSha256(secret, `${claims.sub}.${claims.iat}.${time}`));
 }
 
-/** The shortest `secret` adminIdle takes: 32 characters, 256 bits as the deploy mints it (base64url of 32 bytes). */
+/** The shortest `secret` adminIdle takes: 32 characters (256 bits). */
 const MIN_IDLE_SECRET_LENGTH = 32;
 
 /** The request header a page sets on its polling fetches, so they are timed but do not count as activity. */
 export const BACKGROUND_HEADER = "x-background";
 
 /**
- * Whether a request is the page's own, not the admin's: `X-Background: 1`, which a page sets on its polling and
- * refresh fetches, or a speculative load the browser made (`Sec-Purpose: prefetch`, as from `./prefetch`'s rules).
+ * Whether a request is the page's own, not the admin's: `X-Background: 1` on polling and refresh fetches, or a
+ * speculative load (`Sec-Purpose: prefetch`).
  * @param {Request} request
  */
 function isBackground(request) {
@@ -333,17 +286,13 @@ function isBackground(request) {
 
 /**
  * The idle check for a request on an admin path, run in the Worker's fetch before the app. The session is the Access
- * token's (`sub` and `iat`), or `session` for a host whose own sign-in is not an Access token on the request (`id` an
- * opaque value only the server can make, `signedInAt` epoch milliseconds). With neither there is nothing to time and it
- * answers `{ idle: false }` (Access or `accessAdmin` refuses the request). The last request is the seen cookie's time
- * when its signature matches this session, else the sign-in time. Past `idleSeconds`: `{ idle: true, response }`, a
- * redirect to Access's logout; otherwise `{ idle: false, cookie }`, the Set-Cookie that records this request, for the
- * site to append to its response. A background request (isBackground) is checked but records nothing, so a page left
- * polling does not keep its admin signed in. A site with two Access apps (each its own token) gives each its own
- * `cookieName` (a `__Host-` name), so moving between them does not read the other's cookie as no request. `secret`
- * (a server-only value, such as a Worker secret, at least 32 characters) keys the cookie's signature (seenMac). It is
- * required: with a session to time and no secret it throws, so a Worker missing its key fails on its admin paths
- * instead of timing its admins with a cookie they could write.
+ * token's (`sub` and `iat`), or `session` (`id` an opaque server-made value, `signedInAt` epoch milliseconds) for a
+ * host whose sign-in is not an Access token. The last request is the seen cookie's time when its signature matches
+ * this session, else the sign-in time. Past `idleSeconds`: `{ idle: true, response }`, a redirect to Access's logout;
+ * otherwise `{ idle: false, cookie }`, the Set-Cookie that records this request. A background request (isBackground)
+ * records nothing, so a polling page does not keep its admin signed in. `secret` (server-only, at least 32
+ * characters) keys the cookie's signature and is required: with a session to time and no secret it throws, so a Worker
+ * missing its key fails on its admin paths instead of timing admins with a cookie they could write.
  * @param {Request} request
  * @param {{ idleSeconds?: number, now?: number, session?: { id: string, signedInAt: number } | null, cookieName?: string, secret: string }} options `now` in epoch milliseconds
  * @returns {Promise<{ idle: true, response: Response } | { idle: false, cookie?: string }>}
@@ -400,9 +349,8 @@ export async function adminIdle(
 }
 
 /**
- * `adminIdle` around a site's handler, for its Worker's fetch: on a path under one of `prefixes` (default `/admin`),
- * an idle admin gets the logout redirect and an active one's response carries the seen cookie; every other path goes
- * straight to `handle`.
+ * `adminIdle` around a site's handler: an idle admin on a path under `prefixes` (default `/admin`) gets the logout
+ * redirect; other paths go straight to `handle`.
  * @param {Request} request
  * @param {() => Promise<Response>} handle
  * @param {{ prefixes?: readonly string[], idleSeconds?: number, session?: { id: string, signedInAt: number } | null, cookieName?: string, secret: string }} options

@@ -1,6 +1,6 @@
-// The check behind site-runtime-session-check (bin/session-check.mjs): every server-side Better Auth session read goes
-// through `sessionLookup` (./sign-in), since a hand-written `auth.api.getSession({ headers, request })` gets a Response
-// with no `user` and reads every signed-in person as signed out.
+// The check behind site-runtime-session-check (bin/session-check.mjs): a hand-written `auth.api.getSession({ headers,
+// request })` gets a Response with no `user` and reads every signed-in person as signed out, so every read goes
+// through `sessionLookup` (./sign-in).
 
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -18,8 +18,8 @@ const TEST_FILE = /\.(?:test|spec)\.[^.]+$/;
 const CALL = /\bapi\s*\.\s*getSession\s*\(\s*/g;
 
 /**
- * The source with its comments blanked to spaces, so line numbers hold. One scan that skips string and template
- * literals, so a `"/*"` or `"/admin/*"` in a string opens no comment.
+ * The source with its comments blanked to spaces, so line numbers hold. It skips string and template literals, so a
+ * `"/*"` or `"/admin/*"` in a string opens no comment.
  * @param {string} source
  */
 function withoutComments(source) {
@@ -65,7 +65,7 @@ export function directSessionReads(source) {
 }
 
 /**
- * The source files under `dir`, leaving out node_modules, build output and test files.
+ * The source files under `dir`, leaving out node_modules, build output and tests.
  * @param {string} dir
  * @returns {string[]}
  */

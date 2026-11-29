@@ -2,19 +2,17 @@
  * The one React Router server entry every site's app/entry.server.tsx re-exports, so each page is rendered the same
  * way on every site.
  *
- * What it does, following React Router's own entry and React's guidance for crawlers:
- * - A HEAD request gets the status and headers with no render (the body would be thrown away).
- * - The page streams to people; a crawler (isbot) and an SPA-mode render wait for the whole document (`allReady`),
- *   so a crawler never indexes a fallback. A page with no Suspense boundary is one chunk either way.
- * - The request's CSP nonce (./context) goes on React's streamed scripts, on ServerRouter (and so on `<Scripts>` and
- *   `<ScrollRestoration>`) and into ./nonce's NonceContext for any inline script a component writes.
- * - The render stops at `streamTimeout` plus a second, or when the reader goes away (`request.signal`). React Router
- *   rejects pending promises at `streamTimeout`; the site re-exports it.
- * - A render error after the shell is one scrubbed `render_failed` line at error level with the request's fields
- *   (./log), and the status becomes 500; an error before the shell rejects, and React Router logs it through
- *   `handleError`, which is ./log's handleServerError (route 404s are counted by ./not-found, not logged).
+ * - A HEAD request gets the status and headers with no render.
+ * - The page streams to people; a crawler (isbot) and an SPA-mode render wait for the whole document (`allReady`), so a
+ *   crawler never indexes a fallback.
+ * - The request's CSP nonce (./context) goes on React's streamed scripts, on ServerRouter and into ./nonce's
+ *   NonceContext for any inline script a component writes.
+ * - The render stops at `streamTimeout` plus a second, or when the reader goes away (`request.signal`).
+ * - A render error after the shell is one scrubbed `render_failed` line at error level (./log), and the status becomes
+ *   500; an error before the shell rejects, and React Router logs it through `handleError` (./log's
+ *   handleServerError).
  *
- * Needs `react`, `react-dom` and `react-router`, which a React site has (not declared, as for ./context).
+ * Needs `react`, `react-dom` and `react-router`, which a React site has (not declared).
  *
  * In app/entry.server.tsx:
  *   export { default, handleError, streamTimeout } from "@dustinedwards/site-runtime/react-entry";
@@ -45,8 +43,8 @@ export { handleServerError as handleError } from "./log.mjs";
 export const streamTimeout = 5_000;
 
 /**
- * Builds the entry's default export. `nonce` replaces how the nonce is read from the load context (default: ./context's
- * getNonce), for a renderer that stores a page under a placeholder nonce it renews per reader.
+ * Builds the entry's default export. `nonce` replaces how the nonce is read from the load context (default:
+ * ./context's getNonce), for a renderer that stores a page under a placeholder nonce it renews per reader.
  * @param {{ nonce?: (context: Readonly<import("react-router").RouterContextProvider>) => string | undefined }} [options]
  */
 export function reactEntry({ nonce: readNonce = getNonce } = {}) {

@@ -1,16 +1,13 @@
 /**
- * The confirmation token behind every preview-then-perform step (an admin's role change, an MCP tool that overwrites,
- * a namespace delete, a Portal control): a preview mints a token bound to exactly what it showed, and the perform
- * redeems it. It is built on ./signed-token, so a key rotates the same way as an emailed link's.
+ * The confirmation token behind every preview-then-perform step: a preview mints a token bound to exactly what it
+ * showed, and the perform redeems it. Built on ./signed-token, so a key rotates the same way as an emailed link's.
  *
- * - The claims are signed, not stored: any JSON object (who acts, on what, the arguments, a fingerprint of the plan).
- *   They are readable by whoever holds the token, so they carry ids and never a secret.
- * - `expect` names the claims the perform must match; each is compared as canonical JSON (keys sorted), so the same
- *   arguments always match whatever order they were written in.
- * - With `kv`, a token is spent on its first redeem (its one-time `jti` is written with a TTL past its expiry), so a
- *   confirmation is used once, by whichever surface took it. KV is eventually consistent across locations, so this
- *   stops a replay, not two redeems in the same second from two continents; a perform that must be exactly once also
- *   checks its own row (a compare-and-set on the value the preview saw).
+ * - The claims are signed, not stored, and readable by whoever holds the token, so they carry ids and never a secret.
+ * - `expect` names the claims the perform must match; each is compared as canonical JSON (keys sorted).
+ * - With `kv`, a token is spent on its first redeem (its one-time `jti` is written with a TTL past its expiry). KV is
+ *   eventually consistent across locations, so this stops a replay, not two redeems in the same second from two
+ *   continents; a perform that must be exactly once also checks its own row (a compare-and-set on the value the
+ *   preview saw).
  *
  * Refusals: 403 for a token that is malformed, does not verify or was issued for another action or caller; 409 for one
  * already spent; 410 for one that expired. Each reason ends "preview again".

@@ -6,8 +6,8 @@ import { sessionLookup } from "./sign-in-sessions.mjs";
 /** @typedef {import("./sign-in-account.mjs").SessionLookup} SessionLookup */
 
 /**
- * The providers people use, by AAGUID, named as passkeydeveloper/passkey-authenticator-aaguids (aaguid.json, read
- * 2026-10-31); the YubiKey 5 entries are the retail models in the FIDO Metadata Service (blob 293, read 2026-10-31).
+ * The providers people use, by AAGUID, named as passkeydeveloper/passkey-authenticator-aaguids (aaguid.json); the
+ * YubiKey 5 entries are the retail models in the FIDO Metadata Service (blob 293).
  */
 const PROVIDERS = {
   "fbfc3007-154e-4ecc-8c0b-6e020557d7bd": "Apple Passwords",
@@ -50,9 +50,8 @@ const PROVIDERS = {
 const ZERO_AAGUID = "00000000-0000-0000-0000-000000000000";
 
 /**
- * The passkey's provider in words, from its AAGUID, else null (registration stores it as the name, so an unknown one
- * stays blank). With no attestation (as `./sign-in` asks) Apple reports the all-zero AAGUID, so with an iPhone, iPad
- * or Mac user agent a zero reads as Apple Passwords.
+ * The passkey's provider in words, from its AAGUID, else null. With no attestation (as `./sign-in` asks) Apple reports
+ * the all-zero AAGUID, so with an iPhone, iPad or Mac user agent a zero reads as Apple Passwords.
  * @param {string | null | undefined} aaguid
  * @param {string | null} [userAgent] the browser that made it, at registration
  * @returns {string | null}
@@ -76,8 +75,7 @@ export function passkeyProvider(aaguid, userAgent) {
 }
 
 /**
- * What a passkey list shows for one: the name it was given (at registration `./sign-in` stores the provider's), else
- * the provider's, else "Passkey".
+ * What a passkey list shows for one: the name it was given, else the provider's, else "Passkey".
  * @param {{ name?: string | null, aaguid?: string | null }} passkey
  */
 export function passkeyLabel(passkey) {
@@ -91,9 +89,8 @@ export function passkeyLabel(passkey) {
 /** @import { AccountPasskey } from "./sign-in-account.mjs" */
 
 /**
- * The passkeys as a page lists them, oldest first: `id` (for rename and delete), `credentialId` (the public credential
- * id, base64url, for the Signal API in `./sign-in-client`), `name` (passkeyLabel), `provider`, `createdAt` and
- * `lastUsedAt` (from `passkeyLastUsed`, null when unknown). No public key.
+ * The passkeys as a page lists them, oldest first: `id`, `credentialId` (base64url, for the Signal API in
+ * `./sign-in-client`), `name` (passkeyLabel), `provider`, `createdAt` and `lastUsedAt` (null when unknown). No public key.
  * @param {PasskeyRow[]} passkeys
  * @param {Map<string, Date>} [lastUsed]
  * @returns {AccountPasskey[]}
@@ -112,8 +109,8 @@ export function passkeyRows(passkeys, lastUsed = new Map()) {
 }
 
 /**
- * When each of a person's passkeys last signed them in, by passkey id: the newest passkey sign-in row in
- * `auth_events` (`change` is the passkey's id; rows go after a year, `pruneAuthEvents`). Better Auth keeps no last-used time.
+ * When each of a person's passkeys last signed them in, by passkey id: the newest passkey sign-in row in `auth_events`
+ * (`change` is the passkey's id; rows go after a year). Better Auth keeps no last-used time.
  * @param {D1Like} db @param {string} userId
  * @returns {Promise<Map<string, Date>>}
  */
@@ -129,8 +126,8 @@ export async function passkeyLastUsed(db, userId) {
 }
 
 /**
- * The asker's passkeys for the account page (`passkeyRows`), with when each was last used when `db` is the site's
- * `eventsDb`; null when nobody is signed in. Listing and renaming need no fresh sign-in; deleting does (FRESH_SECONDS).
+ * The asker's passkeys for the account page (`passkeyRows`), with last use when `db` is the site's `eventsDb`; null
+ * when nobody is signed in. Listing and renaming need no fresh sign-in; deleting does (FRESH_SECONDS).
  * @param {{ api: {
  *   getSession(o: SessionLookup): Promise<{ user: { id: string } } | null>,
  *   listPasskeys(o: { headers: Headers }): Promise<PasskeyRow[]>,
@@ -155,12 +152,10 @@ export function needsSecondPasskey(/** @type {unknown[]} */ passkeys) {
 }
 
 export const PASSKEY_OFFER_DAYS = 30;
-/** The `auth_events` event of a "Not now" on the passkey offer: no log line, not in the security history. */
 const PASSKEY_OFFER_DISMISSED = "passkey_offer_dismissed";
 
 /**
- * Records a "Not now" on the passkey offer, as an `auth_events` row for the person (so it holds on every device), and
- * never throws.
+ * Records a "Not now" on the passkey offer as an `auth_events` row (so it holds on every device). Never throws.
  * @param {D1Like} db @param {string} userId @param {{ request?: Request | null, at?: number }} [options]
  */
 export function dismissPasskeyOffer(db, userId, { request, at } = {}) {
@@ -174,8 +169,8 @@ export function dismissPasskeyOffer(db, userId, { request, at } = {}) {
 }
 
 /**
- * Whether to offer a passkey after a sign-in by link, code, Google or Apple: the person has none and has not
- * said "Not now" in the last PASSKEY_OFFER_DAYS. The page also checks `canOfferPasskey` (`./sign-in-client`).
+ * Whether to offer a passkey after a sign-in: the person has none and has not said "Not now" in the last
+ * PASSKEY_OFFER_DAYS. The page also checks `canOfferPasskey` (`./sign-in-client`).
  * @param {D1Like} db the site's `eventsDb`
  * @param {string} userId
  * @param {unknown[] | number} passkeys the person's passkeys (`listPasskeys`), or how many

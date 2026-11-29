@@ -49,12 +49,11 @@ async function deviceId(ctx) {
  * and database hooks for what only the rows show (a linked or unlinked account's provider, both addresses of an email
  * change, a deleted user's address). Every hook catches its own errors, logged as `auth_event_failed`: a throw from an
  * after hook would turn a change already made into an error answer. A notice goes through Better Auth's
- * `runInBackgroundOrAwait`, so a site with `advanced.backgroundTasks` (waitUntil) answers before the mail is sent.
- * Its before hook holds passkey delete and email change to FRESH_SECONDS. A sign-in from a device the person's
- * sessions and history have not shown is told as `new-device`; a sign-in by link or code with no passkey left, by
- * someone whose history shows one, is a recovery: told, and every other session ended, as after an email change.
- * With `details` (`sessionDetails`) a new session gets its place and device id (database hook), a sign-in's row its
- * device id, and the new-device check reads device ids where the person has any (`isNewSignInDevice`).
+ * `runInBackgroundOrAwait`, so a site with `advanced.backgroundTasks` answers before the mail is sent. Its before hook
+ * holds passkey delete and email change to FRESH_SECONDS. A sign-in from a device the person's sessions and history
+ * have not shown is told as `new-device`; a sign-in by link or code with no passkey left, by someone whose history shows
+ * one, is a recovery: told, and every other session ended, as after an email change. With `details` (`sessionDetails`)
+ * a new session gets its place and device id, a sign-in's row its device id, and the new-device check reads device ids.
  * @param {string} siteName
  * @param {SendSecurityNotice | undefined} sendSecurityNotice
  * @param {import("./sign-in-account.mjs").D1Like | null} db
@@ -131,8 +130,8 @@ export function accountEvents(siteName, sendSecurityNotice, db, details) {
     );
   };
   /**
-   * What a new session is besides a sign-in: a recovery (link or code, no passkey left, one in the history), a new
-   * device, or neither. Read before this sign-in's own row is written.
+   * What a new session is besides a sign-in: a recovery, a new device, or neither. Read before this sign-in's own row
+   * is written.
    * @param {any} ctx
    * @param {User} user
    * @param {{ session: { token: string, userAgent?: string | null, deviceId?: string | null } }} newSession

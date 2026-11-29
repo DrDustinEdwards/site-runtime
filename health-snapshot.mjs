@@ -1,6 +1,5 @@
 /**
- * /health's verdict kept in KV for a page to show (dustinedwards.info's colophon tile), without running the checks in
- * a page loader. From dei (app/lib/health/snapshot*.mjs).
+ * /health's verdict kept in KV for a page to show (a colophon tile), without running the checks in a page loader.
  *
  * One writer only: the site's scheduled job calls storeHealthSnapshot, so the snapshot's AGE is that job's liveness.
  * Nothing else may stamp the key, /health included (probes read it every few minutes and would keep a stopped job
@@ -11,7 +10,7 @@ import { healthChecks } from "./health-read.mjs";
 import { errorMessage, logEvent } from "./log.mjs";
 
 /**
- * /health's verdict in KV for a page's tile (health-snapshot.mjs): one writer, the site's scheduled job.
+ * /health's verdict in KV for a page's tile: one writer, the site's scheduled job.
  * @typedef {object} SnapshotCheck
  * @property {string} name
  * @property {"pass" | "warn" | "fail"} status
@@ -115,8 +114,7 @@ export async function storeHealthSnapshot({
 }
 
 /**
- * The tile for a page. A failed KV read is `unreadable` (and logged), not `missing`: the page renders whatever KV is
- * doing, but a failed read is not the same fact as no snapshot.
+ * The tile for a page. A failed KV read is `unreadable` (and logged), not `missing`: they are different facts.
  * @param {{ kv: KVNamespace, now?: number, everyMinutes?: number, key?: string }} options
  * @returns {Promise<HealthTile>}
  */

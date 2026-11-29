@@ -1,22 +1,18 @@
 /**
- * Preloads declared once: the same list gives the React Router `links` entries and the `Link` response header.
- * The header is what Cloudflare Early Hints reads: with the zone's Early Hints on, a 200, 301 or 302 HTML response
- * carrying `Link` with rel=preload or rel=preconnect is answered first with a 103 that names them, so the browser
- * starts the font or image while the Worker still renders
- * (https://developers.cloudflare.com/cache/advanced-configuration/early-hints/). The hints are cached per URI and may
- * not be sent for a response that is already cached.
+ * Preloads declared once: the same list gives the React Router `links` entries and the `Link` response header. The
+ * header is what Cloudflare Early Hints reads: with the zone's Early Hints on, a 200, 301 or 302 HTML response carrying
+ * `Link` with rel=preload or rel=preconnect is answered first with a 103 that names them
+ * (developers.cloudflare.com/cache/advanced-configuration/early-hints/). The hints are cached per URI and may not be
+ * sent for a response that is already cached.
  *
- * A font is always fetched in anonymous CORS mode, whatever its origin, so a font preload without `crossorigin` is a
- * different request and the file is fetched twice. Fonts get `crossorigin=anonymous` here unless the entry names
- * `use-credentials`.
+ * A font is always fetched in anonymous CORS mode, so a font preload without `crossorigin` is a different request and
+ * the file is fetched twice. Fonts get `crossorigin=anonymous` here unless the entry names `use-credentials`.
  *
- * A responsive image preloads its set, not one file: `imageSrcSet` and `imageSizes` (the `<img>`'s srcset and sizes,
- * `imagePreload` in ./image builds them) let the browser fetch the size it will show, in the tag and in the 103 alike.
+ * A responsive image preloads its set (`imageSrcSet`, `imageSizes`), so the browser fetches the size it will show, in
+ * the tag and in the 103 alike.
  */
 
 /**
- * Preloads declared once (preload.mjs): the React Router `links` entries and the `Link` header Cloudflare Early Hints
- * reads, from the same list. A font gets crossorigin=anonymous unless it names use-credentials; an image may name its srcset.
  * @typedef {"anonymous" | "use-credentials"} CrossOrigin
  */
 
@@ -41,10 +37,10 @@ const CROSS_ORIGIN = new Set(["anonymous", "use-credentials"]);
  */
 
 /**
- * The `links` entries and the `Link` header value for `entries`, in their order. Refuses an href that is not a path
- * or an https URL, or holds a character the header cannot carry unencoded (`<`, `>`, `"`, whitespace, non-ASCII), and a
- * `type` that is not a bare media type, and image set fields on anything but an image or holding a character a quoted
- * header value cannot carry. `header` is empty for an empty list; a site sets nothing then.
+ * The `links` entries and the `Link` header value for `entries`, in their order. Refuses an href that is not a path or
+ * an https URL or holds a character the header cannot carry unencoded, a `type` that is not a bare media type, and
+ * image set fields on anything but an image or holding a character a quoted header value cannot carry. `header` is
+ * empty for an empty list.
  * @param {(Preload | Preconnect)[]} entries
  */
 export function preloads(entries) {

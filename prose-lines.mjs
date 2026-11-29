@@ -1,4 +1,4 @@
-/** The prose lines of a text and the author's excerpts and sentence spread read from them: the leaf the scan builds on. See ./prose.mjs. */
+/** The prose lines of a text and the author's excerpts and sentence spread read from them: the leaf the scan builds on. */
 
 import { chunks, percentile, sentences, words } from "./prose-voice.mjs";
 
@@ -38,8 +38,8 @@ export function proseLines(text, firstLine) {
 }
 
 /**
- * How long the author's sentences run, from their excerpts: the 10th percentile, the median and the 90th, over sentences
- * of four words or more. Null under five such sentences.
+ * How long the author's sentences run, from their excerpts: the 10th percentile, the median and the 90th, over
+ * sentences of four words or more. Null under five such sentences.
  * @param {string[]} excerpts
  * @returns {Spread | null}
  */
@@ -86,9 +86,9 @@ function excerptsOf(passage) {
 }
 
 /**
- * The excerpts a model writes from, from the author's passages (newest first): at most one per passage, chosen so the set
- * holds one of the author's long sentences and one of their short ones, and the rest are the newest passages as they
- * come. Not the passages nearest the author's average: those show a model one sentence length, and it writes that length.
+ * The excerpts a model writes from, from the author's passages (newest first): at most one per passage, chosen so the
+ * set holds one of the author's long sentences and one of their short ones, the rest the newest passages. Not the
+ * passages nearest the author's average: those show a model one sentence length, and it writes that length.
  * @param {string[]} passages
  * @param {number} [count]
  * @returns {string[]}

@@ -2,12 +2,11 @@
  * The one constant-time comparison of a presented secret with the expected one. A local copy that drifts toward `===`
  * leaks the secret a byte at a time and no test notices.
  *
- * - Both sides are hashed with SHA-256 first, so what is compared is always 32 bytes against 32 bytes. Comparing the
- *   strings themselves would leak their lengths through an early return or the loop bound; after hashing, neither
- *   length reaches the comparison. (The hash itself takes time in proportion to the input's length, which is the
- *   unavoidable part, and it is the attacker's own input whose length that reveals.)
- * - The bytes are compared by crypto.subtle.timingSafeEqual where the runtime has it (workerd; Cloudflare's Workers
- *   best-practices guide names it for secret compares), and by an XOR over all 32 bytes elsewhere (Node, the tests).
+ * - Both sides are hashed with SHA-256 first, so what is compared is always 32 bytes against 32: comparing the strings
+ *   would leak their lengths through an early return or the loop bound. (The hash itself takes time in proportion to
+ *   the input's length, which reveals only the attacker's own input's length.)
+ * - The bytes are compared by crypto.subtle.timingSafeEqual where the runtime has it (workerd), and by an XOR over all
+ *   32 bytes elsewhere (Node, the tests).
  * - A side that is not a string, or is empty, matches nothing, so an unset secret (`env.KEY` undefined, or "") never
  *   admits an absent or empty credential.
  */

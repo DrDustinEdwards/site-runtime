@@ -26,27 +26,23 @@ export function isNewSignInDevice(device, seen) {
   return isNewDevice(device.name, seen.names);
 }
 
-/** The ways in, by Better Auth endpoint. `/callback/:id` and `/sign-in/social` name the provider instead. */
 const SIGN_IN_VIA = {
   "/magic-link/verify": "link",
   "/sign-in/email-otp": "code",
   "/passkey/verify-authentication": "passkey",
 };
 const providerVia = (/** @type {any} */ id) => (["google", "apple"].includes(id) ? id : "unknown");
-/** The endpoints that mail a sign-in link or code. */
 const SENT_VIA = { "/sign-in/magic-link": "link", "/email-otp/send-verification-otp": "code" };
-/** The session revocations, and which sessions each ends. */
 const REVOKED = {
   "/revoke-session": "one",
   "/revoke-sessions": "all",
   "/revoke-other-sessions": "others",
 };
-/** Refusals for want of a recent sign-in: the fresh-session middleware's, and /delete-user's own. */
 const NOT_FRESH = new Set(["SESSION_NOT_FRESH", "SESSION_EXPIRED"]);
 
 /**
- * How an endpoint ended, from what Better Auth's after hook holds (`ctx.context.returned`): an APIError for a refusal,
- * and for a redirect, which Better Auth also throws, a failure only when the location carries `error`.
+ * How an endpoint ended, from what Better Auth's after hook holds (`ctx.context.returned`): an APIError for a refusal;
+ * a redirect (also thrown) is a failure only when the location carries `error`.
  * @param {unknown} returned
  * @returns {{ ok: boolean, code?: string }}
  */
@@ -75,15 +71,13 @@ export function outcome(returned) {
  *   signedIn: boolean, userId?: string | null, linking?: boolean,
  * }} EndpointFacts
  *   What one Better Auth request was: its endpoint path, route params and body, what it returned, whether it made a
- *   session (`ctx.context.newSession`), whose session it ran in, and for an OAuth callback whether it linked an account
- *   rather than signing in.
+ *   session, whose session it ran in, and for an OAuth callback whether it linked an account.
  */
 /** @import { AuthEvent } from "./sign-in-account.mjs" */
 
 /**
  * The log line, and the notice if any, for one Better Auth request, or null for a request that is not an auth event.
- * Linking an account, the email change and the account's deletion are told by `./sign-in`'s database hooks instead,
- * which see the account's provider and both addresses.
+ * Linking an account, the email change and the account's deletion are told by `./sign-in`'s database hooks instead.
  * @param {EndpointFacts} facts
  * @returns {AuthEvent | null}
  */
@@ -159,8 +153,8 @@ export function authEvent({ path, params, body, returned, signedIn, userId, link
 }
 
 /**
- * Writes an event's line, the address hashed as `emailKey` hashes it (`email_key`), never in clear; with `db`, also
- * its `auth_events` row (`recordAuthEvent`).
+ * Writes an event's line, the address hashed as `emailKey` hashes it (`email_key`), never in clear; with `db`, also its
+ * `auth_events` row.
  * @param {Pick<AuthEvent, "event" | "fields" | "level" | "email">} event
  * @param {{ db?: D1Like | null, userAgent?: string | null, request?: Request | null, deviceId?: string | null }} [where]
  *   `deviceId` (string or null) only with `sessionDetails`, whose migration adds the column
@@ -186,10 +180,9 @@ export async function logAuthEvent(
  */
 
 /**
- * The migration a site that passes `eventsDb` adds as its next file under `migrations/`: one row per auth event, with
- * `at` in epoch ms, the OWASP `event`, the `change` or `scope` its line carries (a passkey's id for a passkey sign-in),
- * `via`, and the device and coarse place. No address, token or code. `user_id` is null before there is a user; those
- * rows are kept 30 days, a person's own a year (`pruneAuthEvents`).
+ * The migration a site that passes `eventsDb` adds as its next file under `migrations/`: one row per auth event: `at`
+ * in epoch ms, the OWASP `event`, the `change` or `scope`, `via`, and the device and coarse place. No address, token
+ * or code. `user_id` is null before there is a user; those rows are kept 30 days, a person's own a year (`pruneAuthEvents`).
  */
 export const AUTH_EVENTS_SQL = `CREATE TABLE IF NOT EXISTS auth_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -207,7 +200,7 @@ CREATE INDEX IF NOT EXISTS auth_events_at ON auth_events (at, event);
 
 /**
  * Writes one event's row. A failed write is logged (`auth_event_write_failed`) and never stops the sign-in. `deviceId`
- * (string or null) writes the `device_id` column too (AUTH_EVENTS_DEVICE_SQL); left out, the row is written without it.
+ * writes the `device_id` column too (AUTH_EVENTS_DEVICE_SQL).
  * @param {D1Like} db
  * @param {{ event: string, fields: Record<string, unknown>, userAgent?: string | null, request?: Request | null, at?: number, deviceId?: string | null }} row
  */
@@ -241,7 +234,6 @@ export async function recordAuthEvent(
   }
 }
 
-/** What a person's history shows, by its row's event and change. */
 const HISTORY_KINDS = /** @type {const} */ ({
   passkey_added: "passkey-added",
   passkey_removed: "passkey-removed",
@@ -252,8 +244,8 @@ const HISTORY_KINDS = /** @type {const} */ ({
 });
 
 /**
- * A person's security history, newest first: each sign-in (`kind` "sign-in", with `via`), passkey added or removed,
- * sign-in method linked or unlinked, email change and recovery, with `at`, `device` and `location`.
+ * A person's security history, newest first: each sign-in (with `via`), passkey added or removed, sign-in method
+ * linked or unlinked, email change and recovery, with `at`, `device` and `location`.
  * @param {D1Like} db
  * @param {string} userId
  * @param {number} [limit]
@@ -297,7 +289,7 @@ export async function signedInDevices(db, userId) {
 }
 
 /**
- * The device ids a person has signed in from, from their history (`sessionDetails` with AUTH_EVENTS_DEVICE_SQL).
+ * The device ids a person has signed in from (`sessionDetails` with AUTH_EVENTS_DEVICE_SQL).
  * @param {D1Like} db @param {string} userId
  * @returns {Promise<string[]>}
  */
@@ -323,7 +315,7 @@ export async function hadPasskey(db, userId) {
 }
 
 /**
- * Whether the person has signed in before but never from this device. A first sign-in is no new device.
+ * Whether the person has signed in before but never from this device.
  * @param {string | null} device @param {(string | null)[]} seen
  */
 export function isNewDevice(device, seen) {

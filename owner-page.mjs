@@ -1,24 +1,21 @@
 /**
  * The owner page of an MCP server (checklist A15 and L9): the signed-in administrator's grants, each with Revoke, the
- * named agent keys the Worker holds, and the tool-call log, newest first. It is how the owner sees who can reach the
- * server and what was done, without the Cloudflare dashboard.
+ * named agent keys the Worker holds, and the tool-call log, newest first.
  *
- * `loginHandler` (./mcp-login) serves it at /owner on every server it fronts. A server with its own pages (Capsid's
- * Portal, Carrel's Desk) uses the helpers below for the same data: `listOwnerGrants`, `revokeOwnerGrant`,
- * `readAuditLog` and ./agent-keys' `agentKeyNames`.
+ * `loginHandler` (./mcp-login) serves it at /owner. A server with its own pages (Capsid's Portal, Carrel's Desk) uses
+ * `listOwnerGrants`, `revokeOwnerGrant`, `readAuditLog` and ./agent-keys' `agentKeyNames` for the same data.
  *
- * SIGN-IN. The same Cloudflare Access for SaaS round trip as the consent page, through the same /callback (the address
- * the Access application already allows), told apart by a state that starts `owner.`. The state, PKCE verifier and
- * nonce are kept in OAUTH_KV for ten minutes under the state, and the state is also a cookie, so a callback another
- * browser started is refused (login CSRF). The caller's `admit` decides who is let in, as for consent.
+ * SIGN-IN. The same Cloudflare Access for SaaS round trip as the consent page, through the same /callback, told apart
+ * by a state that starts `owner.`. The state, PKCE verifier and nonce are kept in OAUTH_KV for ten minutes under the
+ * state, and the state is also a cookie, so a callback another browser started is refused (login CSRF).
  *
  * SESSION. A random id in an HttpOnly, Secure, SameSite=Lax `__Host-` cookie; OAUTH_KV keeps its SHA-256 for 30
  * minutes with the email and a CSRF token, and every request asks `admit` and `readsLog` again, so a removed admin is
- * out at once. Lax, not Strict, because the session starts on the redirect back from
- * Access, a navigation from another site. Every change is a POST that carries the CSRF token and a same-origin Origin.
+ * out at once. Lax, not Strict, because the session starts on the redirect back from Access, a navigation from another
+ * site. Every change is a POST that carries the CSRF token and a same-origin Origin.
  *
- * REVOKE. Only a grant of the signed-in user can be revoked (the provider keys grants by user), and each revoke writes
- * a `revoked` row to the tool-call log when the server keeps one.
+ * REVOKE. Only a grant of the signed-in user can be revoked (the provider keys grants by user); each revoke writes a
+ * `revoked` row to the tool-call log when the server keeps one.
  */
 
 import { accessSaas, authorizationUrl, finishSignIn, newSignIn } from "./access-login.mjs";
@@ -268,8 +265,7 @@ ${before ? `<p><a href="${OWNER_PATH}">Newest calls</a></p>` : ""}
 }
 
 /**
- * The owner page's one inline <style>, rendered exactly so a Content-Security-Policy can trust it by hash
- * (./mcp-server's `withMcpHeaders` does).
+ * The owner page's one inline <style>, rendered exactly so a Content-Security-Policy can trust it by hash.
  */
 export const OWNER_STYLE = `
   :root { color-scheme: light dark; }

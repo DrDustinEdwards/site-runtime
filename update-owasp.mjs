@@ -1,18 +1,11 @@
 #!/usr/bin/env node
 /**
- * Refreshes the package's copy of the OWASP Secure Headers Project data from the project itself, so no default is
- * typed from memory:
- *
- *   node update-owasp.mjs
- *
- * It reads, from the project's repository (https://github.com/OWASP/www-project-secure-headers, the source of
- * https://owasp.org/www-project-secure-headers/):
- *   - ci/headers_add.json     the headers OSHP recommends a response carry, with its `last_update_utc`
- *   - ci/headers_remove.json  the headers OSHP recommends a response not carry
- *
- * and writes owasp-headers.mjs beside this file, and the "Source" block of README.md with
- * the page, the files and the date they were read. Exits non-zero when a file cannot be read or has an unexpected
- * shape, so a failed refresh never leaves a half-written set.
+ * Refreshes the package's copy of the OWASP Secure Headers Project data from the project itself
+ * (https://github.com/OWASP/www-project-secure-headers), so no default is typed from memory: `node update-owasp.mjs`.
+ * Reads ci/headers_add.json (headers OSHP recommends a response carry) and ci/headers_remove.json (headers it
+ * recommends a response not carry), and writes owasp-headers.mjs beside this file and the "Source" block of README.md.
+ * Exits non-zero when a file cannot be read or has an unexpected shape, so a failed refresh never leaves a
+ * half-written set.
  */
 
 import { readFile, writeFile } from "node:fs/promises";

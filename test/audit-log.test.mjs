@@ -3,7 +3,6 @@
 // an edited or stripped row breaks it, and a long argument is kept as a digest.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import {
@@ -15,17 +14,11 @@ import {
   loggedResult,
   verifyAuditChain,
 } from "../audit-log.mjs";
+import { doSql } from "./sqlite-d1.mjs";
 
 function storage() {
-  const db = new DatabaseSync(":memory:");
-  // Like the Durable Object's, exec runs the statement at once and hands back its rows.
-  const sql = {
-    exec: (/** @type {string} */ query, /** @type {any[]} */ ...params) => {
-      const rows = db.prepare(query).all(...params);
-      return { toArray: () => rows };
-    },
-  };
-  return { db, state: /** @type {any} */ ({ storage: { sql } }) };
+  const sql = doSql();
+  return { db: sql.db, state: /** @type {any} */ ({ storage: { sql } }) };
 }
 
 const append = (/** @type {ToolCallLog} */ log, /** @type {Record<string, unknown>} */ row) =>
@@ -38,7 +31,7 @@ const append = (/** @type {ToolCallLog} */ log, /** @type {Record<string, unknow
 
 const KEY_A = "sample-chain-key-a-0123456789abcdefghij";
 const KEY_B = "sample-chain-key-b-0123456789abcdefghij";
-const all = (/** @type {DatabaseSync} */ db) =>
+const all = (/** @type {import("node:sqlite").DatabaseSync} */ db) =>
   db.prepare("SELECT * FROM calls ORDER BY seq").all();
 const plainHash = (/** @type {string} */ previous, /** @type {Record<string, unknown>} */ r) =>
   createHash("sha256")

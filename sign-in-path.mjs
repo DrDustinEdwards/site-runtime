@@ -1,6 +1,6 @@
 /**
- * Where every site's sign-in pages live. Apart from `./sign-in` and `./sign-in-client` so a page or a link can name them
- * without pulling Better Auth into its bundle; both re-export them.
+ * Where every site's sign-in pages live, apart from `./sign-in` and `./sign-in-client` so a link can name them without
+ * pulling Better Auth into its bundle.
  */
 
 /** Where every site's sign-in page lives: "/login". */

@@ -1,12 +1,7 @@
 /**
  * Tell a person once a day about each job that is not well: cronFindings (./cron) says which, and an `alerts_sent` row
  * per key, kind and UTC day is both the record and the dedupe, claimed before the mail so two invocations racing cannot
- * both send. From Foxhound's cron alerts (app/lib/cron/alerts.server.ts).
- *
- * - cronAlert mails the findings as one message through the send_email binding, or hands them to the site's own `send`
- *   (its mail templates, its sender), all at once or `each` on its own.
- * - alertOnce is the claim, send and give-back for any other alert a site raises at most once a day: a failure the
- *   moment it happens, a dead-letter queue that filled.
+ * both send.
  *
  * Fail-open: the alert never takes down the cron it watches. A failed mail gives its claims back so the next run
  * tries again; a claim that fails for any reason but "already claimed" sends anyway, since the alert exists to
@@ -43,7 +38,7 @@ const PRUNE = "DELETE FROM alerts_sent WHERE day < ?1";
 const KEEP_DAYS = 30;
 
 /**
- * An age in words, as Foxhound wrote it: "5 minutes ago", "3 hours ago".
+ * An age in words: "5 minutes ago", "3 hours ago".
  * @param {number} ms
  */
 export function describeAge(ms) {
@@ -60,8 +55,8 @@ export function describeAge(ms) {
  */
 
 /**
- * Raise one alert at most once per key, kind and UTC day: claim the day's slot, `send`, and give the slot back when the
- * send did not go, so the next try sends. `send` resolves true (or `{ sent: true }`) when it went. Never throws.
+ * Raise one alert at most once per key, kind and UTC day: claim the slot, `send`, and give the slot back when the send
+ * did not go. `send` resolves true (or `{ sent: true }`) when it went. Never throws.
  * @param {{
  *   db: import("./cron.mjs").D1Like,
  *   key: string,
@@ -91,9 +86,9 @@ export async function alertOnce({ db, key, kind, detail, now, send }) {
 }
 
 /**
- * Mail the jobs cronFindings names, each at most once per kind per UTC day. By default as one message through the
- * send_email binding (`mail`, `from`, `to`, `site`); with `send`, the site sends instead, given the new alerts all at once
- * or, with `each`, one alert per call. Never throws.
+ * Mail the jobs cronFindings names, each at most once per kind per UTC day: as one message through the send_email
+ * binding (`mail`, `from`, `to`, `site`), or through `send`, given the new alerts all at once or, with `each`, one
+ * per call. Never throws.
  * @param {{
  *   db: import("./cron.mjs").D1Like,
  *   mail?: import("./email.mjs").EmailBinding | null | undefined,
@@ -161,7 +156,6 @@ export async function cronAlert({
       .bind(dayKey(at.getTime() - KEEP_DAYS * 86_400_000, "UTC"))
       .run();
   } catch (error) {
-    // Housekeeping only: the alerts still go.
     logEvent("cron_alert_prune_failed", { error }, { level: "warn" });
   }
   /** @type {string[]} */

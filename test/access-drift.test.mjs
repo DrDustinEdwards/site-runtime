@@ -144,7 +144,7 @@ test("the site serves its list hashed to an Access service token only, and the j
     404,
   );
   const answer = await ask({ common_name: "drift.access" });
-  assert.equal(answer.headers.get("cache-control"), "no-store");
+  assert.equal(answer.headers.get("cache-control"), "private, no-store");
   const text = await answer.text();
   assert.doesNotMatch(text, /example\.com/, "no address leaves the site");
 

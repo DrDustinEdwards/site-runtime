@@ -3,12 +3,10 @@ import { DurableObject } from "cloudflare:workers";
 import { hitRules, idleDeadline, peekRules, purgeExpired } from "./core.mjs";
 
 /**
- * The Durable Object class a Worker exports and binds (SQLite-backed). One instance per key holds
- * every window for that key. After the longest window ends an alarm deletes its storage, so an idle
- * key's instance is released.
+ * The Durable Object class a Worker exports and binds (SQLite-backed). One instance per key holds every window for
+ * that key; after the longest window ends an alarm deletes its storage, so an idle key's instance is released.
  *
- * A Worker that already has a Durable Object class it cannot rename can extend this one: the counting
- * lives in its own table, apart from anything the subclass stores.
+ * A Worker with a Durable Object class it cannot rename can extend this one: the counting lives in its own table.
  * @template [E=Cloudflare.Env]
  * @extends {DurableObject<E>}
  */

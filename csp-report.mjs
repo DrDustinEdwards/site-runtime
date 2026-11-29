@@ -1,37 +1,28 @@
 /**
- * The one receiver for the reports a site's headers ask for, at /csp-report (CSP_REPORT_PATH, ./csp): Content-Security-Policy
- * violations, Integrity-Policy's `integrity-violation` (a script with no integrity, S2) and COEP's `coep` (a
- * subresource the embedder policy refused or would refuse, I3). Every site names it (buildContentSecurityPolicy requires one):
+ * The one receiver for the reports a site's headers ask for, at /csp-report (CSP_REPORT_PATH, ./csp): CSP violations,
+ * Integrity-Policy's `integrity-violation` (S2), COEP's `coep` (I3) and the page's own `web-vital` INP beacon.
  *
- * - A POST always gets 204, even when it is too large, unreadable or rate-limited: an error status makes browsers
- *   send the report again.
- * - The body is read up to 16 KB and no further, whatever Content-Length claims; a real report is well under 2 kB.
- * - At most 10 violations are logged from one request, one JSON line each, with every URL cut to its origin and
- *   path, so no query string reaches the log, and no address, user agent or cookie is ever logged.
- * - The site's own limiter, when it passes one, is asked first, so nobody can fill the logs. A receiver with no `allow`
- *   still works (Capsomer calls it so today, and refusing would end its reports in silence), but logs
- *   `csp_report_unlimited` once per isolate as a warning, so the gap shows in the site's logs.
+ * - A POST always gets 204, even when too large, unreadable or rate-limited: an error status makes browsers resend.
+ * - The body is read up to 16 KB, whatever Content-Length claims; a real report is well under 2 kB.
+ * - At most 10 violations are logged per request, one JSON line each, with every URL cut to origin and path, so no
+ *   query string reaches the log, and no address, user agent or cookie is ever logged.
+ * - The site's limiter, when it passes one, is asked first, so nobody can fill the logs. A receiver with no `allow`
+ *   still works but logs `csp_report_unlimited` once per isolate as a warning.
  * - A violation whose blocked URL or source file is a browser extension's or the browser's own (chrome-extension:,
  *   moz-extension:, safari-extension:, safari-web-extension:, ms-browser-extension:, resource:, file:, jar:, about:)
  *   is dropped: the site can do nothing about it (Dropbox, "On CSP reporting and filtering").
- * - The first time an isolate sees a (directive, blocked origin) pair it logs `csp_new_blocked` as a warning, so a log
- *   alert on that event hears of a new blocked host without counting every repeat.
+ * - The first time an isolate sees a (directive, blocked origin) pair it logs `csp_new_blocked` as a warning.
  * - Nothing is stored: a store the internet can write to is a storage-exhaustion primitive.
  *
- * Both wire formats are read: report-uri's `{"csp-report": {...}}` (application/csp-report) and the Reporting API's
- * array of `{type, body}` (application/reports+json), of the three types above; any other type (deprecation,
- * intervention) is dropped.
+ * Both wire formats are read: report-uri's `{"csp-report": {...}}` and the Reporting API's array of `{type, body}`;
+ * any other type (deprecation, intervention) is dropped.
  *
- * A Trusted Types violation also logs the sink (`sink`, the part of the report's sample before "|", such as
- * "Element innerHTML"; the text after it can be the page's own words and is never logged) and the column, so a minified
- * one-line bundle names the place.
+ * A Trusted Types violation also logs the sink (the part of the sample before "|", such as "Element innerHTML") and
+ * the column. The text after "|" can be the page's own words and is never logged.
  *
- * The same receiver takes the page's own `web-vital` entry, which `reportInp` (./vitals-client) sends with
- * navigator.sendBeacon in the Reporting API's shape: the slowest interaction's INP, its three subparts and the longest
- * script the Long Animation Frames API saw (web.dev, "Find slow interactions in the field"; Chrome's Modern Web Guidance,
- * identify-inp-causes). It logs `web_vital` with numbers rounded to the millisecond, the page and script cut to origin
- * and path, and the interaction's target as a CSS selector of the page's own markup: nothing a visitor typed and nothing
- * that names them.
+ * `web-vital` (sent by `reportInp`, ./vitals-client): the slowest interaction's INP, its subparts and the longest
+ * script the Long Animation Frames API saw. Logged as `web_vital` with numbers rounded to the millisecond, page and
+ * script cut to origin and path, and the target as a CSS selector: nothing a visitor typed.
  */
 
 import { clientIp } from "./http.mjs";
@@ -40,7 +31,6 @@ import { logEvent } from "./log.mjs";
 
 let warnedUnlimited = false;
 
-/** The browser's own and extensions' schemes, whose violations no site can act on. */
 const NOISE =
   /^(chrome-extension|moz-extension|safari-extension|safari-web-extension|ms-browser-extension|resource|file|jar|about):/i;
 
@@ -70,19 +60,16 @@ export function trimReportUrl(value) {
   }
 }
 
-/** The Reporting API types the receiver keeps: what the policy, Integrity-Policy and COEP report, and our own INP beacon. */
 const KEPT = new Set(["csp-violation", "integrity-violation", "coep", "web-vital"]);
 
-/** A number from a report rounded to the millisecond, or nothing. */
 const ms = (/** @type {unknown} */ v) =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 600_000 ? Math.round(v) : undefined;
-/** A short string from a report, cut, or nothing. */
 const short = (/** @type {unknown} */ v, /** @type {number} */ max) =>
   typeof v === "string" && v !== "" ? v.slice(0, max) : undefined;
 
 /**
- * The `web-vital` entry as the line the receiver logs: INP only (Cloudflare Web Analytics already reports LCP and CLS),
- * its value and rating, the three subparts, the longest script and the style and layout work. Anything else is null.
+ * The `web-vital` entry as the line the receiver logs: INP only (Cloudflare Web Analytics already reports LCP and
+ * CLS), its subparts, the longest script and the style and layout work. Anything else is null.
  * @param {Record<string, unknown>} body
  * @returns {{ event: "web_vital"; name: "INP"; value: number | undefined; rating: string | undefined; page: string | undefined; target: string | undefined; input_delay: number | undefined; processing: number | undefined; presentation: number | undefined; script: string | undefined; script_function: string | undefined; script_char: number | undefined; invoker: string | undefined; script_subpart: string | undefined; script_overlap: number | undefined; forced_style_layout: number | undefined; style_layout: number | undefined } | null}
  */
@@ -113,8 +100,7 @@ export function summarizeVital(body) {
 }
 
 /**
- * The reports in a parsed body, in either format, each with its type: the Reporting API's csp-violation,
- * integrity-violation and coep reports, or report-uri's one csp-report. Anything else is no reports.
+ * The reports in a parsed body, in either format, each with its type. Anything else is no reports.
  * @param {unknown} parsed
  * @returns {{ type: string, body: Record<string, unknown> }[]}
  */
@@ -140,10 +126,9 @@ export function reportBodies(parsed) {
 }
 
 /**
- * One report as the line the receiver logs: what refused it (the CSP directive, Integrity-Policy's
- * `blocked-destinations`, or the COEP check: corp, navigation, worker initialization), what was blocked, the page, the
- * script and line, the request's destination, and whether it was enforced or only reported. Each field is read under
- * the Reporting API's name or report-uri's.
+ * One report as the line the receiver logs: what refused it, what was blocked, the page, the script and line, the
+ * request's destination, and whether it was enforced or only reported. Each field is read under the Reporting API's
+ * name or report-uri's.
  * @param {Record<string, unknown>} body
  * @param {string} [type] the report's type (default csp-violation)
  * @returns {{ event: string; directive: string | undefined; blocked: string | undefined; page: string | undefined; source: string | undefined; line: number | undefined; column?: number; sink?: string; destination?: string; disposition: "enforce" | "report" | undefined }}
@@ -205,8 +190,7 @@ function blockedOrigin(blocked) {
 }
 
 /**
- * The body as text, at most `max` bytes; null when it is longer or unreadable (a report that cannot be read is
- * dropped, never retried).
+ * The body as text, at most `max` bytes; null when it is longer or unreadable (dropped, never retried).
  * @param {Request} request @param {number} max
  */
 async function readReport(request, max) {
@@ -230,8 +214,8 @@ async function readReport(request, max) {
  */
 
 /**
- * The `allow` for a Workers Rate Limiting binding (`ratelimits` in wrangler.jsonc), keyed on the edge-set client address,
- * which is counted and never logged. A missing binding drops every report (still 204) rather than leaving the sink open.
+ * The `allow` for a Workers Rate Limiting binding, keyed on the edge-set client address, which is counted and never
+ * logged. A missing binding drops every report (still 204) rather than leaving the sink open.
  * @param {{ limit(options: { key: string }): Promise<{ success: boolean }> } | undefined} binding
  * @returns {(request: Request) => Promise<boolean>}
  */

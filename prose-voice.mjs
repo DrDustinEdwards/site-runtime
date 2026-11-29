@@ -1,7 +1,6 @@
 /**
- * The measure of an author's voice (see prose.mjs for how the check and the scan use it): rates of sentence length,
- * punctuation, contractions and function words over the author's passages, and a text's distance from them in the
- * manner of Burrows' Delta. ./prose re-exports what a caller imports.
+ * The measure of an author's voice (used by ./prose): rates of sentence length, punctuation, contractions and function
+ * words over the author's passages, and a text's distance from them in the manner of Burrows' Delta.
  */
 
 const FUNCTION_WORDS = [
@@ -115,8 +114,8 @@ function features(text) {
     dashes: per1000(count(/—|–|--/g), total),
     questions: per1000(count(/\?/g), total),
     exclamations: per1000(count(/!/g), total),
-    // People editing a model's draft toward their own voice added contractions above all (Baumler et al., ACL 2026).
-    // A possessive is not a contraction ("Rivera's", "the river's"): 's counts only after a pronoun or "let".
+    // Editing a model's draft toward one's own voice adds contractions above all (Baumler et al., ACL 2026).
+    // A possessive is not a contraction ("Rivera's"): 's counts only after a pronoun or "let".
     contractions: per1000(all.filter((w) => CONTRACTION.test(w)).length, total),
   };
   for (const fw of FUNCTION_WORDS) out[`"${fw}"`] = per1000(counts.get(fw) ?? 0, total);
@@ -186,8 +185,8 @@ export function profileOf(passages) {
     const m = values.reduce((a, b) => a + b, 0) / values.length;
     const variance = values.reduce((a, b) => a + (b - m) ** 2, 0) / (values.length - 1);
     mean[name] = m;
-    // A spread of zero would make any difference infinitely far. A rate cannot be measured finer than one occurrence
-    // in a chunk, so that is its floor; sentence length gets a relative one.
+    // A spread of zero would make any difference infinitely far: a rate's floor is one occurrence in a chunk; sentence
+    // length gets a relative one.
     const floor = name === "sentence length" ? MIN_SPREAD * Math.max(1, m) : 1000 / CHUNK_WORDS;
     spread[name] = Math.max(Math.sqrt(variance), floor);
   }
@@ -216,9 +215,8 @@ function deltaOf(mean, spread, f) {
 }
 
 /**
- * Where a text starts to read unlike this author: the edge of their own range (a profile's `usual`), and never closer
- * than VOICE_THRESHOLD. An author who writes both lab notes and essays has a wide range, so a methods note is not
- * flagged against the mix.
+ * Where a text starts to read unlike this author: the edge of their own range (a profile's `usual`), never closer than
+ * VOICE_THRESHOLD, so an author who writes both lab notes and essays is not flagged against the mix.
  * @param {Profile} profile
  */
 export function thresholdFor(profile) {
@@ -227,7 +225,7 @@ export function thresholdFor(profile) {
 
 /**
  * How far `text` reads from the profile (the mean of each feature's distance in standard deviations, each capped at
- * MAX_Z so one habit cannot outweigh the rest), with the three furthest features; null when `text` is too short.
+ * MAX_Z), with the three furthest features; null when `text` is too short.
  * @param {Profile} profile
  * @param {string} text
  * @returns {VoiceReading | null}
@@ -246,8 +244,8 @@ export function distanceFrom(profile, text) {
 }
 
 /**
- * The `count` excerpts (about 300 words each, cut on paragraph boundaries) that read most like the author's usual
- * style: the examples to hand a model before it writes.
+ * The `count` excerpts (about 300 words each) that read most like the author's usual style: examples to hand a model
+ * before it writes.
  * @param {Profile} profile
  * @param {string[]} passages
  * @param {number} [count]
@@ -270,15 +268,15 @@ export function nearestPassages(profile, passages, count = 5) {
 
 /**
  * The least distance at which a text counts as reading unlike the passages (thresholdFor widens it to the author's own
- * range). Set between the fixtures in test/prose.test.mjs (measured
- * 2026-10-24: the passages themselves 0.46 to 0.54, the same register not in them 0.78, a public-domain passage by
- * Henry James 1.47). An app recalibrates once it holds the author's own text: the fixtures stand in for it.
+ * range). Set between the fixtures in test/prose.test.mjs: the passages themselves 0.46 to 0.54, the same register
+ * not in them 0.78, a public-domain passage by Henry James 1.47. An app recalibrates once it holds the author's own
+ * text.
  */
 export const VOICE_THRESHOLD = 1.1;
 
 /**
  * Runs of at least `minWords` words that `text` repeats word for word from one of `sources`: an example the model was
- * told to write like, copied instead. Each run is reported once, longest match first.
+ * told to write like, copied instead. Each run is reported once, longest first.
  * @param {string} text
  * @param {string[]} sources
  * @param {number} [minWords]

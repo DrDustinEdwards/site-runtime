@@ -1,9 +1,8 @@
 /**
- * The reusable half of dustinedwards.info's header gate: what a response must carry, checked on the response
- * itself, in a site's CI (a Worker test) and by the site-runtime-security bin against the live site.
- *
- * Every check names the failure it prevents (capsid/research/design-shared-functions.md, point 5). Each result
- * carries the checklist item it proves (`id`: T2, H1, C4 and so on), and a `warn` result fails nothing.
+ * What a response must carry, checked on the response itself in a site's CI (a Worker test) and by the
+ * site-runtime-security bin against the live site. Every check names the failure it prevents
+ * (capsid/research/design-shared-functions.md, point 5) and carries its checklist item (`id`: T2, H1, C4...); a `warn`
+ * result fails nothing.
  */
 
 import { checkPolicy } from "./check-policy.mjs";
@@ -78,27 +77,22 @@ function deniedFeatures(value) {
  *   upload?: boolean,
  * }} CheckOptions
  *   `site`: an id in the registry (./sites); the floor is the set buildSecurityHeaders({ site }) builds, and the opt-ins
- *   below come from its entry, so a site is graded against exactly what it declared. Each option may still be passed.
- *   `standard`: the floor without a registry entry (default STANDARD_SECURITY_HEADERS). `csp`: grade the policy too;
- *   false for a response that carries none by design, such as a feed or an image.
- *   `cloudflareWebAnalytics`: the site is Cloudflare-proxied with Web Analytics on, so the policy must let the injected
- *   beacon run (its script path prefix) and report (connect-src with the site itself). `"manual"`: the site is not
- *   proxied and carries the beacon tag itself, so script-src names the bare file and connect-src names
- *   https://cloudflareinsights.com, where that beacon reports.
- *   `inlineScripts`: the site built its policy with the same opt-in (buildContentSecurityPolicy), so `'unsafe-inline'`
- *   is accepted on script-src alone; script-src-elem, script-src-attr and worker-src are still refused it.
- *   `formTargets`: the off-site form targets the site passed the builder, accepted after 'self' on form-action.
+ *   `site`: an id in the registry (./sites); the floor is the set buildSecurityHeaders({ site }) builds and the opt-ins
+ *   below come from its entry, so a site is graded against what it declared. Each option may still be passed.
+ *   `standard`: the floor without a registry entry. `csp`: false for a response that carries no policy by design (a
+ *   feed, an image). `cloudflareWebAnalytics`: the policy must let the injected beacon run and report; `"manual"`: the
+ *   site carries the beacon tag itself, so script-src names the bare file and connect-src https://cloudflareinsights.com.
+ *   `inlineScripts`: `'unsafe-inline'` is accepted on script-src alone; script-src-elem, script-src-attr and worker-src
+ *   are still refused it. `formTargets`: off-site form targets accepted after 'self' on form-action.
  *   `framedBySameOrigin` / `baseUriSelf`: true accepts 'self' beside 'none' on frame-ancestors and base-uri; false
- *   accepts 'none' alone. Left out (and no `site`), either is accepted.
- *   `inlineStyles`: `'unsafe-inline'` is accepted on style-src (C11); style-src-attr's is always accepted, since
- *   attributes run no code. Every registry site is graded on Integrity-Policy (S2), a strict script policy (C3:
- *   'strict-dynamic' beside a nonce or hash, or no script at all), Trusted Types (C7), default-src 'none' (C9), COEP
- *   (I3) and the family's report sink (C14: /csp-report, group csp-endpoint): a page that misses one fails, unless the
- *   entry declares a deviation for it, which makes it a warning, so the registry is the whole list of what each site
- *   skips. Without an entry only what the options declare is graded. `strictDynamic`, `trustedTypes`, `denyUnlisted` ("report-only" reads the
- *   Report-Only policy, as `trustedTypes` does) and `integrityPolicy` are what a site promised: declared, the item is
- *   held to that form and no deviation can excuse it. `upload`: the response is an uploaded file, held to A3 (nosniff,
- *   and a sandboxed policy or an attachment).
+ *   accepts 'none' alone; left out (and no `site`), either is accepted. `inlineStyles`: `'unsafe-inline'` is accepted on
+ *   style-src (C11); style-src-attr's always is, since attributes run no code.
+ *   Every registry site is graded on Integrity-Policy (S2), a strict script policy (C3), Trusted Types (C7),
+ *   default-src 'none' (C9), COEP (I3) and the report sink (C14): a miss fails unless the entry declares a deviation,
+ *   which makes it a warning. Without an entry only what the options declare is graded. `strictDynamic`,
+ *   `trustedTypes`, `denyUnlisted` ("report-only" reads the Report-Only policy) and `integrityPolicy` are what a site
+ *   promised: declared, the item is held to that form and no deviation can excuse it. `upload`: an uploaded file, held
+ *   to A3 (nosniff, and a sandboxed policy or an attachment).
  */
 
 /**

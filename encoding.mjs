@@ -1,6 +1,6 @@
 /**
- * Byte encodings, once, for every repo: hex, base64, base64url and a SHA-256 hex digest. Web APIs only: no `jose`, and no Buffer (which a Worker
- * has only with nodejs_compat).
+ * Byte encodings for every repo: hex, base64, base64url and a SHA-256 hex digest. Web APIs only: no `jose`, and no
+ * Buffer (which a Worker has only with nodejs_compat).
  *
  * Every encoder takes bytes (a Uint8Array or ArrayBuffer) or a string, which is encoded as UTF-8 first.
  */
@@ -106,8 +106,8 @@ export function fromBase64urlText(text) {
 }
 
 /**
- * An opaque page cursor: base64url JSON naming the list it came from (`scope`, a tool or route name) and a position (a
- * page or an offset), so a client never builds one and a cursor from one list handed to another is refused.
+ * An opaque page cursor: base64url JSON naming the list it came from (`scope`) and a position, so a client never
+ * builds one and a cursor from one list handed to another is refused.
  * @param {string} scope
  * @param {number} position
  * @returns {string}
@@ -117,8 +117,8 @@ export function pageCursor(scope, position) {
 }
 
 /**
- * The position a `pageCursor` for `scope` carries, or null when it is not one: another scope, not a whole number of zero
- * or more, or not a cursor at all. Unpadded standard base64 reads too.
+ * The position a `pageCursor` for `scope` carries, or null when it is not one (another scope, not a whole number of
+ * zero or more, not a cursor). Unpadded standard base64 reads too.
  * @param {string} scope
  * @param {string} cursor
  * @returns {number | null}
@@ -192,8 +192,7 @@ export function crc32(bytes) {
 }
 
 /**
- * JSON with every object's keys sorted and `undefined` members dropped, so equal values print alike: the input to a
- * hash of a value (`toolListHash`).
+ * JSON with every object's keys sorted and `undefined` members dropped, so equal values print alike (for `toolListHash`).
  * @param {unknown} value
  * @returns {string}
  */

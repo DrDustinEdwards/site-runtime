@@ -1,23 +1,20 @@
 /**
  * The cross-site check on a request that changes something, for the routes no framework check covers, and an opt-in
- * resource isolation policy for signed-in routes.
- *
- * React Router checks the Origin of a document's action submission, but a resource route (a route with no default
- * export: an API endpoint, a form post answered with a redirect, an admin JSON route) never reaches that check, and a
- * Worker route outside React Router has none at all.
+ * resource isolation policy for signed-in routes. React Router checks the Origin of a document's action submission,
+ * but a resource route (no default export) never reaches that check, and a Worker route outside React Router has none.
  *
  * - An absent Origin passes: only non-browser clients and a no-script same-site form post omit it, and a hostile page
- *   cannot make a browser leave it out. A non-browser client spends its own address's rate allowance.
- * - The string "null" (a sandboxed frame, an opaque origin) is refused, unlike a missing header.
+ *   cannot make a browser leave it out.
+ * - The string "null" (a sandboxed frame, an opaque origin) is refused.
  * - The Origin is compared with the request's own origin, not a configured one, so the check holds on workers.dev, a
  *   preview and the live domain alike.
- * - The refusal says nothing about what the route does or why it refused, and is never cached.
- * - Fetch Metadata comes first (OWASP CSRF Prevention Cheat Sheet, "Fetch Metadata headers"): a browser that sends
- *   Sec-Fetch-Site says outright whether the request came from this origin, and a page cannot forge it. The Origin
- *   check is the fallback the cheat sheet calls mandatory, for a browser that sends none.
+ * - The refusal says nothing about why it refused, and is never cached.
+ * - Fetch Metadata comes first (OWASP CSRF Prevention Cheat Sheet): a browser that sends Sec-Fetch-Site says outright
+ *   whether the request came from this origin, and a page cannot forge it. The Origin check is the fallback for a
+ *   browser that sends none.
  */
 
-import { isWrite } from "./http.mjs";
+import { isWrite, textResponse } from "./http.mjs";
 
 /** The refusal's text. */
 export const ORIGIN_REFUSAL = "Cross-origin requests are not accepted.";
@@ -47,14 +44,7 @@ export function originVerdict(origin, requestUrl) {
  * @returns {Response}
  */
 export function originRefusal(headers = {}) {
-  return new Response(ORIGIN_REFUSAL, {
-    status: 403,
-    headers: {
-      ...headers,
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+  return textResponse(ORIGIN_REFUSAL, 403, headers);
 }
 
 /**

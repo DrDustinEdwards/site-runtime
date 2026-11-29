@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 /**
- * Writes a site's `_headers` file from its registry entry, the one generator every site's build runs:
+ * Writes a site's `_headers` file from its registry entry:
  *
  *   site-runtime-headers --site <id> --out public/_headers [--header "tdm-reservation: 1"]...
  *
- * The file is staticHeaders(entry).file (./static-site): the set buildSecurityHeaders({ site }) writes, each `--header`
- * the site adds on top (Prelum's TDMRep header), charset=utf-8 and CORP per static type, a static site's one page
- * policy (`assets.policy`), and the entry's path rules (`assets.paths`). Exit 0 when written, 2 on bad arguments or an
- * unknown id.
+ * The file is staticHeaders(entry).file (./static-site): the buildSecurityHeaders({ site }) set, each `--header` the
+ * site adds, charset=utf-8 and CORP per static type, the page policy (`assets.policy`) and the path rules
+ * (`assets.paths`). Exit 0 when written, 2 on bad arguments or an unknown id.
  */
 
 import { writeFileSync } from "node:fs";

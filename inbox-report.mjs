@@ -1,13 +1,13 @@
 /**
  * What an app reports about itself to Capsid's inbox (POST /ops/inbox/report): the things that need Dustin that live
- * only in the app's own database (Carrel's AI drafts waiting), for the badge in the shared AdminShell. Capsid's
- * receiver (capsid src/inbox-report.ts) owns the contract: a report replaces the last one whole and expires after 6
- * hours, so an app sends its present state every cron run and sends no items when nothing waits, which clears the
- * badge. The bearer is the app's own Capsid agent key (CAPSID_AGENT_KEY), with the write grant on its namespace.
+ * only in the app's own database, for the badge in the shared AdminShell. Capsid's receiver owns the contract: a report
+ * replaces the last one whole and expires after 6 hours, so an app sends its present state every cron run and sends no
+ * items when nothing waits, which clears the badge. The bearer is the app's own Capsid agent key (CAPSID_AGENT_KEY),
+ * with the write grant on its namespace.
  *
- * Never on a page's path: a failure is logged and returned, never thrown, so a cron job decides what a failure means.
- * Items over the receiver's limits are cut here (20 items, 200-character titles, 16 KiB in all), since the receiver refuses the
- * whole report for one item outside them.
+ * Never on a page's path: a failure is logged and returned, never thrown. Items over the receiver's limits are cut here
+ * (20 items, 200-character titles, 16 KiB in all), since the receiver refuses the whole report for one item outside
+ * them.
  */
 
 import { CAPSID_ORIGIN } from "./access-sync.mjs";
@@ -15,7 +15,6 @@ import { timedFetch } from "./http.mjs";
 import { errorMessage, logEvent } from "./log.mjs";
 
 /**
- * An app's report to Capsid's inbox (inbox-report.mjs): POST /ops/inbox/report with the app's agent key.
  * @typedef {object} InboxItem
  * @property {string} title The app's words; cut to 200 characters.
  * @property {string} [link] On the app's own origin; the receiver refuses any other.

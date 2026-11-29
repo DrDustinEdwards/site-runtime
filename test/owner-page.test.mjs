@@ -2,7 +2,7 @@
 // it, the session, the grants and the log, and a revoke that only a same-origin form with the session's token makes.
 // A real SQLite stands in for the log's Durable Object, a Map for KV and a fake for the provider's grant helpers.
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
+import { doSql } from "./sqlite-d1.mjs";
 import { afterEach, beforeEach, test } from "node:test";
 
 import { ToolCallLog } from "../audit-log.mjs";
@@ -22,13 +22,7 @@ const handler = loginHandler({
 });
 
 function setup() {
-  const db = new DatabaseSync(":memory:");
-  const sql = {
-    exec: (/** @type {string} */ q, /** @type {any[]} */ ...p) => {
-      const rows = db.prepare(q).all(...p);
-      return { toArray: () => rows };
-    },
-  };
+  const sql = doSql();
   const log = new ToolCallLog(
     /** @type {any} */ ({ storage: { sql } }),
     { AUDIT_SIGNING_KEY: "sample-chain-key-0123456789abcdefghijkl" },
