@@ -23,7 +23,6 @@ const handler = loginHandler({
 
 function setup() {
   const sql = doSql();
-  const db = sql.db;
   const log = new ToolCallLog(
     /** @type {any} */ ({ storage: { sql } }),
     { AUDIT_SIGNING_KEY: "sample-chain-key-0123456789abcdefghijkl" },
