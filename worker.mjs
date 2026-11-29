@@ -36,7 +36,8 @@
  * lifetime is stored for publicPageHeaders' day, so a purge has something to reach; no site hook rewrites an answer's
  * Cache-Control.
  *
- * Cron: `cron(env, date, ctx)[controller.cron]` runs through ./cron runJobs; a trigger with no list warns `cron_unknown`.
+ * Cron: `cron(env, date, ctx)[controller.cron]` runs through ./cron runJobs, each job under its lease when CRON_LOCK is
+ * bound; a trigger with no list warns `cron_unknown`. Every trigger arms the ticker when CRON_TICKER is bound.
  *
  * In workers/app.ts:
  *   const site = defineSite({ ... });
@@ -49,6 +50,7 @@ import { withAdminIdle } from "./access.mjs";
 import { CSP_REPORT_PATH, generateNonce, renewNonce } from "./csp.mjs";
 import { receiveCspReport } from "./csp-report.mjs";
 import { runJobs } from "./cron.mjs";
+import { ensureTickerArmed, TICKER_NAME } from "./cron-lock/index.mjs";
 import {
   cacheKey,
   compressUntransformed,
@@ -391,13 +393,15 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
        * @param {ExecutionContext} ctx
        */
       async scheduled(controller, env, ctx) {
+        const bound = /** @type {any} */ (env);
+        if (bound.CRON_TICKER) await ensureTickerArmed(bound.CRON_TICKER, TICKER_NAME);
         const lists = await options.cron?.(env, new Date(controller.scheduledTime), ctx);
         const jobs = lists?.[controller.cron];
         if (!jobs) {
           logEvent("cron_unknown", { cron: controller.cron }, { level: "warn" });
           return;
         }
-        await runJobs(/** @type {any} */ (env).DB, jobs);
+        await runJobs(bound.DB, jobs, { lock: bound.CRON_LOCK });
       },
       ...handlers,
     },

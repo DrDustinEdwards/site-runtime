@@ -2147,15 +2147,20 @@ async scheduled(controller, env, ctx) {
 ### A job under a lease, and the alarm ticker
 
 `./cron-lock` keeps two firings of one job from running at once. The Worker exports `CronLock`
-(`./cron-lock/durable-object`, a SQLite-backed Durable Object) and binds it; `withLease(env.CRON_LOCK, name, leaseMs, fn)`
-takes the job's lease, runs `fn` and releases only its own token. A held lease resolves to `CRON_SKIPPED`, so runJobs
-logs the job skipped. The lease is fenced: an overrunning run's late release cannot free the next run's lease.
+(`./cron-lock/durable-object`, a SQLite-backed Durable Object) and binds it as `CRON_LOCK`; siteWorker's triggers then run
+each job under its own lease, and a site passes `lock: env.CRON_LOCK` to `runJobs`, `runJobTool` or `operatorJobTools`
+where it calls them itself, so a run now never runs beside its trigger. A held lease is a skip (`CRON_SKIPPED`). The lease
+is twice the job's timeout, or 16 minutes (`CRON_LEASE_MS`) for a `holdOnTimeout` job, and fenced: an overrunning run's
+late release cannot free the next run's lease. `withLease(ns, name, leaseMs, fn)` is the same lease around any work.
 `lockHealth(heldUntil, now)` says idle, running or not-released for an operations page.
 
-Cloudflare stopped firing Foxhound's `*/5` trigger on 2026-10-23 while it still listed it. `CronTicker`
-(`./cron-lock/durable-object`) runs a site's sub-hourly jobs from a Durable Object alarm instead: extend it with
-`run()`, export and bind it, and call `ensureTickerArmed(env.CRON_TICKER, name)` from `scheduled()` and `queue()`. The
-alarm re-arms before it runs, so a run that throws or is cut off leaves the chain alive.
+Cloudflare stopped firing Foxhound's `*/5` trigger on 2026-10-23 while it still listed it. The ticker is the fallback:
+`export class CronTicker extends tickerFor((env, ctx) => lists) {}` (`./cron-lock/durable-object`, `lists` the site's
+job lists by cron expression), bound as `CRON_TICKER`. siteWorker arms it on every trigger; a site with its own
+`scheduled()` calls `ensureTickerArmed(env.CRON_TICKER, TICKER_NAME)`. Every five minutes its alarm runs the sub-hourly
+jobs whose trigger missed a run (`missedJobs`: last start in `cron_runs` older than the interval and a minute), so while
+the trigger fires it runs nothing. The alarm re-arms before it runs, so a run that throws or is cut off leaves the chain
+alive. A site with its own ticker extends `CronTicker` with `run()`.
 
 ### A history, event jobs and a daily mail
 

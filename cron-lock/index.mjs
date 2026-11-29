@@ -2,13 +2,15 @@
  * A scheduled job under a lease (./cron-lock), and the five-minute ticker that runs sub-hourly jobs from a Durable
  * Object alarm (Cloudflare can stop firing a "*\/5" trigger while it still lists it).
  *
- * The Worker exports `CronLock` (./cron-lock/durable-object) and binds it; `withLease` takes the job's lease, runs it,
- * and releases only its own token. A held lease resolves to CRON_SKIPPED, so runJobs logs it skipped and records no
- * success.
+ * The Worker exports `CronLock` (./cron-lock/durable-object) and binds it as CRON_LOCK; runJobs' `lock` (or `withLease`)
+ * takes the job's lease, runs it, and releases only its own token. A held lease resolves to CRON_SKIPPED,
+ * so runJobs logs it skipped and records no success.
  */
 
 import { CRON_SKIPPED } from "../cron.mjs";
 import { logEvent } from "../log.mjs";
+
+/** @import { CronJob } from "../cron.mjs" */
 
 /**
  * @template T
@@ -25,10 +27,13 @@ export { decideAcquire, decideRelease, lockHealth } from "./core.mjs";
 
 export const TICKER_INTERVAL_MS = 5 * 60_000;
 
+/** The one ticker instance's name: siteWorker arms it, and a site with its own scheduled() arms it by this name. */
+export const TICKER_NAME = "ticker";
+
 /**
  * Run `fn` holding the lease named `name`, or answer CRON_SKIPPED when another run holds it.
  * @template T
- * @param {{ idFromName(name: string): DurableObjectId, get(id: DurableObjectId): { acquire(leaseMs: number): Promise<string | null>, release(token: string): Promise<void> } }} ns
+ * @param {import("../cron.mjs").CronLockNamespace} ns
  * @param {string} name
  * @param {number} leaseMs
  * @param {() => Promise<T>} fn
@@ -48,6 +53,40 @@ export async function withLease(ns, name, leaseMs, fn) {
       .release(token)
       .catch((error) => logEvent("cron_lock_release_failed", { name, error }, { level: "error" }));
   }
+}
+
+/**
+ * The ticker's jobs: the sub-hourly ones (every under 60 minutes) whose trigger has missed a run, by their last start in
+ * `cron_runs` older than their interval and a minute. While Cloudflare fires the trigger the ticker runs nothing; when
+ * it stops, the ticker runs the job every TICKER_INTERVAL_MS. A job named in two lists is run once.
+ * @param {import("../cron.mjs").D1Like} db
+ * @param {Record<string, CronJob[] | undefined>} lists the site's job lists by cron expression
+ * @param {number} [now]
+ * @returns {Promise<CronJob[]>}
+ */
+export async function missedJobs(db, lists, now = Date.now()) {
+  /** @type {Map<string, CronJob>} */
+  const jobs = new Map();
+  for (const job of Object.values(lists).flat())
+    if (job && job.everyMinutes !== null && job.everyMinutes < 60) jobs.set(job.name, job);
+  if (jobs.size === 0) return [];
+  const names = [...jobs.keys()];
+  const { results } = await db
+    .prepare(
+      `SELECT name, last_started_at FROM cron_runs WHERE name IN (${names.map((_, i) => `?${i + 1}`).join(", ")})`,
+    )
+    .bind(...names)
+    .all();
+  const started = new Map(
+    /** @type {{ name: string, last_started_at: number | null }[]} */ (results).map((r) => [
+      r.name,
+      r.last_started_at ?? 0,
+    ]),
+  );
+  return [...jobs.values()].filter(
+    (job) =>
+      now - (started.get(job.name) ?? 0) > (/** @type {number} */ (job.everyMinutes) + 1) * 60_000,
+  );
 }
 
 /**

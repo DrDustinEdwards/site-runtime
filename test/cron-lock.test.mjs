@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CRON_SKIPPED } from "../cron.mjs";
-import { decideAcquire, decideRelease, tick, withLease } from "../cron-lock/index.mjs";
+import { CRON_SKIPPED, CRON_SQL, runJobs } from "../cron.mjs";
+import { decideAcquire, decideRelease, missedJobs, tick, withLease } from "../cron-lock/index.mjs";
+import { d1 } from "./sqlite-d1.mjs";
 
 const MINUTE = 60_000;
 
@@ -63,4 +64,48 @@ test("the ticker re-arms before it runs, so a throwing run leaves the chain aliv
     1000,
   );
   assert.deepEqual(alarms, [301_000]);
+});
+
+test("runJobs with a lock skips a job another run holds, recording no success", async () => {
+  const { lock, ns } = lockStub();
+  const store = d1(CRON_SQL);
+  await lock.acquire(MINUTE);
+  let ran = 0;
+  const [outcome] = await runJobs(
+    store,
+    [{ name: "job", everyMinutes: 5, run: async () => ran++ }],
+    {
+      lock: /** @type {any} */ (ns),
+    },
+  );
+  assert.equal(outcome?.status, "skipped");
+  assert.equal(ran, 0);
+  assert.equal(store.db.prepare("SELECT last_ok_at FROM cron_runs").get()?.last_ok_at, null);
+});
+
+test("the ticker runs only sub-hourly jobs whose trigger missed a run", async () => {
+  const store = d1(CRON_SQL);
+  const now = 60 * MINUTE;
+  store.db
+    .prepare(
+      "INSERT INTO cron_runs (name, every_minutes, last_started_at) VALUES (?, 5, ?), (?, 5, ?)",
+    )
+    .run("on-time", now - 4 * MINUTE, "missed", now - 7 * MINUTE);
+  const job = (/** @type {string} */ name, /** @type {number} */ everyMinutes) => ({
+    name,
+    everyMinutes,
+    run: async () => undefined,
+  });
+  const due = await missedJobs(
+    store,
+    {
+      "*/5 * * * *": [job("on-time", 5), job("missed", 5), job("never", 5)],
+      "0 3 * * *": [job("daily", 1440)],
+    },
+    now,
+  );
+  assert.deepEqual(
+    due.map((j) => j.name),
+    ["missed", "never"],
+  );
 });
