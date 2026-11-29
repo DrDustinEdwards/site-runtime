@@ -6,6 +6,7 @@
 import { correlationId, recordAudit } from "./audit-log.mjs";
 import { isProbeKey, PROBE_PRINCIPAL, probeCaller } from "./agent-keys.mjs";
 import { readCappedBytes } from "./body.mjs";
+import { jsonResponse } from "./http.mjs";
 /** @typedef {import("./mcp-server.mjs").McpServerInfo} McpServerInfo */
 import { MCP_PER_MINUTE, checkRateLimit, refuse } from "./mcp-server.mjs";
 
@@ -52,13 +53,7 @@ export async function probeRefusal(env, server, request) {
     /** @type {number} */ code,
     /** @type {string} */ message,
   ) => ({
-    refusal: new Response(
-      JSON.stringify({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }),
-      {
-        status,
-        headers: { "content-type": "application/json", "cache-control": "no-store" },
-      },
-    ),
+    refusal: jsonResponse({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }, status),
   });
   if (request.method !== "POST") return { request };
   const bytes = await readCappedBytes(request, PROBE_BODY_MAX);

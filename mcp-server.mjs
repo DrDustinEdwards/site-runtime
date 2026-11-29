@@ -7,6 +7,7 @@ import { appendAudit, correlationId, loggedArgs, loggedResult, recordAudit } fro
 import { limit } from "./rate-limit/limit.mjs";
 import { isAdminUser } from "./mcp-login.mjs";
 import { originRefusal, originVerdict } from "./origin.mjs";
+import { textResponse } from "./http.mjs";
 import { errorMessage } from "./log.mjs";
 
 export { ApiLegError, callApi } from "./mcp-api-leg.mjs";
@@ -80,15 +81,7 @@ export async function checkRateLimit(namespace, identity, perMinute) {
  * @param {Record<string, string>} [headers]
  */
 export function refuse(body, status, headers = {}) {
-  return new Response(body, {
-    status,
-    headers: {
-      "content-type": "text/plain; charset=utf-8",
-      "cache-control": "no-store",
-      "x-robots-tag": "noindex, nofollow",
-      ...headers,
-    },
-  });
+  return textResponse(body, status, { "x-robots-tag": "noindex, nofollow", ...headers });
 }
 
 // THE DOOR'S OTHER CHECKS. What the libraries already do is theirs (@cloudflare/workers-oauth-provider answers a bad

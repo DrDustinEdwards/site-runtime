@@ -26,8 +26,9 @@ import { connect as tlsConnect } from "node:tls";
 import { parseArgs } from "node:util";
 
 import { sitemapLocs } from "../html.mjs";
-import { retryAfterSeconds } from "../http.mjs";
+import { probeFetch, retryAfterSeconds } from "../http.mjs";
 import { speedFindings } from "../speed.mjs";
+import { finish } from "./findings.mjs";
 import { errorMessage } from "../log.mjs";
 
 const { values } = parseArgs({
@@ -65,36 +66,17 @@ const nonce = () => Math.random().toString(36).slice(2, 10);
  */
 async function get(url, headers = {}) {
   const started = performance.now();
-  try {
-    const response = await fetch(url, {
-      redirect: "manual",
-      // The signal covers the body too: a site that stops answering ends the read, not the run.
-      signal: AbortSignal.timeout(60_000),
-      headers: { "user-agent": UA, "x-check": CHECK, "accept-encoding": ENCODINGS, ...headers },
-    });
-    const ttfb = performance.now() - started;
-    const body = (response.headers.get("content-type") ?? "").includes("text/html")
-      ? await response.text()
-      : (await response.arrayBuffer(), "");
-    return {
-      url,
-      status: response.status,
-      headers: Object.fromEntries(response.headers),
-      ttfb,
-      body,
-    };
-  } catch (error) {
-    const failure =
-      /** @type {{ message?: string, cause?: { code?: string } } | null | undefined} */ (error);
-    return {
-      url,
-      status: 0,
-      headers: {},
-      ttfb: 0,
-      body: "",
-      error: String(failure?.cause?.code ?? failure?.message ?? error),
-    };
-  }
+  const { res, why } = await probeFetch(
+    url,
+    { headers: { "x-check": CHECK, "accept-encoding": ENCODINGS, ...headers } },
+    { userAgent: UA, timeoutMs: 60_000 },
+  );
+  if (!res) return { url, status: 0, headers: {}, ttfb: 0, body: "", error: why };
+  const ttfb = performance.now() - started;
+  const body = (res.headers.get("content-type") ?? "").includes("text/html")
+    ? await res.text()
+    : (await res.arrayBuffer(), "");
+  return { url, status: res.status, headers: Object.fromEntries(res.headers), ttfb, body };
 }
 
 /** The hops from `url` to the first non-redirect, up to 5. @param {string} url */
@@ -415,17 +397,4 @@ const observations = {
   pagespeed: await pagespeed(`${base}/`),
 };
 
-const findings = speedFindings(observations);
-for (const finding of findings) {
-  console.log(
-    finding.severity === "unmeasured"
-      ? `::notice title=${finding.item}::${finding.url} could not measure: ${finding.detail}`
-      : `::${finding.severity} title=${finding.item}::${finding.url} ${finding.detail}`,
-  );
-}
-const errors = findings.filter((finding) => finding.severity === "error").length;
-const unmeasured = findings.filter((finding) => finding.severity === "unmeasured").length;
-console.log(
-  `site-runtime-speed: ${urls.length} pages on ${base}; ${errors} errors, ${findings.length - errors - unmeasured} warnings, ${unmeasured} not measured.`,
-);
-process.exit(errors > 0 ? 1 : unmeasured > 0 ? 3 : 0);
+finish("site-runtime-speed", `${urls.length} pages on ${base}`, speedFindings(observations));

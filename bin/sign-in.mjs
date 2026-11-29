@@ -14,6 +14,7 @@ import { parseArgs } from "node:util";
 
 import { signInFindings } from "../sign-in-live.mjs";
 import { errorMessage } from "../log.mjs";
+import { finish } from "./findings.mjs";
 
 const usage =
   "usage: site-runtime-sign-in --origin https://example.com [--from https://preview.example]";
@@ -37,10 +38,8 @@ try {
   process.exit(2);
 }
 const { findings, found } = result;
-for (const finding of findings)
-  console.log(`::${finding.severity} title=${finding.item}::${finding.url} ${finding.detail}`);
-const errors = findings.filter((finding) => finding.severity === "error").length;
-console.log(
-  `site-runtime-sign-in: ${values.from ?? values.origin}: ${found.length ? found.join(", ") : "no sign-in, admin or MCP"}; ${errors} errors, ${findings.length - errors} warnings.`,
+finish(
+  "site-runtime-sign-in",
+  `${values.from ?? values.origin}: ${found.length ? found.join(", ") : "no sign-in, admin or MCP"}`,
+  findings,
 );
-process.exit(errors > 0 ? 1 : 0);

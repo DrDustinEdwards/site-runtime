@@ -1,5 +1,6 @@
 import { checkSecurityHeaders } from "./check.mjs";
 import { siteForOrigin } from "./sites-values.mjs";
+import { textResponse } from "./http.mjs";
 import { errorMessage } from "./log.mjs";
 
 /**
@@ -231,13 +232,6 @@ export function signedInSummary(report) {
 /** The stored report as GET SIGNED_IN_REPORT_PATH serves it, or a 404 before the first run. Public: findings only.
  *  @param {string | null | undefined} body */
 export function signedInReportResponse(body) {
-  if (!body)
-    return new Response("No report yet.", {
-      status: 404,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
-  return new Response(body, {
-    status: 200,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
-  });
+  if (!body) return textResponse("No report yet.", 404);
+  return textResponse(body, 200, { "Content-Type": "application/json; charset=utf-8" });
 }

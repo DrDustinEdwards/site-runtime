@@ -19,6 +19,7 @@
  */
 import { verifyAccessRequest } from "./access.mjs";
 import { base64url, sha256Hex } from "./encoding.mjs";
+import { jsonResponse, textResponse } from "./http.mjs";
 import { logEvent } from "./log.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
@@ -216,10 +217,10 @@ export async function adminHash(salt, email) {
  * @param {{ admins: readonly string[], clientId?: string, keys?: import("./access-login.mjs").KeySource, now?: number }} options
  */
 export async function adminListResponse(request, env, { admins, clientId, keys, now }) {
-  const headers = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
+  const headers = { "X-Robots-Tag": "noindex" };
   const refuse = (/** @type {string} */ reason) => {
     logEvent("admin_list_refused", { reason }, { level: "warn" });
-    return new Response("Not Found", { status: 404, headers });
+    return textResponse("Not Found", 404, headers);
   };
   if (request.method !== "GET") return refuse("method");
   let verdict;
@@ -232,7 +233,7 @@ export async function adminListResponse(request, env, { admins, clientId, keys, 
     });
   } catch (error) {
     logEvent("access_keys_unreachable", { error }, { level: "error" });
-    return new Response("Unavailable", { status: 503, headers });
+    return textResponse("Unavailable", 503, headers);
   }
   if (!verdict.ok) return refuse(verdict.reason);
   const name = verdict.claims.common_name;
@@ -245,9 +246,7 @@ export async function adminListResponse(request, env, { admins, clientId, keys, 
       [...new Set(admins.map(normal).filter(Boolean))].map((email) => adminHash(salt, email)),
     )
   ).sort();
-  return new Response(JSON.stringify({ salt, hashes }), {
-    headers: { ...headers, "Content-Type": "application/json" },
-  });
+  return jsonResponse({ salt, hashes }, 200, headers);
 }
 
 /**

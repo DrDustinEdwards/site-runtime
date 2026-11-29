@@ -21,9 +21,10 @@
  * the overall limit.
  */
 
-import { KEYS_MAX_AGE_MS, verifyJwt } from "./access-login.mjs";
+import { remoteKeys, verifyJwt } from "./access-login.mjs";
 import { safeEqual } from "./compare.mjs";
 import { base64url, fromBase64urlText, hmacSha256 } from "./encoding.mjs";
+import { cookiePairs } from "./headers.mjs";
 import { logEvent } from "./log.mjs";
 import { isSameOriginPath } from "./url.mjs";
 
@@ -62,12 +63,6 @@ import { isSameOriginPath } from "./url.mjs";
 export const ACCESS_JWT_HEADER = "cf-access-jwt-assertion";
 export const ACCESS_COOKIE = "CF_Authorization";
 
-/** How long a key fetch may take before it fails, so a slow Access endpoint cannot hold a request open. */
-const KEYS_TIMEOUT_MS = 5_000;
-
-/** How long an unknown kid waits before it may refetch the keys again, so a forged kid cannot hammer the endpoint. */
-export const REFETCH_COOLDOWN_MS = 30_000;
-
 /**
  * The issuer Access writes, https://<team domain>, from the team domain as either site keeps it: with or without the
  * scheme, with or without a trailing slash. Null when it is missing or not a <team>.cloudflareaccess.com host.
@@ -84,56 +79,23 @@ export function accessIssuer(teamDomain) {
   return `https://${host.toLowerCase()}`;
 }
 
-/** @typedef {import("./access-login.mjs").Jwk} Jwk */
 /** @typedef {import("./access-login.mjs").KeySource} KeySource */
 
-/** @type {Map<string, { keys: Jwk[], fetchedAt: number }>} */
-const cachedKeys = new Map();
-
 /**
- * The team's signing keys at https://<team domain>/cdn-cgi/access/certs, cached per isolate. A kid not in the cache
- * refetches, at most once per REFETCH_COOLDOWN_MS. A failed or timed-out fetch (KEYS_TIMEOUT_MS), an error status or a
- * body with no key list THROWS.
+ * The team's signing keys at https://<team domain>/cdn-cgi/access/certs, as `remoteKeys` with `strict`: a key set that
+ * cannot be fetched THROWS.
  * @param {string} teamDomain
  * @returns {KeySource}
  */
 export function accessKeys(teamDomain) {
   const issuer = accessIssuer(teamDomain);
   if (!issuer) throw new Error("accessKeys: the Access team domain is missing or not a host");
-  const url = `${issuer}/cdn-cgi/access/certs`;
-  return async (kid, fresh) => {
-    let entry = cachedKeys.get(url);
-    if (
-      !entry ||
-      Date.now() - entry.fetchedAt >= KEYS_MAX_AGE_MS ||
-      (fresh && Date.now() - entry.fetchedAt >= REFETCH_COOLDOWN_MS)
-    ) {
-      const response = await fetch(url, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(KEYS_TIMEOUT_MS),
-      });
-      if (!response.ok) throw new Error(`the Access keys at ${url} answered ${response.status}`);
-      const body = /** @type {{ keys?: unknown }} */ (await response.json().catch(() => ({})));
-      if (!Array.isArray(body.keys)) throw new Error(`the Access keys at ${url} are not a key set`);
-      entry = { keys: /** @type {Jwk[]} */ (body.keys), fetchedAt: Date.now() };
-      cachedKeys.set(url, entry);
-    }
-    return entry.keys.find((key) => key.kid === kid);
-  };
+  return remoteKeys(`${issuer}/cdn-cgi/access/certs`, { strict: true });
 }
 
-/**
- * The value of one cookie, or null.
- * @param {Request} request
- * @param {string} name
- */
-function cookieValue(request, name) {
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const eq = part.indexOf("=");
-    if (eq !== -1 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim() || null;
-  }
-  return null;
-}
+/** @param {Request} request @param {string} name */
+const cookieValue = (request, name) =>
+  cookiePairs(request).find(([key]) => key === name)?.[1] || null;
 
 /**
  * The Access token a request carries: the header, else (with `cookie`) the CF_Authorization cookie, else null. The

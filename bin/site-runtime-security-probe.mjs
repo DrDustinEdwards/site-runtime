@@ -1,5 +1,6 @@
 /** The requests and the reporting of the live security check: one site's responses, graded and printed as annotation lines. */
 
+import { annotation } from "./findings.mjs";
 import { checkSecurityHeaders, declined } from "../check.mjs";
 import { timedFetch } from "../http.mjs";
 
@@ -14,7 +15,7 @@ export function createProbe({ served, entry }) {
   const printed = new Set();
   /** @param {"error" | "warning" | "notice"} level @param {string} id @param {string} url @param {string} detail */
   function report(level, id, url, detail) {
-    const line = `::${level} title=${id}::${url} ${detail}`.replace(/\s*\n\s*/g, " ");
+    const line = annotation({ severity: level, item: id, url, detail });
     if (printed.has(line)) return;
     printed.add(line);
     console.log(line);

@@ -65,7 +65,8 @@ import {
 import { auditModels, auditProse } from "./ai-audit-prose.mjs";
 import { auditTools, burst, declaredCapabilities } from "./ai-audit-tools.mjs";
 import { DISCOVER, MCP_HEADERS, TIMEOUT_MS, VERSION, jsonOf } from "./ai-audit-wire.mjs";
-import { errorMessage } from "../log.mjs";
+import { finish as finishRun } from "./findings.mjs";
+import { probeFetch } from "../http.mjs";
 
 const WINDOW_MS = 61_000;
 
@@ -131,24 +132,11 @@ const ctx = { get, report };
  */
 async function get(url, init = {}) {
   const requested = from && url.startsWith(origin) ? from + url.slice(origin.length) : url;
-  try {
-    // Headers, not a spread: init.headers may be a Headers object, whose entries a spread drops.
-    const headers = new Headers(init.headers);
-    if (!headers.has("user-agent")) headers.set("user-agent", "site-runtime-ai-audit");
-    const res = await fetch(requested, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...init,
-      headers,
-    });
-    return { url: requested, res, why: "" };
-  } catch (error) {
-    const why =
-      error instanceof Error && error.name === "TimeoutError"
-        ? `no answer in ${TIMEOUT_MS / 1000} s`
-        : `could not fetch (${errorMessage(error)})`;
-    return { url: requested, res: null, why };
-  }
+  const got = await probeFetch(requested, init, {
+    userAgent: "site-runtime-ai-audit",
+    timeoutMs: TIMEOUT_MS,
+  });
+  return { url: requested, ...got };
 }
 
 const prmProbes = await Promise.all(
@@ -190,9 +178,6 @@ if (values.kind === "worker" && prms.length === 0 && findings.length === 0)
   );
 
 /** A value in a workflow command, escaped as GitHub requires, so it cannot end the line and start another command. */
-const commandValue = (/** @type {string} */ text) =>
-  text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-
 // A check that throws must not take the findings with it, or the board reads "fail, 0 errors" with no cause. The stop is an error finding of its own, after the others.
 const stopped = (/** @type {unknown} */ error) => {
   report(
@@ -221,20 +206,8 @@ try {
 finish();
 
 function finish() {
-  for (const f of findings) {
-    const line =
-      f.severity === "unmeasured"
-        ? `notice title=${f.item}::${commandValue(f.url)} could not measure: ${commandValue(f.detail)}`
-        : `${f.severity} title=${f.item}::${commandValue(f.url)} ${commandValue(f.detail)}`;
-    console.log(`::${line}`);
-  }
-  const errors = findings.filter((f) => f.severity === "error").length;
-  const unmeasured = findings.filter((f) => f.severity === "unmeasured").length;
   const kind = prms.length > 0 ? "MCP server" : (values.kind ?? "origin");
-  console.log(
-    `site-runtime-ai-audit: ${kind} ${origin}; ${errors} error(s), ${findings.length - errors - unmeasured} warning(s), ${unmeasured} not measured.`,
-  );
-  process.exit(errors > 0 ? 1 : unmeasured > 0 ? 3 : 0);
+  finishRun("site-runtime-ai-audit", `${kind} ${origin}`, findings);
 }
 
 async function auditMcp() {

@@ -17,7 +17,7 @@
  *   check is the fallback the cheat sheet calls mandatory, for a browser that sends none.
  */
 
-import { isWrite } from "./http.mjs";
+import { isWrite, textResponse } from "./http.mjs";
 
 /** The refusal's text. */
 export const ORIGIN_REFUSAL = "Cross-origin requests are not accepted.";
@@ -47,14 +47,7 @@ export function originVerdict(origin, requestUrl) {
  * @returns {Response}
  */
 export function originRefusal(headers = {}) {
-  return new Response(ORIGIN_REFUSAL, {
-    status: 403,
-    headers: {
-      ...headers,
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+  return textResponse(ORIGIN_REFUSAL, 403, headers);
 }
 
 /**

@@ -10,6 +10,7 @@
  * site registry (`./sites.mjs`), found by origin or alias. A site with none of them has no findings.
  */
 
+import { probeFetch } from "./http.mjs";
 import { CONFIRM_PATH, SIGN_IN_PATH } from "./sign-in-link.mjs";
 import { siteForOrigin } from "./sites-values.mjs";
 
@@ -23,32 +24,18 @@ const TIMEOUT_MS = 15_000;
 
 /** One request, never followed. @returns {Promise<Got>} */
 async function get(/** @type {string} */ url, /** @type {RequestInit} */ init = {}) {
-  try {
-    // Headers, not a spread: init.headers may be a Headers object, whose entries a spread drops.
-    const headers = new Headers(init.headers);
-    if (!headers.has("user-agent")) headers.set("user-agent", UA);
-    const r = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...init,
-      headers,
-    });
-    const body = /html|json|text/.test(r.headers.get("content-type") ?? "")
-      ? await r.text()
-      : (await r.arrayBuffer(), "");
-    return { url, status: r.status, headers: r.headers, cookies: r.headers.getSetCookie(), body };
-  } catch (error) {
-    const failure =
-      /** @type {{ message?: string, cause?: { code?: string } } | null | undefined} */ (error);
-    return {
-      url,
-      status: 0,
-      headers: new Headers(),
-      cookies: [],
-      body: "",
-      error: String(failure?.cause?.code ?? failure?.message ?? error),
-    };
-  }
+  const { res, why } = await probeFetch(url, init, { userAgent: UA, timeoutMs: TIMEOUT_MS });
+  if (!res) return { url, status: 0, headers: new Headers(), cookies: [], body: "", error: why };
+  const body = /html|json|text/.test(res.headers.get("content-type") ?? "")
+    ? await res.text()
+    : (await res.arrayBuffer(), "");
+  return {
+    url,
+    status: res.status,
+    headers: res.headers,
+    cookies: res.headers.getSetCookie(),
+    body,
+  };
 }
 
 /** A GET that follows redirects on the same origin, up to three. */

@@ -139,26 +139,40 @@ export function forgetKeys() {
   cachedKeys.clear();
 }
 
+/** How long an unknown kid waits before it may refetch the keys again, so a forged kid cannot hammer the endpoint. */
+export const REFETCH_COOLDOWN_MS = 30_000;
+
 /**
- * The keys at a JWKS URL, cached per isolate for up to KEYS_MAX_AGE_MS; `fresh` refetches.
- * @param {string} jwksUrl @returns {KeySource}
+ * The keys at a JWKS URL, cached per isolate for up to KEYS_MAX_AGE_MS. A kid not in the cache refetches, at most once
+ * per REFETCH_COOLDOWN_MS. A fetch that fails, times out (KEYS_TIMEOUT_MS) or brings no key list finds no key, or
+ * THROWS with `strict`, so an outage reads as an outage.
+ * @param {string} jwksUrl
+ * @param {{ strict?: boolean }} [options]
+ * @returns {KeySource}
  */
-export function remoteKeys(jwksUrl) {
+export function remoteKeys(jwksUrl, { strict = false } = {}) {
   return async (kid, fresh) => {
-    const entry = cachedKeys.get(jwksUrl);
-    let keys =
-      fresh || !entry || Date.now() - entry.fetchedAt >= KEYS_MAX_AGE_MS ? undefined : entry.keys;
-    if (!keys) {
-      const response = await fetch(jwksUrl, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(KEYS_TIMEOUT_MS),
-      });
-      if (!response.ok) return undefined;
-      const body = /** @type {{ keys?: Jwk[] }} */ (await response.json().catch(() => ({})));
-      keys = Array.isArray(body.keys) ? body.keys : [];
-      cachedKeys.set(jwksUrl, { keys, fetchedAt: Date.now() });
+    let entry = cachedKeys.get(jwksUrl);
+    const age = entry ? Date.now() - entry.fetchedAt : Infinity;
+    if (age >= KEYS_MAX_AGE_MS || (fresh && age >= REFETCH_COOLDOWN_MS)) {
+      /** @type {unknown} */
+      let keys;
+      try {
+        const response = await fetch(jwksUrl, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(KEYS_TIMEOUT_MS),
+        });
+        if (!response.ok) throw new Error(`the keys at ${jwksUrl} answered ${response.status}`);
+        keys = /** @type {{ keys?: unknown }} */ (await response.json().catch(() => ({}))).keys;
+        if (!Array.isArray(keys)) throw new Error(`the keys at ${jwksUrl} are not a key set`);
+      } catch (error) {
+        if (strict) throw error;
+        return undefined;
+      }
+      entry = { keys: /** @type {Jwk[]} */ (keys), fetchedAt: Date.now() };
+      cachedKeys.set(jwksUrl, entry);
     }
-    return keys.find((key) => key.kid === kid);
+    return entry?.keys.find((key) => key.kid === kid);
   };
 }
 

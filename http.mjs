@@ -155,6 +155,35 @@ export const timedFetch = (input, init) =>
   fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(OUTBOUND_TIMEOUT_MS) });
 
 /**
+ * One request of a live check: never followed, under a timeout that covers the body too, with `userAgent` unless
+ * `init` names one. Never throws: a request that fails is `res: null` and `why`, one line.
+ * @param {string} url
+ * @param {RequestInit} init
+ * @param {{ userAgent: string, timeoutMs: number }} options
+ * @returns {Promise<{ res: Response, why: "" } | { res: null, why: string }>}
+ */
+export async function probeFetch(url, init, { userAgent, timeoutMs }) {
+  // Headers, not a spread: init.headers may be a Headers object, whose entries a spread drops.
+  const headers = new Headers(init.headers);
+  if (!headers.has("user-agent")) headers.set("user-agent", userAgent);
+  try {
+    const res = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+      ...init,
+      headers,
+    });
+    return { res, why: "" };
+  } catch (error) {
+    const failure =
+      /** @type {{ name?: string, message?: string, cause?: { code?: string } } | null} */ (error);
+    if (failure?.name === "TimeoutError")
+      return { res: null, why: `no answer in ${timeoutMs / 1000} s` };
+    return { res: null, why: String(failure?.cause?.code ?? failure?.message ?? error) };
+  }
+}
+
+/**
  * A fetch that also stops when `signal` aborts (a reader who closed the stream, an MCP call canceled), keeping
  * timedFetch's timeout. `fetcher` (default timedFetch) is the fetch underneath.
  * @param {AbortSignal | undefined} signal

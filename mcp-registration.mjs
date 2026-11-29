@@ -1,4 +1,5 @@
 import { readCapped } from "./body.mjs";
+import { jsonResponse } from "./http.mjs";
 import { ipKey } from "./rate-limit/limit.mjs";
 
 /**
@@ -84,19 +85,13 @@ export async function registrationLimited(request, kv, configured, now = Date.no
   const counts = await Promise.all(keys.map(async (k) => Number((await kv.get(k.key)) ?? 0)));
   if (keys.some((k, i) => counts[i] >= k.limit)) {
     console.warn(JSON.stringify({ door: "registration-limited", address }));
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         error: "temporarily_unavailable",
         error_description: "Too many registrations. Try again later.",
-      }),
-      {
-        status: 429,
-        headers: {
-          "content-type": "application/json",
-          "cache-control": "no-store",
-          "retry-after": "3600",
-        },
       },
+      429,
+      { "retry-after": "3600" },
     );
   }
   await Promise.all(
