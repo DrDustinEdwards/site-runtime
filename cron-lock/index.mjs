@@ -2,11 +2,12 @@
  * A scheduled job under a lease (./cron-lock), and the five-minute ticker that runs sub-hourly jobs from a Durable
  * Object alarm (Cloudflare can stop firing a "*\/5" trigger while it still lists it).
  *
- * The Worker exports `CronLock` (./cron-lock/durable-object) and binds it as CRON_LOCK; runJobs' `lock` (or `withLease`,
- * ../cron.mjs) takes the job's lease, runs it, and releases only its own token. A held lease resolves to CRON_SKIPPED,
+ * The Worker exports `CronLock` (./cron-lock/durable-object) and binds it as CRON_LOCK; runJobs' `lock` (or `withLease`)
+ * takes the job's lease, runs it, and releases only its own token. A held lease resolves to CRON_SKIPPED,
  * so runJobs logs it skipped and records no success.
  */
 
+import { CRON_SKIPPED } from "../cron.mjs";
 import { logEvent } from "../log.mjs";
 
 /** @import { CronJob } from "../cron.mjs" */
@@ -17,7 +18,6 @@ import { logEvent } from "../log.mjs";
  */
 
 export { decideAcquire, decideRelease, lockHealth } from "./core.mjs";
-export { withLease } from "../cron.mjs";
 
 /** @typedef {import("./core.mjs").LockRecord} LockRecord */
 /**
@@ -29,6 +29,31 @@ export const TICKER_INTERVAL_MS = 5 * 60_000;
 
 /** The one ticker instance's name: siteWorker arms it, and a site with its own scheduled() arms it by this name. */
 export const TICKER_NAME = "ticker";
+
+/**
+ * Run `fn` holding the lease named `name`, or answer CRON_SKIPPED when another run holds it.
+ * @template T
+ * @param {import("../cron.mjs").CronLockNamespace} ns
+ * @param {string} name
+ * @param {number} leaseMs
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T | typeof CRON_SKIPPED>}
+ */
+export async function withLease(ns, name, leaseMs, fn) {
+  const lock = ns.get(ns.idFromName(name));
+  const token = await lock.acquire(leaseMs);
+  if (token === null) {
+    logEvent("cron_job_locked", { name });
+    return CRON_SKIPPED;
+  }
+  try {
+    return await fn();
+  } finally {
+    await lock
+      .release(token)
+      .catch((error) => logEvent("cron_lock_release_failed", { name, error }, { level: "error" }));
+  }
+}
 
 /**
  * The ticker's jobs: the sub-hourly ones (every under 60 minutes) whose trigger has missed a run, by their last start in

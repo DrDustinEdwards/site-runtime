@@ -21,9 +21,8 @@
  *   nothing. readCronRuns reads the runs back and cronStates decides each job's flag (failing, quiet, never).
  * - EVENT JOBS: `everyMinutes: null` is a job whose runs come and go with the work. It has no stale window, so it
  *   is flagged only by a failure inside the last day.
- * - LEASE (`lock`, a CronLock namespace, ./cron-lock): each job runs holding its own lease, named for the job, so two
- *   firings of one job (a trigger beside run_job, or a trigger beside the ticker) never run at once. A held lease is a
- *   skip. siteWorker passes env.CRON_LOCK when it is bound.
+ * - LEASE (`lock`, a CronLock namespace, ./cron-lock): each job runs under its own lease, so two firings of one job never
+ *   run at once; a held lease is a skip.
  * - `cronCheck` is the /health check (level warn) that fails when a job's last run failed, its last success is older
  *   than its interval plus a grace (the larger of 10 minutes and a tenth of the interval), or, given the site's
  *   jobs, a job has never run.
@@ -31,6 +30,7 @@
 
 import { isDatabaseDown, logEvent, scrubText } from "./log.mjs";
 import { withTimeout } from "./time.mjs";
+import { withLease } from "./cron-lock/index.mjs";
 
 export {
   CRON_EVENT_WINDOW_MS,
@@ -112,32 +112,6 @@ ON CONFLICT (name) DO UPDATE SET last_failed_at = excluded.last_failed_at, last_
 
 /** The longest lease: past the 15 minutes Cloudflare gives a scheduled invocation or an alarm, so a live run never loses it. */
 export const CRON_LEASE_MS = 16 * 60_000;
-
-/**
- * Run `fn` holding the lease named `name`, or answer CRON_SKIPPED when another run holds it. Only this run's token
- * releases, so an overrun's late release cannot free the next run's lease.
- * @template T
- * @param {CronLockNamespace} ns
- * @param {string} name
- * @param {number} leaseMs
- * @param {() => Promise<T>} fn
- * @returns {Promise<T | typeof CRON_SKIPPED>}
- */
-export async function withLease(ns, name, leaseMs, fn) {
-  const lock = ns.get(ns.idFromName(name));
-  const token = await lock.acquire(leaseMs);
-  if (token === null) {
-    logEvent("cron_job_locked", { name });
-    return CRON_SKIPPED;
-  }
-  try {
-    return await fn();
-  } finally {
-    await lock
-      .release(token)
-      .catch((error) => logEvent("cron_lock_release_failed", { name, error }, { level: "error" }));
-  }
-}
 
 /** @param {string} text */
 function oneLine(text) {
@@ -258,8 +232,7 @@ async function runOne(
   const limit = own ?? timeoutMs;
   const controller = new AbortController();
   const start = () => run(controller.signal, { startedAt: started });
-  // A job held past its timeout keeps the longest lease; any other keeps twice its timeout, as its cut-off work may
-  // still be finishing. Either way the lease is released when the work really ends.
+  // Twice the timeout, as cut-off work may still be finishing; released when the work really ends.
   const leaseMs = holdOnTimeout ? CRON_LEASE_MS : Math.min(2 * limit, CRON_LEASE_MS);
   const work = Promise.resolve().then(() =>
     lock ? withLease(lock, name, leaseMs, start) : start(),
@@ -327,8 +300,7 @@ async function runOne(
  * @param {D1Like | (() => D1Like) | null} db
  * @param {CronJob[]} jobs
  * @param {CronOptions & { rethrow?: boolean }} [options] the clock in epoch ms (default Date.now), each job's timeout
- *   unless the job sets its own (default CRON_TIMEOUT_MS), `lock` (a CronLock namespace) to run each job under its
- *   lease, `history` (true, or `{ keep: 5, retentionDays: 14 }`) to
+ *   unless the job sets its own (default CRON_TIMEOUT_MS), `lock` to lease each job, `history` (true, or `{ keep: 5, retentionDays: 14 }`) to
  *   also keep each run in `cron_run_log`, and `rethrow: false` for a step inside a larger run, whose failures are
  *   in the outcomes and the record and do not throw (default true)
  * @returns {Promise<CronOutcome[]>} what each run came to, when none failed
