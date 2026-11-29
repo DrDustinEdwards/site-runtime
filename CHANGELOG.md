@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 0.184.0
+
+### Minor Changes
+
+- Scheduled jobs run under a lease wherever CRON_LOCK is bound: siteWorker's triggers pass it to runJobs, and runJobs, runJobNow, runJobTool and operatorJobTools take `lock`. New: tickerFor, a CronTicker that runs only the sub-hourly jobs whose trigger missed a run (missedJobs), armed by siteWorker on every trigger when CRON_TICKER is bound, and TICKER_NAME.
+
 ## 0.183.4
 
 ### Patch Changes
