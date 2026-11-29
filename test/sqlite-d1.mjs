@@ -15,3 +15,15 @@ export function d1(sql) {
     }),
   };
 }
+
+/** A Durable Object's `storage.sql` over node:sqlite: `exec` runs the statement at once and hands back its rows. */
+export function doSql() {
+  const db = new DatabaseSync(":memory:");
+  return {
+    db,
+    exec: (/** @type {string} */ query, /** @type {any[]} */ ...bindings) => {
+      const rows = db.prepare(query).all(...bindings);
+      return { toArray: () => rows };
+    },
+  };
+}
