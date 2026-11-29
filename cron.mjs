@@ -21,6 +21,9 @@
  *   nothing. readCronRuns reads the runs back and cronStates decides each job's flag (failing, quiet, never).
  * - EVENT JOBS: `everyMinutes: null` is a job whose runs come and go with the work. It has no stale window, so it
  *   is flagged only by a failure inside the last day.
+ * - LEASE (`lock`, a CronLock namespace, ./cron-lock): each job runs holding its own lease, named for the job, so two
+ *   firings of one job (a trigger beside run_job, or a trigger beside the ticker) never run at once. A held lease is a
+ *   skip. siteWorker passes env.CRON_LOCK when it is bound.
  * - `cronCheck` is the /health check (level warn) that fails when a job's last run failed, its last success is older
  *   than its interval plus a grace (the larger of 10 minutes and a tenth of the interval), or, given the site's
  *   jobs, a job has never run.
@@ -103,8 +106,38 @@ ON CONFLICT (name) DO UPDATE SET last_failed_at = excluded.last_failed_at, last_
  * @typedef {{ name: string, everyMinutes: number | null, timeoutMs?: number, holdOnTimeout?: boolean, backup?: boolean, run: (signal: AbortSignal, run: { startedAt: number }) => Promise<unknown> }} CronJob
  * @typedef {{ job: string, status: "ok" | "skipped" | "failed" | "refused", ms: number, result?: unknown, reason?: string, error?: string, down?: boolean }} CronOutcome
  * @typedef {{ keep?: number, retentionDays?: number }} CronHistory
- * @typedef {{ now?: () => number, timeoutMs?: number, history?: boolean | CronHistory }} CronOptions
+ * @typedef {{ idFromName(name: string): DurableObjectId, get(id: DurableObjectId): { acquire(leaseMs: number): Promise<string | null>, release(token: string): Promise<void> } }} CronLockNamespace
+ * @typedef {{ now?: () => number, timeoutMs?: number, history?: boolean | CronHistory, lock?: CronLockNamespace }} CronOptions
  */
+
+/** The longest lease: past the 15 minutes Cloudflare gives a scheduled invocation or an alarm, so a live run never loses it. */
+export const CRON_LEASE_MS = 16 * 60_000;
+
+/**
+ * Run `fn` holding the lease named `name`, or answer CRON_SKIPPED when another run holds it. Only this run's token
+ * releases, so an overrun's late release cannot free the next run's lease.
+ * @template T
+ * @param {CronLockNamespace} ns
+ * @param {string} name
+ * @param {number} leaseMs
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T | typeof CRON_SKIPPED>}
+ */
+export async function withLease(ns, name, leaseMs, fn) {
+  const lock = ns.get(ns.idFromName(name));
+  const token = await lock.acquire(leaseMs);
+  if (token === null) {
+    logEvent("cron_job_locked", { name });
+    return CRON_SKIPPED;
+  }
+  try {
+    return await fn();
+  } finally {
+    await lock
+      .release(token)
+      .catch((error) => logEvent("cron_lock_release_failed", { name, error }, { level: "error" }));
+  }
+}
 
 /** @param {string} text */
 function oneLine(text) {
@@ -199,13 +232,13 @@ function resultOf(value) {
  * (cut to CRON_RESULT_MAX as JSON) on a success and the stored error on a failure.
  * @param {(sql: string, ...values: unknown[]) => Promise<void>} write
  * @param {CronJob} job
- * @param {{ now: () => number, timeoutMs: number, history: { keep: number, retentionDays: number } | null }} options
+ * @param {{ now: () => number, timeoutMs: number, history: { keep: number, retentionDays: number } | null, lock?: CronLockNamespace }} options
  * @returns {Promise<CronOutcome>}
  */
 async function runOne(
   write,
   { name, everyMinutes, run, timeoutMs: own, holdOnTimeout },
-  { now, timeoutMs, history },
+  { now, timeoutMs, history, lock },
 ) {
   const started = now();
   const every = everyMinutes ?? 0;
@@ -224,7 +257,13 @@ async function runOne(
   };
   const limit = own ?? timeoutMs;
   const controller = new AbortController();
-  const work = Promise.resolve().then(() => run(controller.signal, { startedAt: started }));
+  const start = () => run(controller.signal, { startedAt: started });
+  // A job held past its timeout keeps the longest lease; any other keeps twice its timeout, as its cut-off work may
+  // still be finishing. Either way the lease is released when the work really ends.
+  const leaseMs = holdOnTimeout ? CRON_LEASE_MS : Math.min(2 * limit, CRON_LEASE_MS);
+  const work = Promise.resolve().then(() =>
+    lock ? withLease(lock, name, leaseMs, start) : start(),
+  );
   try {
     const value = await withTimeout(work, limit, undefined, (error) => controller.abort(error));
     const at = now();
@@ -288,7 +327,8 @@ async function runOne(
  * @param {D1Like | (() => D1Like) | null} db
  * @param {CronJob[]} jobs
  * @param {CronOptions & { rethrow?: boolean }} [options] the clock in epoch ms (default Date.now), each job's timeout
- *   unless the job sets its own (default CRON_TIMEOUT_MS), `history` (true, or `{ keep: 5, retentionDays: 14 }`) to
+ *   unless the job sets its own (default CRON_TIMEOUT_MS), `lock` (a CronLock namespace) to run each job under its
+ *   lease, `history` (true, or `{ keep: 5, retentionDays: 14 }`) to
  *   also keep each run in `cron_run_log`, and `rethrow: false` for a step inside a larger run, whose failures are
  *   in the outcomes and the record and do not throw (default true)
  * @returns {Promise<CronOutcome[]>} what each run came to, when none failed
@@ -296,14 +336,14 @@ async function runOne(
 export async function runJobs(
   db,
   jobs,
-  { now = Date.now, timeoutMs = CRON_TIMEOUT_MS, history, rethrow = true } = {},
+  { now = Date.now, timeoutMs = CRON_TIMEOUT_MS, history, lock, rethrow = true } = {},
 ) {
   const write = recorder(db);
   const keeping = historyOf(history);
   /** @type {CronOutcome[]} */
   const outcomes = [];
   for (const job of jobs)
-    outcomes.push(await runOne(write, job, { now, timeoutMs, history: keeping }));
+    outcomes.push(await runOne(write, job, { now, timeoutMs, history: keeping, lock }));
   // A job that failed because the database was down is recorded and logged as a warning, but does not also fail
   // the invocation (Cloudflare's alerts and Sentry would report it as the site's error).
   const failed = outcomes.filter((o) => o.status === "failed" && !o.down).map((o) => o.job);
@@ -324,7 +364,7 @@ export async function runJobNow(
   db,
   jobs,
   name,
-  { now = Date.now, timeoutMs = CRON_TIMEOUT_MS, history } = {},
+  { now = Date.now, timeoutMs = CRON_TIMEOUT_MS, history, lock } = {},
 ) {
   const job = jobs.find((j) => j.name === name);
   if (!job)
@@ -332,7 +372,7 @@ export async function runJobNow(
       `No job named '${name}'. Jobs: ${jobs.map((j) => j.name).join(", ") || "none"}.`,
     );
   logEvent("cron_job_run_now", { name });
-  return runOne(recorder(db), job, { now, timeoutMs, history: historyOf(history) });
+  return runOne(recorder(db), job, { now, timeoutMs, history: historyOf(history), lock });
 }
 
 /**
@@ -393,14 +433,14 @@ export function backupStatusTool(status, { files = [] } = {}) {
 /**
  * The two operator tools every site's scheduled jobs answer through: `backup_status` (backupStatusTool) and `run_job`
  * (runJobTool), for a site's operatorResponse `tools`. `history` is the site's runJobs history, so a job run now is kept
- * in `cron_run_log` as its trigger keeps it.
- * @param {{ db: D1Like | (() => D1Like) | null, jobs: CronJob[] | (() => CronJob[]), backupStatus: () => unknown, files?: string[], history?: boolean | CronHistory }} options
+ * in `cron_run_log` as its trigger keeps it, and `lock` the site's CRON_LOCK, so a job run now never runs beside its trigger.
+ * @param {{ db: D1Like | (() => D1Like) | null, jobs: CronJob[] | (() => CronJob[]), backupStatus: () => unknown, files?: string[], history?: boolean | CronHistory, lock?: CronLockNamespace }} options
  * @returns {{ backup_status: import("./operator.mjs").OperatorTool, run_job: import("./operator.mjs").OperatorTool }}
  */
-export function operatorJobTools({ db, jobs, backupStatus, files, history }) {
+export function operatorJobTools({ db, jobs, backupStatus, files, history, lock }) {
   return {
     backup_status: backupStatusTool(backupStatus, { files }),
-    run_job: runJobTool(db, jobs, { history }),
+    run_job: runJobTool(db, jobs, { history, lock }),
   };
 }
 
