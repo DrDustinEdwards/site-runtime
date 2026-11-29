@@ -15,7 +15,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { isMain } from "@dustinedwards/devkit/node";
 import { permissionsAllowingSelf } from "./headers.mjs";
 import * as registry from "./sites.mjs";
 
@@ -188,7 +188,7 @@ export function sitesDeviationsSource() {
   ].join("\n");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   writeFileSync(join(import.meta.dirname, "sites-values.mjs"), sitesValuesSource());
   writeFileSync(join(import.meta.dirname, "sites-deviations.mjs"), sitesDeviationsSource());
 }
