@@ -1,10 +1,8 @@
 /**
  * What keeps an AI feature's bill bounded, split by where the count lives: a Durable Object for an exact site-wide
- * budget (durable-object.mjs, its decisions in core.mjs), `kvCounter` for a soft cap where one extra use is harmless,
- * `reserveSettle` for a cost only known once the call ends (a reader's daily cents), and the pacing that turns a flat
- * daily ceiling into one a flood cannot spend in minutes. Prices are not here: ai-engine.mjs `PRICES` and `costMicros`
- * are the one table, so a site stops copying its own. From dustinedwards.info (workers/ask-budget.ts, ask-pacing.mjs),
- * Germomics (lib/security.server.ts), Capsid (src/doc-index.ts) and Foxing's companion quota.
+ * budget (durable-object.mjs, decisions in core.mjs), `kvCounter` for a soft cap where one extra use is harmless,
+ * `reserveSettle` for a cost only known once the call ends, and the pacing that turns a flat daily ceiling into one a
+ * flood cannot spend in minutes. Prices are in ai-engine.mjs (`PRICES`, `costMicros`), not here.
  */
 
 import { logEvent } from "../log.mjs";
@@ -24,7 +22,7 @@ const SECONDS_PER_DAY = 86400;
 /**
  * Never above `dailyLimit`, so pacing only ever refuses earlier than the flat cap would: a flat cap is a cliff a
  * distributed caller spends in minutes, denying the feature until UTC midnight; paced, the denial ends when the abuse
- * does. The bill is bounded either way.
+ * does.
  * @param {number} dailyLimit total uses permitted in a UTC day
  * @param {number} burst uses available on top of the paced share (without one the first use after midnight is refused)
  * @param {Date} now
@@ -48,8 +46,8 @@ export function secondsPerPacedUnit(dailyLimit) {
 
 /**
  * A SOFT cap in KV: a count per UTC day or month under `<prefix><window>`. Read-modify-write, so two requests at once
- * can both pass and the count can lose one: right where one extra use costs cents (a monthly search quota, an admin's
- * daily suggestions), wrong where the cap is a promise (use the Durable Object).
+ * can both pass and the count can lose one: fine where one extra use costs cents, wrong where the cap is a promise
+ * (use the Durable Object).
  * @param {{ get(key: string): Promise<string | null>, put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> }} kv
  * @param {string} prefix the key before the window: `ai:cap:`
  * @param {number | (() => number | Promise<number>)} cap the ceiling, or a function giving it (a setting read per call)
@@ -83,10 +81,10 @@ export function kvCounter(kv, prefix, cap, { window = "day", ttlSeconds } = {}) 
 }
 
 /**
- * Reserve the worst case, run, settle to the real cost: for a call whose cost is only known once it ends (Foxing's
- * companion: cents per reader per day). The reservation is one atomic check-and-add in the site's store; a call that
- * throws keeps it, since the model may have been billed, and under-counting would make the ceiling a suggestion. A
- * failed settle is logged and the reservation stands.
+ * Reserve the worst case, run, settle to the real cost: for a call whose cost is only known once it ends. The
+ * reservation is one atomic check-and-add in the site's store; a call that throws keeps it, since the model may have
+ * been billed and under-counting would make the ceiling a suggestion. A failed settle is logged and the reservation
+ * stands.
  * @template T
  * @template Slot
  * @param {{

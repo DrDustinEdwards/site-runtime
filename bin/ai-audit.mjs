@@ -6,50 +6,34 @@
  *     [--grant-env NAME] [--grant-path /PATH] [--tools-hash HEX] [--conformance-baseline SCENARIO=PASSED/TOTAL ...] [--no-conformance]
  *     [--prose /path ...] [--prose-model ID] [--models]
  *
- * `--kind` is the site's kind in devkit's live/sites.json:
- * a `worker` is an MCP server and must publish its metadata; a `site` or `static` origin is an MCP server only when it
- * does. Without it, the metadata probes decide: an origin whose /.well-known/oauth-protected-resource[/mcp] answers JSON is an MCP server,
- * one that answers 404 on both is not, and any other answer (a 5xx, an HTML page, a redirect) is an A1 error, since a
- * server whose metadata broke must not read as a site that has none. An MCP server gets the door probes:
+ * `--kind` is the site's kind in devkit's live/sites.json: a `worker` is an MCP server and must publish its
+ * metadata; a `site` or `static` origin is one only when it does. Without it, the metadata probes decide: JSON at
+ * /.well-known/oauth-protected-resource[/mcp] is an MCP server, 404 on both is not, and any other answer (a 5xx, an
+ * HTML page, a redirect) is an A1 error, since a server whose metadata broke must not read as a site that has none.
  *
- *   A1   the resource metadata names the resource, an authorization server and a read scope; no offline_access or wildcard
- *   A2   POST to the endpoint with no token: 401 with resource_metadata= and scope= in WWW-Authenticate
- *   A4   the authorization server metadata: exact issuer, S256 only, CIMD on, RFC 9207 iss on
- *   A8   /authorize with garbage parameters is never cacheable (no-store); framing is another area's check
- *   P10  a foreign Origin with no token: 403 (a 401 means the token check ran before the Origin check)
- *   P5   GET on the endpoint: 405 (or 401, auth first); 200 is a warning, and no Mcp-Session-Id on a modern answer
- *   S8   GET /health: 200; L8 its `tool-call-log` check (./audit-log `auditLogCheck`) passes
- *   P3, P4, P7  the official conformance suite (@modelcontextprotocol/conformance, pinned below, run through npx): the
- *        authorization server's metadata scenario always, and the server scenarios server-stateless,
- *        http-header-validation and caching with the test grant. A scenario that does not pass every check is an error,
- *        unless `--conformance-baseline` records its known count (devkit-conformance's rule: fewer is an error, more is a
- *        warning to tighten the baseline). `--no-conformance` skips it all.
+ * An MCP server gets the door probes (A1, A2, A4, A8, P10, P5, S8, L8) and the official conformance suite
+ * (@modelcontextprotocol/conformance, run through npx; P3, P4, P7). A scenario that does not pass every check is an
+ * error, unless `--conformance-baseline` records its known count (fewer is an error, more a warning).
+ * `--no-conformance` skips it.
  *
  * WITH A TEST GRANT. The bearer is read from the environment variable `--grant-env` names (default
- * MCP_TEST_GRANT_<HOST>, the origin's host upper-cased with every other character an underscore, so
- * MCP_TEST_GRANT_MCP_EXAMPLE_COM), never from an argument, and is never printed. Make it a READ-ONLY grant (an agent
- * key without AGENT_WRITE): the daily run needs nothing more, and T7 counts on it. Without one, every check below is
- * reported not measured, naming the variable, never silently and never as a pass. The grant goes to the resource endpoint, or to
- * `--grant-path` on the origin for a server whose agent keys have a door of their own (Capsid's /ops/mcp, which takes
- * keys while /mcp takes OAuth tokens only):
- *
- *   T1-T4, T9  tools/list judged by ./mcp-server `toolListProblems`, the same rules a server's own test runs
- *   T7   two lists in a row are identical, and the read-only grant sees no tool without readOnlyHint
- *   T12  the list's `toolListHash` equals `--tools-hash`; without one, a warning gives the live hash to pin
- *   S1   last, a burst of MCP_PER_MINUTE + 5 concurrent tools/list as the test grant gets at least one 429 (a minute of
- *        refusals for the test grant alone, nobody else's limit). The conformance scenarios and the burst each wait 61 s
- *        first, so one never runs into the window the last one used.
+ * MCP_TEST_GRANT_<HOST>, the origin's host upper-cased with other characters an underscore), never from an argument,
+ * and is never printed. Make it a READ-ONLY grant (an agent key without AGENT_WRITE): T7 counts on it. Without one,
+ * every grant check is reported not measured, never silently and never as a pass. The grant goes to the resource
+ * endpoint, or to `--grant-path` on the origin for a server whose agent keys have a door of their own (tool list
+ * checks T1-T12 and the S1 rate-limit burst). The conformance scenarios and the burst each wait 61 s first, so one
+ * never runs into the window the last one used.
  *
  * Any origin: `--prose /path` (repeatable) fetches a public page that carries AI-written text and runs ./prose
- * `checkProse` over its text, as written by `--prose-model` (default Claude): what a chatbot leaves in text (a refusal,
- * a cutoff note, a blank, citation markup) is a W3 error; another high finding is a W1 warning. `--models` (C8) reads
- * Anthropic's deprecations page and fails on any model in ./anthropic `MODEL_IDS` that is deprecated, retiring within
- * 60 days, or that MODELS describes otherwise than the page. A site with neither has nothing more for this check.
+ * `checkProse` over it, as written by `--prose-model` (default Claude): a refusal, cutoff note, blank or citation
+ * markup is a W3 error; another high finding is a W1 warning. `--models` (C8) fails on any model in ./anthropic
+ * `MODEL_IDS` that Anthropic's deprecations page lists as deprecated, retiring within 60 days, or described otherwise
+ * than MODELS.
  *
  * --from fetches from another host (a preview) while the expected values (issuer, resource) stay those of --origin.
- * Each finding is a GitHub annotation, `::error title=<item>::<the URL requested> <detail>`, with `%`, CR and LF escaped
- * as GitHub's workflow commands require, so a value from the audited origin cannot start a command of its own. Exits 0
- * clean, 1 on any error, 2 when the origin does not answer at all, so an outage never reads as findings or as a pass.
+ * Each finding is a GitHub annotation, `::error title=<item>::<the URL requested> <detail>`, with `%`, CR and LF
+ * escaped, so a value from the audited origin cannot start a command of its own. Exits 0 clean, 1 on any error, 2
+ * when the origin does not answer at all, so an outage never reads as findings or as a pass.
  */
 
 import { setTimeout as sleep } from "node:timers/promises";
@@ -112,8 +96,7 @@ const grantEnv =
 
 /** @type {{ severity: "error" | "warning" | "unmeasured", item: string, url: string, detail: string }[]} */
 const findings = [];
-// "unmeasured": an item this run could not measure (no grant, a tool that could not run, a page that could not be read),
-// printed in devkit-live's form, `::notice title=<item>::<url> could not measure: <reason>`, never a pass or a failure.
+// "unmeasured": an item this run could not measure, printed as `::notice title=<item>::<url> could not measure: <reason>`.
 const report = (
   /** @type {"error" | "warning" | "unmeasured"} */ severity,
   /** @type {string} */ item,
@@ -125,7 +108,7 @@ const ctx = { get, report };
 
 /**
  * One request, never followed, with the 10 s timeout; an URL on --origin goes to --from when given. Returns the URL
- * actually requested (the proof) and the response, or the reason there was none.
+ * requested (the proof) and the response, or the reason there was none.
  * @param {string} url
  * @param {RequestInit} [init]
  * @returns {Promise<{ url: string, res: Response | null, why: string }>}
@@ -241,7 +224,6 @@ async function auditMcp() {
       ? prm.resource
       : `${origin}/mcp`;
 
-  // A2 and P5's session rule: a modern request with no token.
   const bare = await get(endpoint, { method: "POST", headers: MCP_HEADERS, body: DISCOVER });
   if (!bare.res) report("error", "A2", bare.url, `POST with no token: ${bare.why}`);
   else if (bare.res.status !== 401)
@@ -261,7 +243,6 @@ async function auditMcp() {
       report("warning", "P5", bare.url, "a modern request's answer carries Mcp-Session-Id");
   }
 
-  // P10: a foreign Origin, no token.
   const foreign = await get(endpoint, {
     method: "POST",
     headers: { ...MCP_HEADERS, origin: "https://evil.example" },
@@ -284,7 +265,6 @@ async function auditMcp() {
       `Origin https://evil.example answered ${foreign.res.status}, not 403`,
     );
 
-  // P5: GET on the endpoint.
   const stream = await get(endpoint, { headers: { accept: "text/event-stream" } });
   if (!stream.res) report("error", "P5", stream.url, `GET: ${stream.why}`);
   else if (stream.res.status === 200)
@@ -295,7 +275,6 @@ async function auditMcp() {
 
   const { issuer, asUrl } = await auditAuthServer(ctx, origin, prms[0]);
 
-  // S8, and L8: the tool-call log's own check on /health.
   const health = await get(`${origin}/health`, {
     headers: { accept: "application/health+json, application/json" },
   });

@@ -9,17 +9,15 @@
  * line, `::error title=<item>::<proof URL> <detail>` or `::warning ...`, the item being the checklist id (T1, H2, C6...).
  * Exit 0 with no errors, 1 with any, 2 when it could not run (bad arguments, or the home page could not be fetched).
  *
- * It is gentle: about 25 requests, one at a time, never following a redirect. The home page and a page from
- * /sitemap.xml are graded with their policy; a hashed asset and a static file the home page names, an uploaded file
- * under the entry's `uploads` prefix (A3), a 404, the HEAD and OPTIONS answers and security.txt are graded without one.
- * It also asks for http:// (a same-host 301 or 308 to https), the https redirects of www. and of the sitemap page with
- * its trailing slash turned (HSTS, T2), TRACE and an unknown method (refused), a foreign Origin (never reflected, R5),
- * /account/<name>.css (never a cacheable page, X3), /.git/HEAD and the asset's .map (404), /.env, /.dev.vars and
- * /wrangler.jsonc (never 200), and fetches / twice when it carries a nonce (two nonces, never one). An off-site script
- * or stylesheet with no integrity is a warning (S1). A redirect to Cloudflare Access is a warning that the page is
- * behind Access, not an error, and Access's own 4xx answers on that host are not graded as the site's. A workers.dev
- * host is noindexed exactly while the entry's `oldSite` still serves the old site (A6). A failure the entry declared a deviation for is a warning, and one no family site can
- * meet (FAMILY_DEVIATIONS) a `::notice` line, which fails nothing.
+ * Gentle: about 25 requests, one at a time, never following a redirect. The home page and a sitemap page are graded
+ * with their policy; a hashed asset, a static file, an uploaded file under the entry's `uploads` prefix (A3), a 404,
+ * the HEAD and OPTIONS answers and security.txt without one. It also probes http:// and the www. and trailing-slash
+ * redirects (HSTS, T2), TRACE and an unknown method, a foreign Origin (never reflected, R5), /account/<name>.css (X3),
+ * /.git/HEAD, the asset's .map, /.env, /.dev.vars and /wrangler.jsonc (never served), and fetches / twice when it
+ * carries a nonce (never the same one). An off-site script or stylesheet with no integrity is a warning (S1). A
+ * redirect to Cloudflare Access is a warning that the page is behind Access, and Access's own 4xx answers are not
+ * graded as the site's. A workers.dev host is noindexed exactly while the entry's `oldSite` still serves the old site
+ * (A6). A deviation the entry declared is a warning, and one no family site can meet (FAMILY_DEVIATIONS) a `::notice`.
  */
 
 import { request as httpsRequest } from "node:https";

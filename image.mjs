@@ -1,25 +1,23 @@
 /**
- * Responsive images: the attributes a page writes for an image (srcset, sizes, width, height and AVIF and WebP
- * sources) and the route that serves each size from the one original in R2 through the Images binding. The two halves
- * come from one `defineImages` call, so the page never asks for a size or a crop the route would refuse.
+ * Responsive images: the attributes a page writes (srcset, sizes, width, height, AVIF and WebP sources) and the route
+ * that serves each size from the one original in R2 through the Images binding. Both halves come from one
+ * `defineImages` call, so the page never asks for a size or crop the route would refuse.
  *
- * Rules that guard decisions:
  * - The binding, not `/cdn-cgi/image/`: the URL interface needs a customer zone and answers 404 (error 1042) on
  *   workers.dev.
  * - Every set is CLOSED. The binding bills each unique source and parameter set once a month (5,000 free), so an open
  *   width, crop or focal point lets any caller mint billed transforms. Format and quality are not counted.
- * - The format is in the URL, never negotiated from `Accept`: the edge cache is keyed by URL alone. The page offers
- *   both through `<picture>`. A size URL ends in its own format's extension (`photo.jpg.webp?w=640`); `originalKey`
- *   gives the route the stored key back, and a URL with no such suffix still answers.
+ * - The format is in the URL, never negotiated from `Accept`: the edge cache is keyed by URL alone. A size URL ends in
+ *   its own format's extension (`photo.jpg.webp?w=640`); `originalKey` gives the route the stored key back.
  * - Always pass quality 85 (Cloudflare's default): with none the binding writes lossless WebP.
  * - A stored SVG is script running as the site, so it is only served as an attachment, and every file carries
  *   UPLOAD_HEADERS (./headers: nosniff and a sandboxed policy; ASVS 5.4.1).
  * - A GIF's sizes stay animated (WebP, no AVIF: Cloudflare documents animation for WebP and GIF output only). Its first
  *   frame, `still=1`, is offered under prefers-reduced-motion (WCAG 2.2.2) from the same closed widths.
- * - A size URL is `immutable` for a year, so the page's URL carries the file's version (`v=`, from its stored hash or
- *   updated time). `v` is never in the edge cache key, so it mints no transform.
- * - Cloudflare encodes AVIF only up to 1,200 px on a side (developers.cloudflare.com/images/get-started/limits/), so
- *   the AVIF source names the WebP for a larger size, and an AVIF request answered in another format is sent to that
+ * - A size URL is `immutable` for a year, so the page's URL carries the file's version (`v=`). `v` is never in the
+ *   edge cache key, so it mints no transform.
+ * - Cloudflare encodes AVIF only up to 1,200 px a side (developers.cloudflare.com/images/get-started/limits/), so the
+ *   AVIF source names the WebP for a larger size, and an AVIF request answered in another format is sent to that
  *   format's URL: no URL named .avif holds a WebP.
  *
  * The widths, the sizes rule and the three layouts are Astro's (packages/astro/src/assets/layout.ts, Astro 7.4), under
@@ -119,13 +117,12 @@ export { imagePreload, pictureHtml, pictureProps } from "./image-markup.mjs";
 /** Astro's "limited" screen widths; a site's closed set starts here. */
 export const SCREEN_WIDTHS = [640, 750, 828, 1080, 1280, 1668, 2048, 2560];
 
-/** The longest side Cloudflare Images encodes as AVIF (its documented limit); a larger size is offered as WebP. */
+/** The longest side Cloudflare Images encodes as AVIF; a larger size is offered as WebP. */
 export const AVIF_MAX_EDGE = 1200;
 
-/** The extension a size URL ends in, for each format the route writes; `jpg` is the share crop's (`shareImages`). */
 const FORMAT_EXTENSIONS = /** @type {const} */ ({ avif: "avif", webp: "webp", jpeg: "jpg" });
 
-/** The share crop (1200 by 630, a JPEG) and the Article image ratios, which `shareImages: true` adds to the closed sets. */
+/** The share crop (a JPEG) and the Article image ratios, which `shareImages: true` adds to the closed sets. */
 export const SHARE_IMAGE = /** @type {const} */ ({ width: 1200, ratio: "40x21", format: "jpeg" });
 export const ARTICLE_IMAGE_RATIOS = /** @type {const} */ (["16x9", "4x3", "1x1"]);
 
@@ -228,9 +225,8 @@ export function defineImages({
   }
 
   /**
-   * The URL of one size: the path ends in the format's extension, `?w=` is the width, `r=` a crop, `fp=` the focal
-   * point it is cut around, `still=1` an animation's first frame, `v=` the file's version. With no width it is the
-   * original, versioned.
+   * The URL of one size: `?w=` width, `r=` crop, `fp=` focal point, `still=1` an animation's first frame, `v=` the
+   * file's version. With no width it is the original, versioned.
    * @param {string} src
    * @param {{ width?: number, format?: keyof typeof FORMAT_EXTENSIONS, ratio?: string, focus?: string | null, still?: boolean, version?: unknown }} options
    */
@@ -252,9 +248,8 @@ export function defineImages({
   }
 
   /**
-   * What a page writes for one image used one way: `src`, `srcset` and `sizes` for the `<img>`, `sources` for a
-   * `<picture>`, and `width` and `height` (the crop's when the use has a ratio). An image with no known size, or not a
-   * raster, gets no srcset: the original, unsized, is better than a guess.
+   * What a page writes for one image used one way. An image with no known size, or not a raster, gets no srcset: the
+   * original, unsized, is better than a guess.
    * @param {StoredImage} image
    * @param {U} useName
    */
@@ -321,7 +316,7 @@ export function defineImages({
   }
 
   /**
-   * The share crop for og:image and twitter:image; null with no known size or no raster (the page uses a ./share-card).
+   * The share crop for og:image and twitter:image; null with no known size or no raster.
    * @param {StoredImage} image
    */
   function shareImage(image) {
@@ -354,7 +349,7 @@ export function defineImages({
   }
 
   /**
-   * The route: the original for a bare request, or one transformed size for `?w=`. It never writes to the bucket.
+   * The route: the original for a bare request, or one transformed size for `?w=`. Never writes to the bucket.
    * @param {Request} request
    * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
    */
@@ -363,8 +358,8 @@ export function defineImages({
   }
 
   /**
-   * The site's /media route around `respond`: the method gate, the key from the path, the file read, its cache policy,
-   * and every answer, refusals too, under UPLOAD_HEADERS so no file runs script.
+   * The /media route around `respond`: method gate, key from the path, file read, cache policy; every answer, refusals
+   * too, carries UPLOAD_HEADERS so no file runs script.
    * @param {Request} request
    * @param {{ read: (key: string) => Promise<R2ObjectLike | null>, images?: ImagesLike, cache?: Cache, prefix?: string, keyPrefix?: string, within?: string, cacheControl?: string | ((file: { request: Request, url: URL, key: string, object: R2ObjectLike }) => string | undefined | Promise<string | undefined>) }} options
    */

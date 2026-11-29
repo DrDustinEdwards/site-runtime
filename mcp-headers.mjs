@@ -14,11 +14,12 @@ import { OWNER_STYLE } from "./owner-page.mjs";
 import { securityTxtResponse } from "./security-txt.mjs";
 
 // THE ERA ROUTER, and the prior-era shim. MCP 2026-07-28 removed the `initialize` handshake, sessions and the GET
-// stream. The primary handler is `legacy: "reject"` (modern-only); the clients these servers serve still open legacy, so
-// prior-era traffic is diverted in front of it, as the library documents on `isLegacyRequest`.
+// stream. The primary handler is `legacy: "reject"` (modern-only); the clients these servers serve still open legacy,
+// so prior-era traffic is diverted in front of it, as the library documents on `isLegacyRequest`.
 //
 // REMOVAL CONDITION. Stop passing `isLegacyRequest` when dustinedwards-info's probe (`mcp/scripts/probe-report.mjs`)
-// shows the target clients opening with `server/discover` instead of `initialize`. Delete on a capture, never on a release note.
+// shows the target clients opening with `server/discover` instead of `initialize`. Delete on a capture, never on a
+// release note.
 
 /**
  * Answers one MCP request in the era that can. A request `isLegacyRequest` calls legacy goes to a `legacy: "stateless"`
@@ -50,8 +51,7 @@ export async function routeMcpEra(
 // through one wrapper: the site's registry entry, never cached or indexed, and a policy that lets no page frame the
 // door. The consent page is its only page: one inline <style>, trusted by hash, and no form-action, because approving
 // posts into a redirect chain that ends at whatever redirect_uri the client named, and a browser checks form-action on
-// every hop. The wrapper also answers
-// security.txt and the policy's report sink.
+// every hop. The wrapper also answers security.txt and the policy's report sink.
 
 const REPORT_GROUP = CSP_REPORT_GROUP;
 /** The consent and owner styles' hashes as a style-src list. @type {Promise<string> | undefined} */

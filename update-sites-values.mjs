@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 /**
- * Writes the registry (sites.mjs, where entries are written with their reasons) as the two files the package serves,
- * so a Worker bundles each value once and none of the prose it never reads:
+ * Writes the registry (sites.mjs, entries with their reasons) as the two files the package serves, so a Worker bundles
+ * each value once and none of the prose it never reads:
  *
- * - sites-values.mjs: every entry's values, with no `reason` and no `deviations` (`./sites`, what a Worker imports),
- *   and siteEntry, siteForOrigin, siteOverrides and SITES over them.
+ * - sites-values.mjs: every entry's values, with no `reason` and no `deviations` (`./sites`), and siteEntry,
+ *   siteForOrigin, siteOverrides and SITES over them.
  * - sites-deviations.mjs: each entry's deviations by id, and FAMILY_DEVIATIONS: the only reasons anything prints, which
- *   only the check (and the bins through it) imports and joins to the values (check.mjs registryEntry).
+ *   only the check imports and joins to the values (check.mjs registryEntry).
  *
- * The other reasons (each header override's and opt-in's) are for the people who read sites.mjs; the registry test
- * holds that each is written.
- *
- *   node update-sites-values.mjs
+ *   node-sites-values.mjs
  *
  * Run it after every change to sites.mjs; test/sites.test.mjs fails while they disagree.
  */
@@ -64,7 +61,7 @@ function values(value, name) {
 
 /**
  * JavaScript for `roots` (name to value), with every long string, object or array that appears more than once written
- * once as a const, so a bundle holds each shared reason, header value or opt-in once, as sites.mjs does.
+ * once as a const, so a bundle holds each shared value once.
  * @param {[string, unknown][]} roots
  */
 function deduped(roots) {

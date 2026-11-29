@@ -1,6 +1,6 @@
 /**
- * The model registry and the deprecations check: one table of the models the family calls, with their retirement
- * dates, and what the daily check reads from the deprecations page. ./anthropic re-exports what a caller imports.
+ * The model registry and the deprecations check: the models the family calls with their retirement dates, and what
+ * the daily check reads from the deprecations page.
  */
 
 /**
@@ -17,9 +17,9 @@ const DAY_MS = 86_400_000;
 
 /**
  * The models the family calls, as platform.claude.com/docs/en/about-claude/model-deprecations listed them on
- * 2026-11-13. `retires` is a set retirement date; `notBefore` is the page's "not sooner than" floor for an active model
- * (not a date it stops). `cacheMin` is the minimum cacheable prompt in tokens (build-with-claude/prompt-caching).
- * Refresh from the page; never type a date from memory.
+ * 2026-11-13. `retires` is a set retirement date; `notBefore` is the page's "not sooner than" floor for an active
+ * model (not a date it stops). `cacheMin` is the minimum cacheable prompt in tokens. Refresh from the page; never type
+ * a date from memory.
  * @param {string | null} notBefore
  * @param {number | null} cacheMin
  * @returns {ModelEntry}
@@ -114,8 +114,8 @@ export function parseDeprecations(markdown) {
 }
 
 /**
- * What is wrong with calling `ids` as of `now`, judged by `table` (from `parseDeprecations`): an id the page does not
- * list, one deprecated or retired, one retiring within 60 days, and one MODELS disagrees with. Empty when all is well.
+ * What is wrong with calling `ids` as of `now`, judged by `table`: an id the page does not list, one deprecated or
+ * retired, one retiring within 60 days, and one MODELS disagrees with. Empty when all is well.
  * @param {readonly string[]} ids
  * @param {Record<string, { state: string; retires: string | null }>} table
  * @param {Date | number} [now]

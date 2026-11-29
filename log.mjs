@@ -1,12 +1,11 @@
 /**
- * One structured log line per event, and the scrubbers that keep a person's data out of it. A line is one JSON object
- * with an `event` key first (`{"event":"share_card_failed","error":"..."}`), so Workers Logs and a tail can filter on
- * the event's name.
+ * One structured log line per event, and the scrubbers that keep a person's data out of it. A line is one JSON
+ * object with an `event` key first, so Workers Logs and a tail can filter on the event's name.
  *
- * What is cut, before the line is written, from every string field (./sentry cuts the same from every error report):
+ * Cut from every string field before the line is written (./sentry cuts the same from every error report):
  * - email addresses, to `[email]`;
- * - a URL's query string and fragment, in free text and in a field whose name holds `url` or `path` (a query can carry a
- *   magic-link token, a reset code or an unsubscribe token);
+ * - a URL's query string and fragment, in free text and in a field whose name holds `url` or `path` (a query can
+ *   carry a magic-link token, a reset code or an unsubscribe token);
  * - Stripe secret, restricted and webhook-signing keys, Anthropic keys, GitHub tokens, JWTs and Bearer values, to `[key]`;
  * - the bound parameters of a failed Drizzle query (`params: ...`, which can hold a whole Stripe event);
  * - with `tokenPath`, the last segment of a site's own token routes (Foxhound's `/u/<token>`), to `/<route>/[token]`.
@@ -21,10 +20,9 @@ export const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 /** Stripe secret, restricted and webhook-signing keys (redact.mjs SECRET_SHAPES.stripeKey). */
 export const STRIPE_KEY_PATTERN = SECRET_SHAPES.stripeKey;
 /**
- * Other credentials a failed call can echo (ASVS 16.2.5 and 14.2.4): an Anthropic key, a GitHub token, a signed JWT
- * (a session, an Access or an ID token), the value of a Bearer header, a PEM or PGP private key block (to the end of
- * the text when it is cut off), a Slack token or webhook URL and an AWS access key id. redact.mjs is the stricter
- * reader for text relayed from outside; the shapes both know are its SECRET_SHAPES.
+ * Other credentials a failed call can echo (ASVS 16.2.5 and 14.2.4): an Anthropic key, a GitHub token, a signed JWT,
+ * a Bearer value, a PEM or PGP private key block (to the end of the text when cut off), a Slack token or webhook URL
+ * and an AWS access key id. redact.mjs is the stricter reader for text relayed from outside.
  */
 export const CREDENTIAL_PATTERN = /* @__PURE__ */ (() =>
   new RegExp(
@@ -59,7 +57,7 @@ export const DROPPED_FIELD = /query|header|cookie|arguments/i;
  */
 
 /**
- * `text` with emails, URL queries, Stripe keys, Drizzle parameters and (with `tokenPath`) route tokens cut out.
+ * `text` with emails, URL queries, keys, Drizzle parameters and (with `tokenPath`) route tokens cut out.
  * @param {string} text
  * @param {ScrubOptions} [options]
  * @returns {string}
@@ -85,8 +83,8 @@ export function scrubUrl(url, options) {
 }
 
 /**
- * A copy of `fields` with every string scrubbed (as a URL when the key names a url or path), nested objects and arrays
- * walked, Errors turned into their name and message, and the DROPPED_FIELD keys left out.
+ * A copy of `fields` with every string scrubbed (as a URL when the key names a url or path), nested values walked,
+ * Errors turned into their name and message, and the DROPPED_FIELD keys left out.
  * @param {Record<string, unknown>} fields
  * @param {ScrubOptions} [options]
  * @returns {Record<string, unknown>}
@@ -123,12 +121,11 @@ function scrubValue(key, value, options, depth) {
 }
 
 /**
- * D1's messages for a database that is down or reset for a moment, as Cloudflare's D1 docs list them ("Error list",
- * "Retry a query"), with the Workers runtime's lost connection, and the refusal D1 answers while an import holds the
- * database ("long-running import.": wrangler d1 execute --remote --file and the import API),
- * and the three messages seen in production that the docs do not list: the account-wide back-off
- * ("too much load DBs"), a storage event ("D1_ERROR: internal error...",
- * Cloudflare's 7500) and a Durable Object that restarted under a call. A wrong query (no such table, a constraint) is not one.
+ * D1's messages for a database that is down or reset for a moment (Cloudflare's D1 docs, "Error list" and "Retry a
+ * query"), the Workers runtime's lost connection, the refusal while an import holds the database, and three seen in
+ * production that the docs do not list: the account-wide back-off ("too much load DBs"), a storage event
+ * ("D1_ERROR: internal error...", Cloudflare's 7500) and a Durable Object that restarted under a call. A wrong query
+ * (no such table, a constraint) is not one.
  */
 const DATABASE_DOWN =
   /D1 DB (?:is overloaded|'s isolate|exceeded its CPU|storage operation|reset because)|Internal error .*D1 DB|resolve D1 DB|Network connection lost|long-running import|too much load|instance is no longer active|D1_ERROR:.*(?:internal error|reset|overloaded|unavailable|timed? ?out)|\(100(?:01|43)\)$/i;
@@ -137,8 +134,8 @@ const DATABASE_DOWN =
 const ACTION_REFUSED = /Aborting the action\.$/;
 
 /**
- * Whether an error is the database (or R2, whose transient errors 10001 and 10043 its docs say to retry) being down or
- * reset for a moment, read from the error and its causes.
+ * Whether an error (or a cause) is the database, or R2 (whose transient errors 10001 and 10043 its docs say to
+ * retry), being down for a moment.
  * @param {unknown} error
  * @returns {boolean}
  */
@@ -151,7 +148,7 @@ export function isDatabaseDown(error) {
 }
 
 /**
- * The message of a thrown value: an Error's own message, anything else as a string.
+ * The message of a thrown value.
  * @param {unknown} error
  * @returns {string}
  */
@@ -160,8 +157,8 @@ export function errorMessage(error) {
 }
 
 /**
- * Writes one JSON line, `{ event, ...fields }` scrubbed, to the console: `console.error` for `level: "error"`,
- * `console.warn` for "warn", else `console.log`. An error line is also one Sentry report once ./sentry is loaded. A field named `event` cannot replace the event's name.
+ * Writes one JSON line, `{ event, ...fields }` scrubbed, to the console (`console.error` for `level: "error"`,
+ * `console.warn` for "warn", else `console.log`). An error line is also a Sentry report once ./sentry is loaded.
  * @param {string} event
  * @param {Record<string, unknown>} [fields]
  * @param {ScrubOptions & { level?: "log" | "warn" | "error", report?: boolean }} [options]
@@ -185,8 +182,8 @@ export function logEvent(
 let errorReporter;
 
 /**
- * Sets what an error line also does beyond the console: ./sentry sets its report here when it is loaded, so ./log
- * itself never loads the SDK (a Worker that never imports ./sentry or ./worker needs no AsyncLocalStorage).
+ * Sets what an error line also does beyond the console. ./sentry sets its report here, so ./log never loads the SDK
+ * (a Worker that never imports ./sentry or ./worker needs no AsyncLocalStorage).
  * @param {(event: string, error: unknown, fields: Record<string, unknown>) => void} reporter
  */
 export function reportErrorLines(reporter) {
@@ -210,8 +207,7 @@ function report(event, error, fields) {
 export const PREVIEW_TOKEN = /\/(preview)\/[^/?#\s'"]+/g;
 
 /**
- * The pattern for a site's token routes beside the preview link: each match becomes `/<route>/[token]` in a log line,
- * where a page's address would otherwise carry one person's token.
+ * The pattern for a site's token routes beside the preview link: each match becomes `/<route>/[token]` in a log line.
  * @param {readonly string[]} [routes] path prefixes without slashes, such as "u" or "e/c"
  * @returns {RegExp}
  */
@@ -222,20 +218,16 @@ export function tokenPattern(routes = []) {
 }
 
 /**
- * React Router's `handleError` export for entry.server: the framework's default prints every route error to the
- * console, including the "No route matches URL" error of each scanner's 404, an error-level stack trace with no
- * request on it. A 404 is not a failure (the 404 counter in `./not-found` keeps count), nor is any route error
- * response under 500 (RR's 405 for a scanner's POST to a route with no action), so neither is logged here; RR's refusal
- * of a cross-origin action (ACTION_REFUSED) is one warn line, `action_refused`; any other error is one scrubbed `server_error` line at error level with the request's fields, a token route's token cut
- * (`tokenPath`, as tokenPattern builds it; the preview link's by default).
+ * React Router's `handleError` export for entry.server. A 404 and any route error response under 500 (RR's 405 for a
+ * scanner's POST) are not failures and are not logged; RR's refusal of a cross-origin action (ACTION_REFUSED) is one
+ * warn line, `action_refused`; any other error is one scrubbed `server_error` line with the request's fields and a
+ * token route's token cut (`tokenPath`; the preview link's by default).
  * @param {ScrubOptions} [options]
  * @returns {(error: unknown, args: { request: Request }) => void}
  */
 export function serverErrorHandler({ tokenPath = PREVIEW_TOKEN } = {}) {
   return (error, { request }) => {
     if (request.signal.aborted) return;
-    // A route error response under 500 (a thrown 404 Response, RR's own no-route-match, or its 405 for a POST to a
-    // route with no action) is the client's fault, not the server's: not an Error instance, so not logged.
     const status = /** @type {{ status?: unknown } | null} */ (error)?.status;
     if (!(error instanceof Error) && typeof status === "number" && status < 500) return;
     const cause = /** @type {{ error?: unknown } | null} */ (error)?.error;
@@ -256,7 +248,6 @@ export function serverErrorHandler({ tokenPath = PREVIEW_TOKEN } = {}) {
   };
 }
 
-/** The requests whose route failed on D1 or R2 down for a moment, as serverErrorHandler saw them. Weak. */
 const UNAVAILABLE_REQUESTS = new WeakSet();
 
 /** Seconds a reader or crawler is told to wait while D1 is down (`Retry-After`). */
@@ -264,14 +255,11 @@ export const DATABASE_DOWN_RETRY_AFTER = 60;
 
 /**
  * The status a React Router answer leaves with: 503, with `Retry-After` and `no-store` set on `headers`, when
- * serverErrorHandler saw this request's route fail because D1 or R2 (isDatabaseDown) was down, else `status` unchanged.
- * ./worker's render applies it to every answer of the request handler, a page, a `.data` request and a resource route
- * alike, so a site on siteWorker writes nothing; a site with its own Worker applies it where it calls the handler.
- * Read there because React Router replaces a production route error with a bare "Unexpected Server Error" (a resource
- * route's a plain-text 500, with no hook after it: reactrouter.com/how-to/resource-routes, "Error Handling"), and
- * handleError is the one place that sees the error itself. It is keyed on the request object handleError is given,
- * which is the one passed to the request handler. A 503 tells a crawler and a reader to come back instead of recording
- * a broken page (MDN, 503 Service Unavailable). The error is logged either way.
+ * serverErrorHandler saw this request's route fail because D1 or R2 was down, else `status` unchanged. Read here
+ * because React Router replaces a production route error with a bare "Unexpected Server Error"
+ * (reactrouter.com/how-to/resource-routes, "Error Handling") and handleError is the one place that sees it; keyed
+ * on the request object handleError is given. A 503 tells a crawler to come back instead of recording a broken page
+ * (MDN, 503 Service Unavailable). ./worker's render applies it to every answer of the request handler.
  * @param {Request} request
  * @param {number} status
  * @param {Headers} headers
@@ -287,9 +275,8 @@ export function databaseDownStatus(request, status, headers) {
 export const handleServerError = /* @__PURE__ */ serverErrorHandler();
 
 /**
- * The fields that tie a log line to its request, for a site to spread into its lines: `request_id` (the `cf-ray`
- * header, empty when there is none), `method`, `path` (scrubbed, never the query) and, when given, the response's
- * `status` and the deployed `sha`.
+ * The fields that tie a log line to its request: `request_id` (the `cf-ray` header, empty when none), `method`,
+ * `path` (scrubbed, never the query) and, when given, `status` and the deployed `sha`.
  * @param {Request} request
  * @param {{ sha?: string, status?: number } & ScrubOptions} [options]
  * @returns {{ request_id: string, method: string, path: string, status?: number, sha?: string }}
@@ -306,11 +293,9 @@ export function requestFields(request, { sha, status, ...scrub } = {}) {
 
 /**
  * Wraps a Worker's fetch handler so each request writes one `request` line: requestFields with the status, the route
- * (`route(request)` when given, such as the matched pattern, so `/posts/:slug` groups its hits), the ms taken and the
- * sha. A 5xx or a throw is logged at error (a throw as status 500, then rethrown), a 4xx at warn, the rest at log.
- * `sha` is a string or a function of the handler's arguments after the request (`(env) => env.DEPLOY_SHA`).
- * A 400 or 422 (input the site refused) also writes one `input_validation_fail` line (OWASP_EVENTS) with the same
- * request fields and route, unless `inputValidation` is false.
+ * (`route(request)` when given), the ms taken and the sha (a string or a function of the handler's arguments). A 5xx
+ * or a throw is logged at error (a throw as status 500, then rethrown), a 4xx at warn, the rest at log. A 400 or 422
+ * also writes one `input_validation_fail` line (OWASP_EVENTS) unless `inputValidation` is false.
  * @template {unknown[]} A
  * @param {(request: Request, ...rest: A) => Response | Promise<Response>} handler
  * @param {{ sha?: string | ((...rest: A) => string | undefined), route?: (request: Request) => string | undefined, inputValidation?: boolean } & ScrubOptions} [options]
@@ -337,8 +322,8 @@ export function withRequestLog(handler, { sha, route, inputValidation = true, ..
       logEvent(
         "request",
         { ...fields, ms: Date.now() - started },
-        // A 5xx is an error line but not an error report: what failed is reported where it failed (server_error, a
-        // throw), and a 501 or 503 a handler meant is no fault, so a report per access line would only spend quota.
+        // A 5xx is an error line but not an error report: what failed is reported where it failed, and a 501 or 503
+        // a handler meant is no fault.
         {
           level: status >= 500 ? "error" : status >= 400 ? "warn" : "log",
           report: false,
@@ -352,10 +337,9 @@ export function withRequestLog(handler, { sha, route, inputValidation = true, ..
 }
 
 /**
- * A `route` namer for withRequestLog from a React Router build's route table (`build.routes`: each route's `path` and
- * `parentId`): the full pattern of the most specific route that matches the path, such as `/blog/:slug`, so a log
- * groups a route's hits whatever the slug. A single-fetch `.data` suffix is read as its page. Static segments outrank
- * params, and params a splat, as in React Router's ranking. Undefined when nothing matches.
+ * A `route` namer for withRequestLog from a React Router build's route table (`build.routes`): the full pattern of
+ * the most specific matching route, such as `/blog/:slug`, so a log groups a route's hits whatever the slug. A
+ * `.data` suffix is read as its page. Static segments outrank params, and params a splat. Undefined when nothing matches.
  * @param {Readonly<Record<string, { path?: string, parentId?: string, index?: boolean } | undefined>>} routes
  * @returns {(request: Request) => string | undefined}
  */
@@ -398,8 +382,7 @@ export function routeNamer(routes) {
 
 /**
  * Event names from the OWASP Logging Vocabulary
- * (https://cheatsheetseries.owasp.org/cheatsheets/Logging_Vocabulary_Cheat_Sheet.html), so a site's security events
- * carry the names a reader or a SIEM rule already knows.
+ * (https://cheatsheetseries.owasp.org/cheatsheets/Logging_Vocabulary_Cheat_Sheet.html).
  */
 export const OWASP_EVENTS = /* @__PURE__ */ Object.freeze({
   signInSuccess: "authn_login_success",

@@ -50,7 +50,6 @@ export async function auditAuthServer({ get, report }, origin, { url, prm }) {
       report("error", "A4", asUrl, "authorization_response_iss_parameter_supported is not true");
   }
 
-  // A8: whatever /authorize answers to garbage, it is never stored.
   const authorize = new URL(
     typeof as?.authorization_endpoint === "string"
       ? as.authorization_endpoint

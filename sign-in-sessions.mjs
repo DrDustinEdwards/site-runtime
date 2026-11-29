@@ -13,8 +13,8 @@ import { deviceName } from "./sign-in-device.mjs";
  */
 
 /**
- * How recent a sign-in must be for a risky change: 10 minutes. `./sign-in` sets Better Auth's session.freshAge to it,
- * and its own check holds passkey delete and email change to it too (Better Auth 1.7.25 does not).
+ * How recent a sign-in must be for a risky change: 10 minutes. `./sign-in` sets Better Auth's session.freshAge to it and
+ * holds passkey delete and email change to it too (Better Auth 1.7.25 does not).
  */
 export const FRESH_SECONDS = 10 * 60;
 
@@ -22,17 +22,16 @@ export const FRESH_SECONDS = 10 * 60;
 export const SESSION_TOUCH_SECONDS = 5 * 60;
 
 /**
- * The device cookie (`sessionDetails`): a random signed id set at each sign-in and kept 400 days (the longest a browser
- * keeps a cookie, RFC 6265bis), stored on the session row as `deviceId`; `__Secure-better-auth.device` on https.
- * Clear-Site-Data at sign-out clears it.
+ * The device cookie (`sessionDetails`): a random signed id set at each sign-in and kept 400 days (the longest a
+ * browser keeps a cookie, RFC 6265bis), stored on the session row as `deviceId`; `__Secure-better-auth.device` on
+ * https. Clear-Site-Data at sign-out clears it.
  */
 export const DEVICE_COOKIE = "device";
 export const DEVICE_COOKIE_SECONDS = 400 * 24 * 60 * 60;
 
 /**
- * The session columns `sessionDetails` needs, as a migration a site adds (drop a line for a column it has; txasm and
- * Foxhound have `location`). Drizzle: `location: text("location")`, `deviceId: text("device_id")`. With `eventsDb`,
- * AUTH_EVENTS_DEVICE_SQL as well.
+ * The session columns `sessionDetails` needs, as a migration a site adds (drop a line for a column it has).
+ * Drizzle: `location: text("location")`, `deviceId: text("device_id")`. With `eventsDb`, AUTH_EVENTS_DEVICE_SQL too.
  */
 export const SESSION_DETAILS_SQL = `ALTER TABLE session ADD COLUMN location TEXT;
 ALTER TABLE session ADD COLUMN device_id TEXT;
@@ -47,7 +46,7 @@ export const AUTH_EVENTS_DEVICE_SQL = `ALTER TABLE auth_events ADD COLUMN device
 /**
  * The argument for a site's own `auth.api.getSession` with `sessionDetails`: on a GET the request too, so the place
  * follows the person. Always `asResponse: false`: given a request, Better Auth 1.7.25 answers with a Response, which
- * has no `user`: every page reads the person as signed out.
+ * has no `user`, so every page reads the person as signed out.
  * @param {Request} request
  * @returns {SessionLookup}
  */
@@ -79,10 +78,8 @@ export function sessionTouch(session, place, now = Date.now()) {
  */
 
 /**
- * Better Auth's `listSessions` rows as a page shows them, the current session first, then the most recently active:
- * `device`, `signedInAt`, `lastActiveAt` (`updatedAt`, moved on use only with `sessionDetails`), `current`, and
- * `location` when stored. No token: another device's would let a script on the page take over that session.
- * `revokeSessionById` ends one by its `id`.
+ * Better Auth's `listSessions` rows as a page shows them, the current session first, then the most recently active.
+ * No token: another device's would let a script on the page take over that session.
  * @param {SessionRow[]} sessions
  * @param {string | null | undefined} currentToken the token of the session that asks (`getSession`'s `session.token`)
  */
@@ -112,7 +109,7 @@ export function sessionRows(sessions, currentToken) {
  */
 
 /**
- * The sessions list for the person who asks (`sessionRows`), or null when Better Auth wants a fresh sign-in first
+ * The sessions list for the person who asks, or null when Better Auth wants a fresh sign-in first
  * (`/list-sessions` refuses with SESSION_NOT_FRESH), so a page offers "sign in again" rather than failing.
  * @param {SessionsAuth} auth
  * @param {Request} request
@@ -133,8 +130,8 @@ export async function accountSessions(auth, request) {
 }
 
 /**
- * Ends one of the asker's own sessions by its `id`, through Better Auth's /revoke-session, so no token leaves the
- * server. False when the id is not one of theirs. Throws SESSION_NOT_FRESH as `listSessions` does.
+ * Ends one of the asker's own sessions by its `id` through Better Auth's /revoke-session, so no token leaves the
+ * server. False when the id is not theirs. Throws SESSION_NOT_FRESH as `listSessions` does.
  * @param {SessionsAuth} auth
  * @param {Request} request
  * @param {string} id
@@ -156,8 +153,8 @@ export function sessionIsFresh(session, freshSeconds = FRESH_SECONDS, now = Date
 }
 
 /**
- * The refusal for want of a recent sign-in, in Better Auth's shape (403, `body.code` "SESSION_NOT_FRESH"), so the
- * "sign in again" a page shows for Better Auth's own refusal works for a site's route too.
+ * The refusal for want of a recent sign-in, in Better Auth's shape (403, `body.code` "SESSION_NOT_FRESH"), so a
+ * page's "sign in again" works for a site's route too.
  */
 export class SessionNotFresh extends Error {
   constructor() {
@@ -171,9 +168,9 @@ export class SessionNotFresh extends Error {
 }
 
 /**
- * The asker's session when it was made in the last FRESH_SECONDS, null when nobody is signed in, and a throw of
- * SessionNotFresh (logged as `authz_fail`) when the sign-in is older: for a site's own risky routes, such as exporting
- * or deleting an account, which Better Auth's freshAge does not reach.
+ * The asker's session when made in the last FRESH_SECONDS, null when nobody is signed in, and a throw of
+ * SessionNotFresh (logged as `authz_fail`) when older: for a site's own risky routes, which Better Auth's freshAge
+ * does not reach.
  * @template {{ session: { createdAt: Date | string }, user: { id: string } }} S
  * @param {{ api: { getSession(o: SessionLookup): Promise<S | null> } }} auth
  * @param {Request} request

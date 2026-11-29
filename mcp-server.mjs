@@ -1,6 +1,6 @@
-// The admin MCP servers' shared scaffold: the era router, the API leg's transport, the door's headers and checks, the
-// per-tool scope with its step-up challenge, the one wrapper every tool call runs through, and the list cache hints.
-// Each admin MCP is a wrapper over its site's own API, which owns every rule. The MCP SDK and `agents` are the caller's.
+// The admin MCP servers' shared scaffold: era router, API-leg transport, the door's headers and checks, per-tool
+// scope with step-up challenge, the wrapper every tool call runs through, and list cache hints. Each admin MCP wraps
+// its site's own API, which owns every rule.
 
 import { untrusted } from "./anthropic.mjs";
 import { appendAudit, correlationId, loggedArgs, loggedResult, recordAudit } from "./audit-log.mjs";
@@ -84,9 +84,9 @@ export function refuse(body, status, headers = {}) {
   return textResponse(body, status, { "x-robots-tag": "noindex, nofollow", ...headers });
 }
 
-// THE DOOR'S OTHER CHECKS. What the libraries already do is theirs (@cloudflare/workers-oauth-provider answers a bad
-// token 401, refuses another resource's token and exports `insufficientScope`; the SDK's per-tool `scopeChallenge` sends
-// the 403 step-up; `agents` checks Origin against its hostname list). What follows is only what neither covers.
+// THE DOOR'S OTHER CHECKS: only what the libraries do not cover (workers-oauth-provider answers a bad token 401 and
+// exports `insufficientScope`; the SDK's `scopeChallenge` sends the 403 step-up; `agents` checks Origin against its
+// hostname list).
 
 /** @param {string} resource */
 function resourceMetadataUrl(resource) {
@@ -95,8 +95,8 @@ function resourceMetadataUrl(resource) {
 }
 
 /**
- * The 401 Bearer challenge for a door the provider does not guard: `resource_metadata` so the client can find the
- * authorization server, and `scope`, the least a client should ask for.
+ * The 401 Bearer challenge for a door the provider does not guard: `resource_metadata` to find the authorization
+ * server, and `scope`, the least a client should ask for.
  * @param {{ resource: string, scope: readonly string[], error?: string, description?: string }} challenge
  */
 export function unauthorized({ resource, scope, error, description }) {
@@ -114,9 +114,8 @@ export function unauthorized({ resource, scope, error, description }) {
 }
 
 /**
- * The token must have been issued for this server (RFC 8707). Re-checks the provider against the resource the
- * server expects, so a provider set up for a second resource can never hand this one its token. Null when the audience
- * is `resource`, else the 401.
+ * The token must have been issued for this server (RFC 8707): a provider set up for a second resource can never hand
+ * this one its token. Null when the audience is `resource`, else the 401.
  * @param {{ audience?: unknown } | undefined} auth the provider's `ctx.auth`
  * @param {string} resource this server's canonical resource, such as `https://mcp.example.com/mcp`
  * @param {readonly string[]} scope the challenge's scope: the read scope
@@ -139,8 +138,8 @@ export function audienceRefusal(auth, resource, scope) {
 }
 
 /**
- * The Origin check on every request to the MCP endpoint (DNS rebinding): a missing Origin passes, the endpoint's own
- * origin and each of `allowed` (exact origins) pass, anything else, "null" included, is a 403. Null when it may go on.
+ * The Origin check on every request to the MCP endpoint (DNS rebinding): a missing Origin passes, as do the
+ * endpoint's own origin and each of `allowed`; anything else, "null" included, is a 403. Null when it may go on.
  * @param {Request} request
  * @param {readonly string[]} [allowed]
  * @param {Record<string, string>} [headers] added to the refusal
@@ -152,9 +151,9 @@ export function mcpOriginRefusal(request, allowed = [], headers) {
   return originRefusal(headers);
 }
 
-// LEAST SCOPE FIRST, AND THE PER-CALL OWNERSHIP CHECK. Read is what every
-// connection gets; write is ticked on the consent page (or named for an agent in AGENT_WRITE). Every id a tool takes
-// names a record only the site's administrator owns, so the caller must be that administrator on every call.
+// LEAST SCOPE FIRST, AND THE PER-CALL OWNERSHIP CHECK. Read is what every connection gets; write is ticked on the
+// consent page (or named for an agent in AGENT_WRITE). Every id a tool takes names a record only the site's
+// administrator owns, so the caller must be that administrator on every call.
 
 /**
  * The read and write scopes for a scope prefix (`dei` gives `dei.read` and `dei.write`).
@@ -179,9 +178,8 @@ export function callerName(caller) {
 }
 
 /**
- * The scope a call to `tool` needs, from the scope the server declares on it (`"read"`, `"write"`, the server's own scope
- * string, or a function of the arguments). Null when it declares none. Never read from `readOnlyHint`: annotations are
- * not an authorization.
+ * The scope a call to `tool` needs, from the scope the server declares on it. Null when it declares none. Never read
+ * from `readOnlyHint`: annotations are not an authorization.
  * @param {{ scope?: unknown }} tool
  * @param {Record<string, unknown>} args
  * @param {{ read: string, write: string }} scopes
@@ -197,7 +195,7 @@ export function toolScope(tool, args, scopes) {
 /**
  * The tools a grant holding `held` can call (a read-only grant sees no write tool). A tool whose action decides its
  * scope stays for a read grant; one with no scope is dropped. The list differs by grant, so its cache hint must be
- * private (`mcpCacheHints`).
+ * private.
  * @template {{ scope?: unknown }} T
  * @param {readonly T[]} tools
  * @param {readonly string[]} held
@@ -241,9 +239,9 @@ export function authorizeCall(env, caller, scope, { site, scopes }) {
 }
 
 /**
- * The SDK's per-tool `scopeChallenge`: when an OAuth token lacks the scope the call needs, the transport answers 403
- * `insufficient_scope` naming every scope the call needs (a write needs both), before the tool runs, and the client can
- * step up. The challenge is logged. An agent key gets no challenge; `authorizeCall` refuses it in words.
+ * The SDK's per-tool `scopeChallenge`: when an OAuth token lacks the scope a call needs, the transport answers 403
+ * `insufficient_scope` naming every scope the call needs, before the tool runs, so the client can step up. An agent
+ * key gets no challenge; `authorizeCall` refuses it in words.
  * @param {Partial<import("./audit-log.mjs").AuditEnv>} env
  * @param {McpServerInfo} server
  * @param {{ name: string, scope?: unknown }} tool
@@ -284,15 +282,14 @@ export function toolScopeChallenge(env, server, tool) {
   };
 }
 
-// THE ONE DOOR TO A TOOL HANDLER In order: prove the caller owns what the tool names and holds its scope
-// (a refusal is logged), write the `started` row (refusing if the log cannot be written, so no call runs unlogged), run
-// the tool, write the `finished` row (also when the tool throws). Rows never carry a credential.
+// THE ONE DOOR TO A TOOL HANDLER, in order: prove the caller owns what the tool names and holds its scope (a refusal
+// is logged), write the `started` row (refusing if the log cannot be written, so no call runs unlogged), run the
+// tool, write the `finished` row (also when it throws). Rows never carry a credential.
 
 /**
- * One tool call through the scope check and the log. `run` is the server's own handler; `meta` is the request's `_meta`,
- * whose traceparent becomes the rows' correlation id. `signal` is the request's abort signal: a call whose client
- * is gone before it starts does not run, `run` is handed the signal, and a call that ran on after the client left is
- * logged `canceled`.
+ * One tool call through the scope check and the log. `meta` is the request's `_meta`, whose traceparent becomes the
+ * rows' correlation id. A call whose client is gone before it starts does not run; one that ran on after the client
+ * left is logged `canceled`.
  * @template {{ isError?: boolean, content: Array<{ type: "text", text: string }> }} O
  * @param {{ ADMIN_EMAIL?: string, CO_OWNER_EMAILS?: string } & Partial<import("./audit-log.mjs").AuditEnv>} env
  * @param {McpServerInfo} server
@@ -375,13 +372,13 @@ export async function invokeTool(env, server, { caller, tool, args, meta, signal
 }
 
 /**
- * Registers a server's tools on the SDK's McpServer the one way: only the tools the caller's grant can
- * call (`toolsForGrant`), each with `icons` unless it has its own, the step-up challenge, and `invokeTool` with the
- * request's `_meta` and abort signal. `config(tool)` is what `registerTool` gets (default `tool.config`); `run(tool,
- * args, signal)` runs it (default `tool.handler(env, args, signal)`). Returns the tools listed.
+ * Registers a server's tools on the SDK's McpServer the one way: only the tools the caller's grant can call, each
+ * with `icons` unless it has its own, the step-up challenge, and `invokeTool`. `config(tool)` is what `registerTool`
+ * gets (default `tool.config`); `run(tool, args, signal)` runs it (default `tool.handler(env, args, signal)`).
+ * Returns the tools listed.
  *
  * A read grant that calls a write tool by name gets "unknown tool", not the 403 step-up; a tool whose action decides
- * its scope stays listed and still steps up. Pair it with `mcpCacheHints()`, whose hints are private.
+ * its scope stays listed and still steps up. Pair it with `mcpCacheHints()`.
  * @template {{ name: string, scope?: unknown }} T
  * @param {{ registerTool(name: string, config: never, callback: never): unknown }} mcp any server whose registerTool takes a name, a config and a callback (the SDK's is generic and overloaded)
  * @param {readonly T[]} tools
@@ -448,7 +445,7 @@ export const OUTSIDE_DATA_NOTICE =
 /**
  * A tool result whose text came from outside: the notice, then the value (a string, or an object as JSON) inside
  * `untrusted`'s `<data label="...">` delimiters. An object is also the `structuredContent`, with the notice as its
- * `notice` field, so the tool's outputSchema allows a `notice` string.
+ * `notice` field.
  * @param {string} label what the text is ("mention", "repo-file")
  * @param {string | Record<string, unknown>} value
  * @returns {{ content: Array<{ type: "text", text: string }>, structuredContent?: Record<string, unknown> }}

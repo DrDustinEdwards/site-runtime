@@ -1,7 +1,6 @@
 /**
- * The one GitHub REST client piece every repo shares: the request headers, a GitHub App installation token (narrowed to
- * the repos and permissions asked for), paged lists read to the end, a JSON read that names the refusal, the
- * workflow-dispatch permission probe and the pull request URL parser.
+ * The GitHub REST client pieces every repo shares: request headers, a GitHub App installation token, paged lists, a
+ * JSON read that names the refusal, the workflow-dispatch permission probe and the pull request URL parser.
  *
  * A caller supplies `call(path, init)`: a fetch of `https://api.github.com${path}` that adds its own token, timeout and
  * caching. The helpers that take one never see a credential.
@@ -37,10 +36,9 @@ export function githubHeaders(token, userAgent) {
 }
 
 /**
- * A GitHub App installation token. Without `installationId` the installation is looked up from `owner`/`repo` (a 404
- * there means the App is not installed on the repo; the credentials are fine). `repositories` and `permissions`
- * narrow the token below what the installation allows; with neither, GitHub mints one for every repo the installation
- * covers, so pass `repositories` unless the call needs them all.
+ * A GitHub App installation token. Without `installationId` it is looked up from `owner`/`repo` (a 404 there means
+ * the App is not installed on the repo; the credentials are fine). `repositories` and `permissions` narrow the token;
+ * with neither, GitHub mints one for every repo the installation covers, so pass `repositories` unless all are needed.
  * @param {{
  *   appId: string;
  *   privateKey: string | JsonWebKey | CryptoKey;
@@ -109,9 +107,9 @@ function pagePath(path, perPage, page) {
 
 /**
  * Every page of a GitHub list, read to the end. The next page is asked for by number while the Link header says
- * `rel="next"` (a short page is not the end test: GitHub may serve fewer than per_page with more to come). A list not
- * read whole comes back with `problem` set rather than as if it were complete: "page N returned S" for a refused
- * page, or "more than N pages" past `maxPages` (then `truncated` is true too).
+ * `rel="next"` (a short page is not the end: GitHub may serve fewer than per_page with more to come). A list not read
+ * whole comes back with `problem` set: "page N returned S" for a refused page, or "more than N pages" past `maxPages`
+ * (then `truncated` is true too).
  * @template T
  * @param {(path: string) => Promise<Response>} call
  * @param {string} path
@@ -145,8 +143,7 @@ export async function readAllPages(call, path, options) {
 }
 
 /**
- * The JSON of a GitHub GET. A refusal throws `GitHub answered <status> for <path>` (the query left out) after
- * releasing the body.
+ * The JSON of a GitHub GET. A refusal throws `GitHub answered <status> for <path>` (the query left out).
  * @param {(path: string) => Promise<Response>} call
  * @param {string} path
  * @returns {Promise<unknown>}
@@ -164,10 +161,9 @@ export async function githubJson(call, path) {
 export const DISPATCH_PROBE_REF = "permission-probe-no-such-ref";
 
 /**
- * Whether the caller may start `workflow` (its file name or id) on `owner`/`repo`, without starting it. The probe
- * dispatches the workflow on a branch that does not exist: GitHub checks permission before the ref, so a caller that
- * holds Actions: Write is answered 422 ("No ref found") and nothing runs, and one that does not is answered 403 or 404.
- * A 204 (the probe ref exists after all) also proves the permission.
+ * Whether the caller may start `workflow` on `owner`/`repo`, without starting it. The probe dispatches the workflow
+ * on a branch that does not exist: GitHub checks permission before the ref, so a caller holding Actions: Write is
+ * answered 422 ("No ref found") and nothing runs; one that does not is answered 403 or 404. A 204 also proves it.
  * @param {(path: string, init?: RequestInit) => Promise<Response>} call
  * @param {string} owner
  * @param {string} repo
@@ -202,15 +198,14 @@ function repoSegment(segment) {
 }
 
 /**
- * A pull request URL as GitHub writes it, `https://github.com/<owner>/<repo>/pull/<number>`; groups 1 to 3 are the
- * owner, repo and number. Unanchored, to find one inside text.
+ * A pull request URL as GitHub writes it; groups 1 to 3 are the owner, repo and number. Unanchored, to find one in text.
  */
 export const PR_URL_SOURCE = String.raw`https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/pull\/(\d+)`;
 const PR_URL_EXACT = new RegExp(`^${PR_URL_SOURCE}(?:[/?#].*)?$`);
 
 /**
- * The owner, repo and number of a pull request URL, or null. Anchored at both ends: text that merely mentions a pull
- * request is not one. A trailing `/files`, query or fragment is allowed.
+ * The owner, repo and number of a pull request URL, or null. Anchored at both ends. A trailing `/files`, query or
+ * fragment is allowed.
  * @param {string | null | undefined} ref
  * @returns {{ owner: string; repo: string; number: number } | null}
  */

@@ -11,9 +11,9 @@
  * unmeasured is `::notice title=<item>::<url> could not measure: <reason>`, exit 3 when nothing failed), the contract
  * devkit-live and prelum-audit keep; exit 0 with no errors, 1 with errors, 2 when it could not run (no origin, home page unreachable).
  *
- * Where an image sits on a 390 px phone (DPR 3) and a 1440 px desktop (DPR 1) is estimated from the HTML (`placeImages`):
- * text, headings, images by their width, height and sizes, and runs of alike cards laid out as a grid. Only an image
- * clearly above the fold (top under 0.8 of the screen) or clearly below it (over 1.1 at both widths) is judged.
+ * Where an image sits on a 390 px phone (DPR 3) and a 1440 px desktop (DPR 1) is estimated from the HTML
+ * (`placeImages`). Only an image clearly above the fold (top under 0.8 of the screen) or clearly below it (over 1.1 at
+ * both widths) is judged.
  *
  * The items are the area 6 checklist's:
  * - A2 a raster <img> wider than 300 px (its width attribute, else the file) with no srcset and sizes; A3 a /media size
@@ -37,11 +37,10 @@
  *   poster, controls or a captions track, or with preload="auto"; E3 an <audio> without controls (its own, or a player's
  *   buttons around it), preload="none" or, when it has a source, a transcript link on the page.
  *
- * A site whose home page sends a stranger to another host (a sign-in) is one C1 error: a shared link shows no card of
- * its own, and nothing behind the sign-in can be seen.
+ * A site whose home page sends a stranger to another host (a sign-in) is one C1 error: a shared link shows no card.
  *
- * Bounded so a run stays within a few minutes: 25 pages, 6 size URLs a page, 2 MB read from each original, every URL
- * fetched once (and once more for A12).
+ * Bounded to a few minutes: 25 pages, 6 size URLs a page, 2 MB read from each original, every URL fetched once (twice
+ * for A12).
  */
 
 import { realpathSync } from "node:fs";
@@ -81,7 +80,6 @@ export async function auditImages({ origin, from, fetch: get = fetch, maxPages =
       fetched.set(key, fetchBytes(get, served(url), limit, accept ? { accept } : {}));
     return /** @type {Promise<Fetched>} */ (fetched.get(key));
   };
-  /** A fresh request with these headers, never shared: the second request and the revalidation A12 needs. */
   const probe = (/** @type {string} */ url, /** @type {Record<string, string>} */ headers) =>
     fetchBytes(get, served(url), 0, headers);
   const site = new URL(origin).hostname.replace(/^www\./, "");

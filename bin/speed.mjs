@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 // site-runtime-speed: the speed and caching check, run against a live site every day (devkit live/areas.json, area 7).
-// It reads the site's sitemap, fetches a sample of its pages twice, and checks what a visitor's browser gets: pages
-// stored at the edge (B1), nothing personal stored (B4), campaign links on the stored page (B5), validators and 304s
-// (B7), year-long hashed files (C1), validators and at most five minutes in the browser for pages and the rest (C2),
-// compression (C3), HTTP/3 (C4), one redirect at most from http, www, a page and its other trailing slash, after a same-host http to https upgrade (C5), the
-// preload header and its 103 (D1), our speculation rules on a page with no app (E1), no no-store on a public page (E2),
-// the uncached render time (F2), Server-Timing (F3), and PageSpeed Insights' lab and field numbers for the home page
-// (A1, A3, D2, D3, D4, D6).
+// It reads the site's sitemap, fetches a sample of its pages twice, and checks what a visitor's browser gets: edge
+// caching (B1, B4, B5, B7), hashed-file and browser caching (C1, C2), compression (C3), HTTP/3 (C4), redirects (C5),
+// the preload header and its 103 (D1), speculation rules (E1, E2), render time and Server-Timing (F2, F3), and
+// PageSpeed Insights' lab and field numbers for the home page (A1, A3, D2, D3, D4, D6).
 //
 //   site-runtime-speed --origin https://example.com [--from https://example.workers.dev] [--max-pages 40] [--kind site]
 //
@@ -14,11 +11,10 @@
 // F3). PSI_API_KEY, when set, is a PageSpeed Insights key; without one Google's shared quota may refuse. A 429 or 5xx is
 // retried with exponential backoff (Retry-After when given), as Google's API guidance asks; a refusal after that leaves
 // the PageSpeed items not measured. Each finding is a GitHub annotation, `::error title=<item>::<url> <detail>`; an item
-// that could not be measured (that refusal, or a 103 probe that could not read the HTTP/2 answer) is
-// `::notice title=<item>::<url> could not measure: <reason>`, never a pass or a failure. Exit 1 on any error, 3 when
-// nothing failed but an item was not measured (devkit-live's contract), 2 when the site does not answer, so an outage
-// never reads as findings. The 103 probe speaks HTTP/2 itself, so it tunnels through HTTPS_PROXY (HTTP CONNECT, RFC 9110
-// 9.3.6) when the environment names one and NO_PROXY does not exempt the host, as fetch's own requests are routed.
+// that could not be measured is `::notice title=<item>::<url> could not measure: <reason>`, never a pass or a failure.
+// Exit 1 on any error, 3 when nothing failed but an item was not measured (devkit-live's contract), 2 when the site
+// does not answer, so an outage never reads as findings. The 103 probe speaks HTTP/2 itself, so it tunnels through
+// HTTPS_PROXY (HTTP CONNECT, RFC 9110 9.3.6) when the environment names one and NO_PROXY does not exempt the host.
 
 import { request } from "node:http";
 import { connect } from "node:http2";
@@ -48,8 +44,8 @@ if (!values.origin) {
 const origin = values.origin.replace(/\/$/, "");
 const base = (values.from ?? values.origin).replace(/\/$/, "");
 const maxPages = Number(values["max-pages"]);
-// A current Chrome string for every request, the 103 probe too: Cloudflare sends Early Hints only to a browser, so what the
-// check sees is what a reader gets. The product name rides in a harmless extra header.
+// A current Chrome string for every request, the 103 probe too: Cloudflare sends Early Hints only to a browser. The
+// product name rides in a harmless extra header.
 const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const CHECK = "site-runtime-speed";
@@ -93,7 +89,6 @@ async function hops(url) {
   return chain;
 }
 
-/** The proxy the environment names for an https URL, unless NO_PROXY exempts its host (curl's rules: a suffix, or *). */
 function proxyFor(/** @type {URL} */ u) {
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   if (!proxy) return null;
@@ -112,7 +107,6 @@ function proxyFor(/** @type {URL} */ u) {
   return new URL(proxy);
 }
 
-/** A TLS socket to the host offering only h2, through the proxy's CONNECT tunnel when there is one. */
 function h2Socket(/** @type {URL} */ u) {
   return /** @type {Promise<import("node:tls").TLSSocket>} */ (
     new Promise((resolve, reject) => {
@@ -220,7 +214,6 @@ async function earlyHints(url) {
   return seen;
 }
 
-/** Every <loc> in the sitemap, following a sitemap index one level. */
 async function sitemapUrls() {
   const locs = async (/** @type {string} */ url) =>
     sitemapLocs(
@@ -276,7 +269,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(
 
 /**
  * PageSpeed Insights for the home page, phone and desktop: the Lighthouse result and the field data. A 429 or a 5xx is
- * retried with exponential backoff and jitter (Retry-After when the answer gives one, at most a minute).
+ * retried with exponential backoff and jitter (Retry-After when given, at most a minute).
  * @param {string} url
  */
 async function pagespeed(url) {
@@ -359,8 +352,7 @@ for (let i = 0; i < 3; i++) hits.push(await get(`${base}/`));
 
 const host = new URL(base).host;
 const slashPage = urls.find((url) => new URL(url).pathname.length > 1);
-// A reader also arrives on an old http link to a page, on www, or with the other trailing slash: each of those must take
-// one hop too, not only the root.
+// A reader also arrives on an old http link, on www, or with the other trailing slash: each must take one hop too.
 const deepPath = slashPage ? new URL(slashPage).pathname : null;
 const otherSlash = deepPath && (deepPath.endsWith("/") ? deepPath.slice(0, -1) : `${deepPath}/`);
 const apex = host.split(".").length === 2;

@@ -1,9 +1,9 @@
 /**
  * Subresource Integrity for a built site's own scripts: every `<script src>` and `<link rel="modulepreload">` in the
- * HTML a build wrote that names a file of the same build gets that file's sha384 `integrity` (integrityHash, ./csp)
- * and `crossorigin`, which Integrity-Policy needs of every script, a classic one included. Written for Vite builds,
- * which write neither (Capsomer's site, the Capsid Portal); `subresourceIntegrity()` is the plugin, `writeIntegrity`
- * the same pass over any built folder. Build tooling only: a Worker never imports this.
+ * HTML a build wrote that names a file of the same build gets that file's sha384 `integrity` (integrityHash, ./csp) and
+ * `crossorigin`, which Integrity-Policy needs of every script, a classic one included. For Vite builds, which write
+ * neither; `subresourceIntegrity()` is the plugin, `writeIntegrity` the same pass over any built folder. Build tooling
+ * only: a Worker never imports this.
  *
  * A module script's static imports need integrity too, and a page can give it only by a modulepreload carrying it (an
  * import map is an inline script): so each local module a `<script type="module">` reaches through `import ... from`
@@ -156,8 +156,8 @@ function preloadsOf(html, pagePath, base, root) {
 }
 
 // The clause before `from` starts on a non-space and runs over space-separated tokens, none of them `import` or `export`,
-// so a run of spaces or of `import` words is scanned once and not from every start (the old lazy form took 25 s on
-// 4,000 spaces); a list of any length still matches.
+// so a run of spaces or of `import` words is scanned once and not from every start (backtracking took 25 s on 4,000
+// spaces); a list of any length still matches.
 const STATIC_IMPORT =
   /(?:^|[;\s}])(?:import|export)\s*(?:(?!(?:import|export)\b)[\w$*{},]+(?:\s+(?!(?:import|export)\b)[\w$*{},]+)*\s*\bfrom\s*)?["']((?:\.{1,2}\/|\/)[^"']+)["']/g;
 

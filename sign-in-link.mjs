@@ -1,23 +1,16 @@
 /**
- * The emailed links' confirm steps, apart from `./sign-in` so they need no Better Auth import (and `npm test` covers
- * them without one); `./sign-in` re-exports them. Better Auth's sign-in link is GET /magic-link/verify and its
- * email-change link GET /verify-email, and each acts on the GET, so a mail scanner that opens every link spends a
- * sign-in link (or signs itself in) and approves an email change for the person. Each mail instead carries a page of
- * the site's own with one button; only that button's POST runs the verify.
- *
- * - THE SIGN-IN LINK: CONFIRM_PATH (or the site's `confirmPath`), `confirmLinkURL` for the mail, `confirmSignInLink`
- *   for the page's POST, `signInLinkProblem` for what the page says when the link failed.
- * - THE EMAIL-CHANGE LINKS (both of them: the approval to the current address, and the confirmation to the new one):
- *   EMAIL_CONFIRM_PATH (or the site's own), `emailConfirmURL` for the mails, `confirmEmailLink` for the page's POST,
- *   `emailLinkResult` for what the page says after.
+ * The emailed links' confirm steps, apart from `./sign-in` so they need no Better Auth import; `./sign-in` re-exports
+ * them. Better Auth's sign-in link (GET /magic-link/verify) and email-change link (GET /verify-email) act on the GET,
+ * so a mail scanner that opens every link would spend a sign-in link or approve an email change. Each mail instead
+ * carries a page of the site's own with one button; only its POST runs the verify.
  */
 
 /** Better Auth's error code when a new account's address is at a disposable domain (`./sign-in-form` refuseDisposable). */
 export const DISPOSABLE_EMAIL = "disposable_email";
 
 /**
- * The error code (422) when a sign-in mail is refused because Email Service has the address on its suppression list
- * (`./email` RECIPIENT_SUPPRESSED): mail to it bounced or was reported as spam, so no link or code can reach it.
+ * The error code (422) when a sign-in mail is refused because the address is on Email Service's suppression list
+ * (`./email` RECIPIENT_SUPPRESSED).
  */
 export const UNDELIVERABLE_EMAIL = "undeliverable_email";
 
@@ -27,20 +20,17 @@ export { CONFIRM_PATH, SIGN_IN_PATH } from "./sign-in-path.mjs";
 export const EMAIL_CONFIRM_PATH = "/email/confirm";
 
 /**
- * How long a sign-in link and its code work: 10 minutes, NIST SP 800-63B-4's limit for an out-of-band sign-in ("the
- * authentication SHALL be considered invalid unless completed within 10 minutes", pages.nist.gov/800-63-4, read
- * 2026-10-31). Better Auth's default is 5, which ran out while a person found the mail and came back.
+ * How long a sign-in link and its code work: 10 minutes, NIST SP 800-63B-4's limit for an out-of-band sign-in
+ * (pages.nist.gov/800-63-4). Better Auth's default is 5.
  */
 export const SIGN_IN_EXPIRES_IN_SECONDS = 10 * 60;
 
 /**
- * The cookie that ties a sign-in code to the browser that asked for it (`./sign-in`'s codeBrowser): Better Auth's
- * signed cookie under its prefix, so `better-auth.code_browser` (`__Secure-` on https). A site whose server posts the
- * code for the browser (`./sign-in-form`) passes this one cookie through, and the mail's link is not tied to it.
+ * The cookie that ties a sign-in code to the browser that asked for it: Better Auth's signed
+ * `better-auth.code_browser` (`__Secure-` on https). The mail's link is not tied to it.
  */
 export const CODE_COOKIE = "code_browser";
 
-/** The same, in words, for the mail and the page that says a link was sent. */
 export const SIGN_IN_EXPIRES_IN_WORDS = "10 minutes";
 
 /** The verify endpoint's query parameters, carried from Better Auth's link to the page and back. */
@@ -52,8 +42,7 @@ const SENT = "sent";
 const NO_STORE = Object.freeze({ "Cache-Control": "no-store" });
 
 /**
- * The confirm page's URL for Better Auth's link: the link's origin, `confirmPath`, the link's token and callbacks, and
- * `sent`, the time it was mailed.
+ * The confirm page's URL for Better Auth's link, carrying its token, callbacks and `sent`, the time it was mailed.
  * @param {string} verifyUrl Better Auth's /magic-link/verify URL
  * @param {string} confirmPath
  * @param {number} [sentAt] epoch ms, now by default
@@ -87,9 +76,8 @@ async function postedParams(request) {
 }
 
 /**
- * A GET to Better Auth's own endpoint for the page's POST, so its limiter and checks run as for any request, with the
- * person's headers (their address for the limiter, their cookie) and Cloudflare's `cf`, so the session made carries
- * the place.
+ * A GET to Better Auth's own endpoint for the page's POST, with the person's headers (address for the limiter, cookie)
+ * and Cloudflare's `cf`.
  * @param {Request} request @param {URL} url
  */
 function verifyRequest(request, url) {
@@ -113,11 +101,10 @@ function withParams(value, origin, add) {
 }
 
 /**
- * The confirm page's POST: runs Better Auth's GET /magic-link/verify through `auth.handler` and returns its answer
- * untouched: a redirect to callbackURL with the session's Set-Cookie, a redirect to errorCallbackURL with `?error=`
- * for a spent, expired or unknown token, or 429. A spent link comes back to errorCallbackURL, else to this page, with
- * `sent` carried along, so `signInLinkProblem` can say whether it was used or ran out. Anything but a POST is 405 and
- * signs nobody in; no token is 400.
+ * The confirm page's POST: runs Better Auth's GET /magic-link/verify and returns its answer untouched (a redirect with
+ * the session's Set-Cookie, a redirect to errorCallbackURL with `?error=`, or 429). A spent link comes back with `sent`
+ * carried along, so `signInLinkProblem` can tell used from expired. Anything but a POST is 405 and signs nobody in; no
+ * token is 400.
  * @param {{ handler: (request: Request) => Promise<Response>, options: { basePath?: string, [option: string]: unknown } }} auth
  * @param {Request} request
  */
@@ -156,9 +143,8 @@ export async function confirmSignInLink(auth, request) {
  */
 
 /**
- * What went wrong with a sign-in link, from the confirm page's URL, or null when nothing did (the page shows its
- * button). Better Auth answers INVALID_TOKEN for a used link and an expired one alike, so the time the link was mailed
- * (`sent`, which `confirmLinkURL` writes and `confirmSignInLink` carries back) tells them apart, txasm's way:
+ * What went wrong with a sign-in link, from the confirm page's URL, or null. Better Auth answers INVALID_TOKEN for a
+ * used link and an expired one alike, so the time the link was mailed (`sent`) tells them apart:
  * - "signed-in": the link failed but this browser is signed in (the person pressed twice, or used it already here);
  * - "used": INVALID_TOKEN within SIGN_IN_EXPIRES_IN_SECONDS of the mail;
  * - "expired": INVALID_TOKEN after it;
@@ -183,7 +169,7 @@ export function signInLinkProblem(url, { signedIn = false, now = Date.now() } = 
 }
 
 /**
- * What the confirm page says for each problem: a title and a sentence, the action being "send yourself a new link".
+ * What the confirm page says for each problem: a title and a sentence.
  * @type {Readonly<Record<SignInLinkProblem, Readonly<{ title: string; text?: string }>>>}
  */
 export const SIGN_IN_LINK_WORDS = Object.freeze({
@@ -215,9 +201,8 @@ export const SIGN_IN_LINK_WORDS = Object.freeze({
 });
 
 /**
- * The page an email-change link opens, for Better Auth's link: the link's origin, `confirmPath`, and the token alone
- * (the page sets its own callback when it posts). For both mails: `user.changeEmail.sendChangeEmailConfirmation`'s
- * `url` (to the current address) and `emailVerification.sendVerificationEmail`'s (to the new one).
+ * The page an email-change link opens: the link's origin, `confirmPath`, and the token alone. Serves both mails (to
+ * the current address and to the new one).
  * @param {string} verifyUrl Better Auth's /verify-email URL
  * @param {string} [confirmPath]
  */
@@ -253,12 +238,10 @@ function stepOf(token) {
 }
 
 /**
- * The email-change page's POST: runs Better Auth's GET /verify-email through `auth.handler` (its limiter and checks run)
- * and returns its answer untouched: a redirect to `callbackURL` (the page itself by default) with `done=approved` (the
- * current address approved; Better Auth has mailed the new one), `done=changed` (the new address confirmed; the change
- * is made, with the session's Set-Cookie for a browser that was signed out) or `done=verified`, or with `error=` when
- * Better Auth refused (`emailLinkResult` reads both); or 429. Anything but a POST is 405 and changes nothing; no token is
- * 400.
+ * The email-change page's POST: runs Better Auth's GET /verify-email and returns its answer untouched: a redirect to
+ * `callbackURL` (the page itself by default) with `done=approved`, `done=changed` (with the session's Set-Cookie for a
+ * signed-out browser) or `done=verified`, or with `error=`; or 429. Anything but a POST is 405 and changes nothing; no
+ * token is 400.
  * @param {{ handler: (request: Request) => Promise<Response>, options: { basePath?: string, [option: string]: unknown } }} auth
  * @param {Request} request
  * @param {{ callbackURL?: string }} [options] where to land after, a path on the site

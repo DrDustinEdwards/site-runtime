@@ -1,30 +1,28 @@
 /**
- * The Worker glue every site's security headers shared, once: the standard set, the page's Content-Security-Policy and
- * its Report-Only companion, the Reporting API endpoint and, where asked, the nonce a request was rendered with and the
- * fresh one an edge-cached page gets. Five sites carried their own 100-line copy of it.
+ * The Worker glue every site's security headers share: the standard set, the page's Content-Security-Policy and its
+ * Report-Only companion, the Reporting API endpoint and, where asked, the request's nonce and the fresh one an
+ * edge-cached page gets.
  *
- * `pageSecurity` is called once at module scope with what is the site's: its header set (buildSecurityHeaders), the
- * policy it builds for a request, and what it stages. It answers `withSecurityHeaders(response, request, nonce?)`, which
- * a Worker applies to every response it sends, redirects and errors included, and `nonceFor(request)`, which issues the
- * request's nonce (once, on first ask) for the render to put on its scripts.
+ * `pageSecurity` is called once at module scope with the site's header set (buildSecurityHeaders), the policy it builds
+ * for a request, and what it stages. It answers `withSecurityHeaders(response, request, nonce?)`, which a Worker
+ * applies to every response, redirects and errors included, and `nonceFor(request)`, which issues the request's nonce
+ * (once, on first ask).
  *
  * - A route's own header wins: the set goes on with `overwrite: false`, and the policy only when the route sent neither
  *   Content-Security-Policy nor its Report-Only form (a preview or print route that chose its own on purpose).
  * - Cross-Origin-Resource-Policy follows the type when `corp` is on (corpFor): images, fonts and feeds other sites embed
  *   are cross-origin, pages and JSON same-origin.
  * - Reporting-Endpoints names the report sink at the request's own origin, and is left off where a browser would ignore
- *   it anyway (plain http off loopback; reportingEndpoints refuses it).
+ *   it (plain http off loopback).
  * - `renew` (a site that stores pages at the edge): an HTML response whose policy carries a nonce other than this
- *   request's is a stored page, so it gets a fresh one per reader (renewNonce) and its policy is built again for it,
- *   instead of the stored one standing. A fresh render, carrying the request's own nonce, is left as it is.
- * - `env` (the fourth argument of withSecurityHeaders) is handed to `policy` and `reportOrigin`, for a site whose policy
- *   depends on per-request bindings (image origins from config) and not on module scope.
- * - `reportOrigin(context)` names a report sink on another origin (the AI door's, outside Access); the policy's
- *   report-uri and Reporting-Endpoints then point there instead of at the request's own origin.
- * - A route may be framed by its own site (X-Frame-Options SAMEORIGIN, a preview); any other value a route sets
- *   there is replaced with the set's, so a route can never loosen framing further than that.
- * - `unpoliced(contentType)`: true sends the response the set, Reporting-Endpoints and CORP but no policy and no
- *   companion, for the types a browser parses and never renders (a sandbox directive can break a PDF viewer).
+ *   request's is a stored page, so it gets a fresh nonce per reader (renewNonce) and its policy is built again. A fresh
+ *   render, carrying the request's own nonce, is left as it is.
+ * - `env` (the fourth argument) is handed to `policy` and `reportOrigin`, for policies that depend on per-request bindings.
+ * - `reportOrigin(context)` names a report sink on another origin (the AI door's, outside Access).
+ * - A route may be framed by its own site (X-Frame-Options SAMEORIGIN, a preview); any other value a route sets there
+ *   is replaced with the set's, so a route can never loosen framing further.
+ * - `unpoliced(contentType)`: true sends the set, Reporting-Endpoints and CORP but no policy, for types a browser parses
+ *   and never renders (a sandbox directive can break a PDF viewer).
  * - A WebSocket upgrade (101) goes through untouched (applyHeaderSet).
  */
 

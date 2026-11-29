@@ -12,9 +12,9 @@ import { TIMEOUT_MS } from "./ai-audit-wire.mjs";
 /** @import { Ctx } from "./ai-audit-wire.mjs" */
 
 /**
- * `html` without its script, style, noscript, template and svg elements, each replaced by a space: an element with no
- * closing tag is left as it is. One search per element name finds its next closing tag, so a run of unclosed openers is
- * read once, not rescanned from each.
+ * `html` without its script, style, noscript, template and svg elements, each replaced by a space; an element with no
+ * closing tag is left as it is. One search per element name finds its next closing tag, so a run of unclosed openers
+ * is read once, not rescanned from each.
  * @param {string} html
  */
 function dropBlocks(html) {

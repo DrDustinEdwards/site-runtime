@@ -1,6 +1,6 @@
 /**
  * The leaf the image halves share: the stored key an address names, a file's version and focal point, the cache a
- * /media address gets, and the raster tests. Nothing here imports the route or the page half.
+ * /media address gets, and the raster tests.
  */
 
 /** @import { AddressOptions } from "./image.mjs" */
@@ -41,7 +41,7 @@ export function imageVersion(value) {
 
 /**
  * The stored key a size URL names: `photo.jpg` for `photo.jpg.webp?w=640`. A request with no `w`, or a key whose suffix
- * does not follow a raster extension (a URL from before suffixes, `photo.webp?w=640`), is the key as it is.
+ * does not follow a raster extension, is the key as it is.
  * @param {string} key the path the route matched, such as React Router's `params["*"]`
  * @param {Request | URL | string} request
  */
@@ -53,8 +53,7 @@ export function originalKey(key, request) {
 }
 
 /**
- * The format a path's last extension names, and the path without it, when what is left still ends in a raster
- * extension; else null.
+ * The format a path's last extension names, and the path without it, when what is left still ends in a raster extension.
  * @param {string} path
  */
 export function suffixed(path) {
@@ -77,8 +76,7 @@ export function focusOf(value) {
 }
 
 /**
- * A focal point as CSS `object-position` ("37.5% 60%"), each axis rounded to a tenth of a percent; undefined when
- * `value` is not a focal point.
+ * A focal point as CSS `object-position` ("37.5% 60%"), each axis rounded to a tenth of a percent.
  * @param {unknown} value
  */
 export function focalPosition(value) {
@@ -94,8 +92,8 @@ export function focalPosition(value) {
 export const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
 /**
- * The cache policy for a /media address: a page's addresses carry the file's version (`v`), so one with it is cached
- * for good; without it (an address a person copied), `plain`, so a replaced file shows through within it.
+ * The cache policy for a /media address: one carrying the file's version (`v`) is cached for good; without it,
+ * `plain`, so a replaced file shows through within it.
  * @param {{ plain?: string }} [options] `plain` defaults to a day
  * @returns {(file: { url: URL }) => string}
  */
@@ -104,8 +102,8 @@ export function versionedCache({ plain = "public, max-age=86400" } = {}) {
 }
 
 /**
- * A file the Worker's static assets hold (public/), in the shape `respond` and `serve` read from R2, or null. The ASSETS
- * binding matches the pathname alone, so the host is a placeholder.
+ * A file the Worker's static assets hold (public/), in the shape `respond` and `serve` read from R2, or null. The
+ * ASSETS binding matches the pathname alone, so the host is a placeholder.
  * @param {{ fetch(request: Request): Promise<Response> }} assets the ASSETS binding
  * @param {string} key the file's path under public/
  * @returns {Promise<R2ObjectLike | null>}
@@ -140,8 +138,8 @@ export function mediaKey(path, within = "") {
 
 /**
  * The stored key an image address names, or null: `<prefix><path>` (default "/media/"), optionally after one of the
- * site's own `origins`, query and fragment cut, segments percent-decoded, a size's format suffix cut as the route cuts
- * it, `keyPrefix` put back, and the key checked by `mediaKey`. The inverse of the address a page writes.
+ * site's own `origins`, with query and fragment cut, a size's format suffix cut as the route cuts it, `keyPrefix`
+ * put back, and the key checked by `mediaKey`.
  * @param {string} address
  * @param {AddressOptions} [options]
  */
@@ -154,7 +152,6 @@ export function keyOfAddress(
   if (origin) path = path.slice(origin.replace(/\/+$/, "").length);
   if (!path.startsWith(prefix)) return null;
   const [rest = "", query = ""] = path.slice(prefix.length).split("#")[0].split("?");
-  // A size's address (`photo.jpg.webp?w=640`) names the original, as the route reads it (originalKey).
   const sized = new URLSearchParams(query).has("w") ? (suffixed(rest)?.stored ?? rest) : rest;
   try {
     return mediaKey(keyPrefix + sized.split("/").map(decodeURIComponent).join("/"), within);
@@ -164,9 +161,8 @@ export function keyOfAddress(
 }
 
 /**
- * Every stored key a text names by address (markdown, HTML, srcset or JSON), trailing sentence punctuation cut, in the
- * order first named. Over-detection only keeps a file from being deleted; a key with a space or `)` is found only when
- * the address is encoded.
+ * Every stored key a text names by address (markdown, HTML, srcset or JSON), in the order first named. Over-detection
+ * only keeps a file from being deleted; a key with a space or `)` is found only when the address is encoded.
  * @param {string | null | undefined} text
  * @param {AddressOptions} [options]
  * @returns {Set<string>}
@@ -187,7 +183,7 @@ export function keysAtAddresses(text, options = {}) {
   return keys;
 }
 
-/** The raster image types, and the paths that name one (a query or fragment may follow the extension). */
+/** The raster image types, and the paths that name one. */
 export const RASTER_TYPES = new Set([
   "image/png",
   "image/jpeg",

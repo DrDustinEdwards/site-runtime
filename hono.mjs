@@ -1,7 +1,6 @@
 /**
  * Hono middleware for the doors a site's API shares, written as plain `(c, next)` functions so nothing here imports
- * Hono. Each refusal throws an AppError
- * (./http-errors), so the app's `onError(honoErrorHandler())` answers it as problem details.
+ * Hono. Each refusal throws an AppError (./http-errors), so `onError(honoErrorHandler())` answers it as problem details.
  */
 
 import { AppError, errors } from "./http-errors.mjs";
@@ -17,10 +16,10 @@ import { limit, mustStop } from "./rate-limit/limit.mjs";
 /**
  * The operator bearer: a Worker that calls this API (the admin MCP over a service binding) sends
  * `Authorization: Bearer <token>` and names the acting admin in `actorHeader`. The bearer proves the caller is the
- * operator and grants nothing by itself (held to ./operator's rules: a token shorter than MIN_TOKEN_LENGTH closes the
- * door with a 503): `resolveActor` reads that admin from the site's own store, and the actor then
- * goes through the same checks a signed-in admin does. A request with no Authorization header passes untouched. Each
- * refusal is logged under OWASP's names with its reason, never the token.
+ * operator and grants nothing by itself (./operator's rules: a token shorter than MIN_TOKEN_LENGTH closes the door
+ * with a 503): `resolveActor` reads that admin from the site's own store, and the actor then goes through the same
+ * checks a signed-in admin does. A request with no Authorization header passes untouched. Each refusal is logged under
+ * OWASP's names with its reason, never the token.
  * @template {Ctx} [C=Ctx]
  * @template {Record<string, unknown>} [A=Record<string, unknown>]
  * @param {{ token: (c: C) => string | undefined, actorHeader: string,
@@ -72,9 +71,9 @@ export function operatorBearer({ token, actorHeader, resolveActor, onActor, door
 }
 
 /**
- * A rate limit on site-runtime's RateLimiter Durable Object (./rate-limit): one bucket per `bucket` and caller, the
- * caller being `who(c)` (a user id) or, signed out, the edge address (clientIp). `onUnavailable` is required, as
- * limit() asks. Over the limit is logged and refused 429 `rate_limited`.
+ * A rate limit on the RateLimiter Durable Object (./rate-limit): one bucket per `bucket` and caller, the caller being
+ * `who(c)` (a user id) or, signed out, the edge address. `onUnavailable` is required, as limit() asks. Over the limit
+ * is logged and refused 429 `rate_limited`.
  * @template {Ctx} [C=Ctx]
  * @param {{ limiter: (c: C) => Parameters<typeof limit>[0], bucket: string, rules: { limit: number, windowSeconds: number }[],
  *   who?: (c: C) => string | undefined, onUnavailable: "allow" | "refuse" }} options

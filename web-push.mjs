@@ -1,7 +1,7 @@
 /**
  * Web Push sent from a Worker: one payload encrypted for one browser subscription (RFC 8291, aes128gcm) and the
- * request to its push service signed with the VAPID key (RFC 8292), on WebCrypto alone. From Capsid's phone alerts
- * (src/web-push.ts); what to push and when stays the site's.
+ * request to its push service signed with the VAPID key (RFC 8292), on WebCrypto alone. What to push and when stays
+ * the site's.
  *
  * The VAPID key is one secret: a P-256 private key as a JWK (its x and y are the public half, which the page hands the
  * browser when it subscribes).
@@ -12,7 +12,6 @@ import { timedFetch } from "./http.mjs";
 import { signJwt } from "./jwt.mjs";
 
 /**
- * Web Push from a Worker (web-push.mjs): RFC 8291 aes128gcm encryption and RFC 8292 VAPID, on WebCrypto.
  * @typedef {object} PushSubscriptionKeys
  * @property {string} endpoint
  * @property {string} p256dh

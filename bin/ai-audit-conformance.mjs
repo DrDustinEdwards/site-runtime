@@ -17,8 +17,7 @@ export const SERVER_SCENARIOS = ["server-stateless", "http-header-validation", "
 
 /**
  * A local proxy that adds the grant to each request and sends it on to `target`, so the suite (which takes no header)
- * tests the real server and never sees the grant. A localhost Origin the suite sends is dropped, since it names the
- * proxy, not a browser page.
+ * tests the real server and never sees the grant. A localhost Origin the suite sends is dropped: it names the proxy.
  */
 export async function grantProxy(/** @type {string} */ target, /** @type {string} */ grant) {
   /** @param {import("node:http").IncomingMessage} req @param {import("node:http").ServerResponse} res */
@@ -41,8 +40,8 @@ export async function grantProxy(/** @type {string} */ target, /** @type {string
     }
     headers.set("authorization", `Bearer ${grant}`);
     // Streamed, never buffered: a subscriptions/listen answer is an event stream that stays open, so reading it whole
-    // held back its first frame (the acknowledgment) until the timeout, and the suite failed SEP-2575's ack and
-    // subscription-id checks on every server. The upstream request ends when the suite closes its side.
+    // held back its first frame until the timeout and failed SEP-2575's ack and subscription-id checks. The upstream
+    // request ends when the suite closes its side.
     const upstream = new AbortController();
     res.on("close", () => upstream.abort());
     try {
@@ -89,8 +88,8 @@ const NPX_ENV =
  * Runs the pinned MCP conformance suite through npx, without the grant in its environment, and reads its checks: the
  * count over the checks that apply, the failing ids, and the ones left out, or why there is none. Two kinds of failure
  * say nothing about the server and are left out (a warning names them): one the suite marks untestable (it needs its
- * own diagnostic tools, which a production server does not ship), and a caching check on a list the server answers
- * -32601 for when its server/discover declares no such capability (SEP-2549; a client must not use an undeclared one).
+ * own diagnostic tools), and a caching check on a list the server answers -32601 for when its server/discover
+ * declares no such capability (SEP-2549).
  * @param {string[]} args
  * @param {Record<string, unknown> | null} [capabilities] the server's declared capabilities, when known
  */
@@ -185,7 +184,7 @@ function readChecks(
 }
 
 /**
- * One scenario's count against its baseline, devkit-conformance's way.
+ * One scenario's count against its baseline.
  * @param {Ctx} ctx
  * @param {Map<string, { passed: number, total: number }>} baselines
  * @param {string} scenario

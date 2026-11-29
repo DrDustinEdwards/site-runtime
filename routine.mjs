@@ -1,35 +1,30 @@
 /**
- * Starting a Claude Code routine from a site: one POST to the routine's API trigger, which opens a session on Dustin's
- * Claude subscription. A site never holds a subscription credential (Anthropic allows subscription sign-in only in
- * Claude Code and its own apps, code.claude.com/docs/en/legal-and-compliance); the trigger token can start this one
- * routine and read nothing.
+ * Starting a Claude Code routine from a site: one POST to the routine's API trigger, which opens a session on
+ * Dustin's Claude subscription. A site never holds a subscription credential (Anthropic allows subscription sign-in
+ * only in Claude Code and its own apps, code.claude.com/docs/en/legal-and-compliance); the trigger token can start
+ * this one routine and read nothing.
  *
- * Contract (platform.claude.com/docs/en/api/claude-code/routines-fire, read 2026-09-27, 2026-10-11 and 2026-10-30):
- * POST the fire URL with `Authorization: Bearer <token>` and `anthropic-version` (required; the beta header is optional
- * and still accepted), body `{ "text": ... }` of at most 65,536 characters. A 200 is
- * `{ "type": "routine_fire", "claude_code_session_id", "claude_code_session_url" }`. 400, 401, 403 and 404 will not work
- * until something changes; 429 is the hourly limit (30 per routine, 100 per account) with `Retry-After`; 500 and
+ * Contract (platform.claude.com/docs/en/api/claude-code/routines-fire): POST the fire URL with
+ * `Authorization: Bearer <token>` and `anthropic-version`, body `{ "text": ... }` of at most 65,536 characters. A 200
+ * is `{ "type": "routine_fire", "claude_code_session_id", "claude_code_session_url" }`. 400, 401, 403 and 404 will not
+ * work until something changes; 429 is the hourly limit (30 per routine, 100 per account) with `Retry-After`; 500 and
  * 503 `overloaded_error` are worth a later try.
  *
  * - NO IDEMPOTENCY KEY. Every fire that reaches Anthropic is a new session, so a fire whose answer never came back is
- *   "unknown", not "retry": the session may exist. Only a connection that certainly never opened is safe to repeat.
- * - DUPLICATE GUARD. `fireOnce` records each fire under the caller's job key in a store the caller supplies, which must
- *   have an atomic `add` (D1, a Durable Object), and refuses a second fire for a key already fired or unknown, unless
- *   forced. Never KV: it is eventually consistent, so two fires from two locations both read nothing and both start.
- *   `d1FireStore(db)` is that store on a D1 table (ROUTINE_FIRES_SQL), so adopting the guard is one migration and one
- *   call: `fireOnce(d1FireStore(env.DB), jobKey, config, text)`.
- * - NO CALLER-SIDE THROTTLE, on purpose. The limits are 30 fires an hour per routine and 100 per account, and
- *   one routine and one account serve several callers (several sites and namespaces), so no caller's own count
- *   can know the real one: it would refuse fires Anthropic allows, or allow ones it refuses. Anthropic's count is the
- *   only true one, and its 429 is cheap, starts no session and says when (`retryAfter`); `fireOnce` frees the job key on
- *   it, so the job waits for the caller's next tick instead of being lost.
+ *   "unknown", not "retry". Only a connection that certainly never opened is safe to repeat.
+ * - DUPLICATE GUARD. `fireOnce` records each fire under the caller's job key in a store with an atomic `add` (D1, a
+ *   Durable Object; never KV, which is eventually consistent, so two fires from two locations both start), and refuses
+ *   a second fire for a key already fired or unknown, unless forced. `d1FireStore(db)` is that store on a D1 table
+ *   (ROUTINE_FIRES_SQL).
+ * - NO CALLER-SIDE THROTTLE, on purpose. One routine and account serve several callers, so no caller's own count can
+ *   know the real one. Anthropic's 429 is cheap, starts no session and says when (`retryAfter`); `fireOnce` frees the
+ *   job key on it, so the job waits for the caller's next tick instead of being lost.
  */
 
 import { retryAfterSeconds } from "./http.mjs";
 import { errorMessage } from "./log.mjs";
 
 /**
- * Starting a Claude Code routine from a site (routine.mjs).
  * @typedef {object} RoutineConfig
  * @property {string} url
  * @property {string} token
@@ -71,11 +66,10 @@ import { errorMessage } from "./log.mjs";
  */
 
 /**
- * Where `fireOnce` keeps its records: a D1 table or a Durable Object, never KV (eventually consistent, so two fires can
- * both read nothing). Values are JSON strings. `add` is required: it writes only when the key is absent and says
- * whether it did (D1: INSERT ... ON CONFLICT DO NOTHING RETURNING), so two simultaneous fires cannot both reserve.
- * So is `replace(key, expected, value)`, which writes only while the value is still `expected` (D1: UPDATE ... WHERE
- * value = ?), so two fires taking over one stale record cannot both win.
+ * Where `fireOnce` keeps its records, as JSON strings: a D1 table or a Durable Object, never KV (two fires can both
+ * read nothing). `add` writes only when the key is absent and says whether it did, so two simultaneous fires cannot
+ * both reserve. `replace(key, expected, value)` writes only while the value is still `expected`, so two fires taking
+ * over one stale record cannot both win.
  * @typedef {{ get(key: string): Promise<string | null>; put(key: string, value: string): Promise<unknown>; delete(key: string): Promise<unknown>; add(key: string, value: string): Promise<boolean>; replace(key: string, expected: string, value: string): Promise<boolean>; }} FireStore
  */
 
@@ -230,7 +224,6 @@ function readSession(answer) {
   return { sessionId: id, sessionUrl: url };
 }
 
-// A claude.ai session URL reduced to origin and path, or null.
 /** @param {unknown} raw */
 function readSessionUrl(raw) {
   if (typeof raw !== "string" || raw.length > 2048) return null;
@@ -263,8 +256,6 @@ function withRetryAfter(result, res) {
   const seconds = retryAfterSeconds(res.headers);
   return seconds === null ? result : { ...result, retryAfter: seconds };
 }
-
-// The duplicate guard
 
 /** The table `d1FireStore` keeps its records in, as a migration creates it. */
 export const ROUTINE_FIRES_SQL =
@@ -341,7 +332,6 @@ export async function fireOnce(store, jobKey, config, text, options = {}) {
   const { fetcher = fetch, force = false, refireAfterMs = Infinity, now = new Date() } = options;
   const key = `routine-fire:${jobKey}`;
   const age = (/** @type {FireRecord} */ record) => now.getTime() - Date.parse(record.at);
-  // A `failed` record is a sure non-start whose delete failed: it holds nothing.
   const blocks = (/** @type {FireRecord} */ record) =>
     record.state !== "failed" && !force && !(age(record) >= refireAfterMs);
   // Reserve before posting, so a second caller sees "firing" and stays out; `add` lets only one caller reserve.

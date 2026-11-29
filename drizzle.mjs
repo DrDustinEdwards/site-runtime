@@ -1,9 +1,8 @@
 /**
- * Drizzle mirrors of the tables site-runtime creates with its own SQL, for a site whose schema drizzle-kit reads:
- * the schema re-exports these (`export { cronRuns } from "@dustinedwards/site-runtime/drizzle"`), so drizzle-kit knows
- * the table and never writes a migration that drops or reshapes it, and no site keeps a hand copy that can drift from
- * the SQL. Every time column is epoch ms, as the SQL writes it. test/drizzle.test.mjs proves each one matches its SQL
- * column for column, with its keys and indexes.
+ * Drizzle mirrors of the tables site-runtime creates with its own SQL, for a site whose schema drizzle-kit reads: the
+ * schema re-exports these (`export { cronRuns } from "@dustinedwards/site-runtime/drizzle"`), so drizzle-kit never
+ * writes a migration that drops or reshapes the table and no hand copy can drift from the SQL. Every time column is
+ * epoch ms, as the SQL writes it. test/drizzle.test.mjs proves each one matches its SQL.
  */
 import {
   index,

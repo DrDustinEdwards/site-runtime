@@ -1,7 +1,6 @@
 /**
  * The speed and caching findings for one live site, from what `bin/speed.mjs` fetched. Pure: it fetches nothing. Each
- * finding names the checklist item it fails (the reference checklist of the completeness plan, area 7), the URL that
- * shows it and what was seen.
+ * finding names the checklist item it fails, the URL that shows it and what was seen.
  */
 
 /** cf-cache-status values that mean the page came from the edge. */
@@ -61,11 +60,10 @@ const median = (/** @type {number[]} */ values) =>
 const isHtml = (/** @type {Got} */ got) =>
   (got.headers["content-type"] ?? "").includes("text/html");
 /**
- * True for a file a build named by its content: a name ending in a hash-like token, the
- * bundler's `root-DYYv4ssa.css` or `inter-latin-opsz-normal-BwkfbSeq.woff2`. A token is 8 or more letters, digits or
- * underscores after the last hyphen or dot, with a digit or both cases in it. The path does not count: a directory
- * called /assets/ also holds files a site names by hand (the Capsid explorer's), which rightly revalidate. So `apple-touch-icon.png` and
- * `logo-mayo-clinic.svg` (plain words) and `icon-1024x1024.png` (a size) are not hashed and rightly revalidate.
+ * True for a file a build named by its content: a name ending in a hash-like token, such as `root-DYYv4ssa.css`: 8 or
+ * more letters, digits or underscores after the last hyphen or dot, with a digit or both cases in it. The path does not
+ * count: /assets/ also holds files a site names by hand, which rightly revalidate, as do `apple-touch-icon.png`,
+ * `logo-mayo-clinic.svg` (plain words) and `icon-1024x1024.png` (a size).
  */
 const hashed = (/** @type {string} */ url) => {
   // A bundler's hash is base64url, so it may hold a hyphen (`root-Coj2Oi-v.css`, `lib--DwWN2sy.js`): when no hyphen-free
@@ -267,9 +265,9 @@ export function speedFindings(o) {
   if (home && !/h3=/.test(home.headers["alt-svc"] ?? ""))
     add("C4", "error", home.url, "no HTTP/3 (alt-svc h3)");
   for (const [kind, chain] of Object.entries(o.redirects)) {
-    // A first hop that only upgrades http to https on the same host, path and query does not count. hstspreload.org
-    // requires it ("Redirect from HTTP to HTTPS on the same host"), so http://www.x cannot go straight to https://x, and
-    // once a browser has the HSTS policy it makes that upgrade itself without asking the server (RFC 6797, 8.3).
+    // A first hop that only upgrades http to https on the same host, path and query does not count: hstspreload.org
+    // requires it, so http://www.x cannot go straight to https://x, and a browser with the HSTS policy makes that
+    // upgrade itself (RFC 6797, 8.3).
     const redirects = chain.filter(
       (hop, at) =>
         hop.status >= 300 && hop.status < 400 && !(at === 0 && upgradeOnly(hop.url, chain[1]?.url)),

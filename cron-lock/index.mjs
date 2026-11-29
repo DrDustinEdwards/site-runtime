@@ -1,10 +1,8 @@
 /**
  * A scheduled job under a lease (./cron-lock), and the five-minute ticker that runs sub-hourly jobs from a Durable
- * Object alarm (Cloudflare can stop firing a "*\/5" trigger while it still lists it).
- *
- * The Worker exports `CronLock` (./cron-lock/durable-object) and binds it as CRON_LOCK; runJobs' `lock` (or `withLease`)
- * takes the job's lease, runs it, and releases only its own token. A held lease resolves to CRON_SKIPPED,
- * so runJobs logs it skipped and records no success.
+ * Object alarm (Cloudflare can stop firing a "*\/5" trigger while it still lists it). The Worker exports `CronLock` and
+ * binds it as CRON_LOCK; runJobs' `lock` (or `withLease`) takes the job's lease, runs it, and releases only its own
+ * token. A held lease resolves to CRON_SKIPPED, so runJobs logs it skipped and records no success.
  */
 
 import { CRON_SKIPPED } from "../cron.mjs";

@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * Refreshes the package's copy of the disposable-email blocklist from its source, so no domain is typed from memory:
+ * Refreshes the package's copy of the disposable-email blocklist from its source:
  *
  *   node update-disposable.mjs
  *
  * It reads disposable_email_blocklist.conf from https://github.com/disposable-email-domains/disposable-email-domains
- * (CC0 1.0, the list PyPI and many sign-up forms use: one lowercase domain a line, reviewed by pull request) and writes
- * disposable-domains.mjs beside this file with the source and the date it was read. Exits non-zero when the file
- * cannot be read or looks wrong (fewer than 1,000 domains, or a line that is not a domain), so a failed refresh never
- * leaves a half-written list. `./sign-in` refuses a new account at any of these domains (isDisposableEmail).
+ * (CC0 1.0: one lowercase domain a line, reviewed by pull request) and writes disposable-domains.mjs beside this file
+ * with the source and the date it was read. Exits non-zero when the file cannot be read or looks wrong (fewer than
+ * 1,000 domains, or a line that is not a domain), so a failed refresh never leaves a half-written list.
  *
  * NETWORK_EXTRA adds the throwaway domains a site blocked before the shared list and the source lacks. Each needs a
  * reason; send it upstream as well, and drop it here once the source carries it.

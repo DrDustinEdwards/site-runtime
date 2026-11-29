@@ -1,6 +1,5 @@
 /**
  * The list-only test key's door (./agent-keys `isProbeKey`): what such a key may send and the answer it gets.
- * ./mcp-server re-exports what a caller imports.
  */
 
 import { correlationId, recordAudit } from "./audit-log.mjs";
@@ -10,14 +9,14 @@ import { jsonResponse } from "./http.mjs";
 /** @typedef {import("./mcp-server.mjs").McpServerInfo} McpServerInfo */
 import { MCP_PER_MINUTE, checkRateLimit, refuse } from "./mcp-server.mjs";
 
-// THE LIST-ONLY TEST KEY'S DOOR (./agent-keys `isProbeKey`). The key may open a connection, read the server's lists and
-// send a tools/call that the server refuses; any other method is answered here, before the SDK sees the request, as the
-// method a server does not have (404, -32601), and logged. An allowlist, so a new protocol method is refused until named.
+// THE LIST-ONLY TEST KEY'S DOOR. The key may open a connection, read the server's lists and send a tools/call that the
+// server refuses; any other method is answered here, before the SDK sees the request, as a method the server does not
+// have (404, -32601), and logged. An allowlist, so a new protocol method is refused until named.
 //
 // WHY tools/call PASSES. The protocol layer validates a request first: a Mcp-Method or Mcp-Name header that does not
 // match the body is a 400 (-32020, SEP-2243), a method the server lacks a 404 (-32601, SEP-2575). A door that refused
-// tools/call first answered those 403 and broke both MUSTs. Past the SDK's checks
-// `invokeTool` refuses the probe caller before `run`, with a `refused` row, so the key still runs nothing.
+// tools/call first answered those 403 and broke both MUSTs. Past the SDK's checks `invokeTool` refuses the probe
+// caller before `run`, with a `refused` row, so the key still runs nothing.
 
 /** The methods the list-only test key may send on to the server (tools/call is refused by `invokeTool`, see above). */
 export const PROBE_METHODS = new Set([
@@ -39,7 +38,7 @@ const PROBE_BODY_MAX = 64 * 1024;
 /**
  * The list-only test key's request, checked: `{ request }` to serve (its body already read), or `{ refusal }`: a 403
  * JSON-RPC error for a body over 64 KiB, and for a method `PROBE_METHODS` does not list a 404 with -32601. A refused
- * notification is a 403, as it has no id to answer. Each refused message is a `refused` row in the log, under
+ * notification is a 403, as it has no id to answer. Each refusal is a `refused` row in the log, under
  * `probe:live-check`. A body that is not JSON goes on, for the SDK's parse error.
  * @param {Partial<import("./audit-log.mjs").AuditEnv>} env
  * @param {McpServerInfo} server
@@ -95,8 +94,7 @@ export async function probeRefusal(env, server, request) {
 
 /**
  * The list-only test key's whole door, for a server's `/mcp` before its OAuth provider: null when the request does not
- * carry the key. Otherwise the limiter (fails closed; a limited request is a `rate-limited` row), then `probeRefusal`,
- * then `serve(request, probeCaller())`.
+ * carry the key. Otherwise the limiter (fails closed), then `probeRefusal`, then `serve(request, probeCaller())`.
  * @template {Partial<import("./audit-log.mjs").AuditEnv>} E
  * @param {Request} request
  * @param {E} env

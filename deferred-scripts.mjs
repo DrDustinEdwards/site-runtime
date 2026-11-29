@@ -4,19 +4,18 @@
  *
  * - Not deferred: React Router's own `<ScrollRestoration />` and `<Scripts />`, as on any page.
  * - Deferred: no module preloads and no boot scripts. React Router's boot goes into the page as JSON (a
- *   `<script type="application/json">`, which a browser never runs), and `hydrateNow()` or `hydrateOnIntent()` runs it
- *   from the page's own script. Nothing is held as markup or script text, so nothing needs a Trusted Types policy
- *   (the earlier way, held scripts in a <noscript>, needed innerHTML and a script-text policy). The import map that
- *   subresource integrity needs stays in the page, since it must be there before any module loads, and it loads none.
- *   ScrollRestoration mounts once the page has hydrated.
+ *   `<script type="application/json">`, which a browser never runs), and `hydrateNow()` or `hydrateOnIntent()` runs it.
+ *   Nothing is held as markup or script text, so no Trusted Types policy is needed. The import map that subresource
+ *   integrity needs stays in the page, since it must precede any module load. ScrollRestoration mounts once the page
+ *   has hydrated.
  *
- * Either way it marks <html> once the app is live (HYDRATED_ATTRIBUTE and HYDRATED_EVENT, ./hydrate-on-intent). Its
- * effect runs after the rest of the page's, so the app is ready when the press is handed on.
+ * Either way it marks <html> once the app is live (HYDRATED_ATTRIBUTE and HYDRATED_EVENT). Its effect runs after the
+ * rest of the page's, so the app is ready when the press is handed on.
  *
- * Which pages defer is the site's choice (`routeHydrates` reads a route's `handle = { hydrate: true }`); decide it once per document, on the server and at hydration, and keep it for
- * the client-side navigations that follow (the boot is one tree, never remounted). The JSON mirrors what React Router
- * 8.5's `<Scripts>` writes (its context, the route modules per match, the manifest, the entry and the preloads); a
- * React Router upgrade checks it against that component. Needs `react` and `react-router`, which a React site has.
+ * Which pages defer is the site's choice (`routeHydrates` reads a route's `handle = { hydrate: true }`); decide it once
+ * per document, on the server and at hydration, and keep it across client-side navigations (the boot is one tree,
+ * never remounted). The JSON mirrors what React Router 8.5's `<Scripts>` writes; a React Router upgrade checks it
+ * against that component. Needs `react` and `react-router`.
  */
 import { Fragment, createElement as h, useContext, useEffect, useSyncExternalStore } from "react";
 import {
@@ -31,7 +30,7 @@ import { scriptJson } from "./html.mjs";
 
 /**
  * True when a matched route hydrates on load: its `handle.hydrate` is true, or a function of its loader data that
- * returns true. Every other page can defer. Pass `useMatches()`.
+ * returns true. Pass `useMatches()`.
  * @param {readonly { handle?: unknown, loaderData?: unknown }[]} matches
  */
 export function routeHydrates(matches) {

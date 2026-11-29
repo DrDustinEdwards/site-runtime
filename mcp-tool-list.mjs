@@ -1,6 +1,5 @@
 /**
- * The tool list's rules (T1-T4, T9) and its pin (T12), and the cache hints a list goes out with. ./mcp-server re-exports
- * what a caller imports.
+ * The tool list's rules (T1-T4, T9), its pin (T12) and the cache hints a list goes out with.
  */
 
 import { canonicalJson, sha256Hex } from "./encoding.mjs";

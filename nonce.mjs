@@ -1,8 +1,7 @@
 /**
  * The render's Content-Security-Policy nonce as a React context, for components that render their own inline
- * `<script>` or `<style>` (the root Layout's theme script, a JSON-LD block). ./react-entry provides it around every
- * page it renders, so a site never declares its own. Undefined in the browser: the nonce matters only in the server
- * HTML, and browsers hide it from the DOM anyway. Browser-safe: it imports only `react`.
+ * `<script>` or `<style>`. ./react-entry provides it around every page. Undefined in the browser: the nonce matters
+ * only in the server HTML, and browsers hide it from the DOM anyway. Browser-safe: it imports only `react`.
  */
 import { createContext, useContext } from "react";
 

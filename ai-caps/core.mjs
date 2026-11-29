@@ -1,10 +1,9 @@
 /**
- * The budget counter's decisions over a Durable Object's SQL storage, as functions of `sql`, so a Worker that already has a
- * class it cannot rename (dustinedwards.info's AskBudget, which extends the rate limiter) calls them from its own
- * methods and one that has none extends the shell (durable-object.mjs). From dustinedwards.info's workers/ask-budget.ts.
+ * The budget counter's decisions over a Durable Object's SQL storage, as functions of `sql`, so a Worker with a class
+ * it cannot rename calls them from its own methods and one that has none extends the shell (durable-object.mjs).
  *
- * NO `await` ANYWHERE: a Durable Object's sequence of reads and writes is atomic only while it is synchronous, which is
- * why this is a Durable Object and not the `ratelimit` binding (eventually consistent, not for accounting) or KV (a
+ * NO `await` ANYWHERE: a Durable Object's sequence of reads and writes is atomic only while it is synchronous, which
+ * is why this is a Durable Object and not the `ratelimit` binding (eventually consistent, not for accounting) or KV (a
  * read-modify-write that races).
  */
 
@@ -25,7 +24,7 @@ export function windowKey(window, now) {
 }
 
 /**
- * Make the table. The name and columns are dustinedwards.info's, so its stored counts carry over.
+ * Make the table.
  * @param {SqlLike} sql
  */
 export function ensureBudgetTable(sql) {

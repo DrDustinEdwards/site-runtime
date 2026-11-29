@@ -1,17 +1,16 @@
 /**
- * Cloudflare Turnstile, the bot check on a site's public forms that send email (txasm's sign-in link, Foxing's sign-up).
- * One loader for the widget, so no site keeps its own copy.
+ * Cloudflare Turnstile, the bot check on a site's public forms that send email. One loader for the widget, so no site
+ * keeps its own copy.
  *
  * - `TURNSTILE_ORIGIN` is what a site lists under `script` and `frame` in its Content-Security-Policy sources.
  * - `mountTurnstile(el, siteKey)` loads Cloudflare's script once per page, renders the widget into `el` and returns a
  *   function that removes it. Browser only: call it from an effect, never during a server render.
- * - The widget puts its token in a hidden `cf-turnstile-response` input inside `el`, so a form that holds `el` sends the
- *   token with its other fields. `onToken` is for a form that sends it another way (Better Auth's x-captcha-response header).
- * - The token is checked on the server: `./sign-in` turns on Better Auth's captcha plugin for the email link, and any other
- *   form checks it with `verifyTurnstile(token, secret, { remoteIp, hostname, action })`, which fails closed: no
- *   secret, no token, an unreachable or erroring siteverify, an answer that is not JSON, a hostname or action that is
- *   not the one expected, all are `ok: false`. Only `success: true` from Cloudflare passes. Never wrap it in a catch
- *   that returns a pass.
+ * - The widget puts its token in a hidden `cf-turnstile-response` input inside `el`, so a form that holds `el` sends
+ *   the token with its other fields. `onToken` is for a form that sends it another way.
+ * - The token is checked on the server with `verifyTurnstile(token, secret, { remoteIp, hostname, action })`, which
+ *   fails closed: no secret, no token, an unreachable or erroring siteverify, an answer that is not JSON, a hostname or
+ *   action that is not the one expected, all are `ok: false`. Only `success: true` from Cloudflare passes. Never wrap
+ *   it in a catch that returns a pass.
  */
 
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
@@ -33,9 +32,9 @@ let loading;
 let policy;
 
 /**
- * The script's address as TrustedScriptURL under the `turnstile` policy (./trusted-types, TRUSTED_TYPES_NAMES), which
- * passes this one address and nothing else. Where the browser has no Trusted Types, or the page's `trusted-types` list
- * leaves the name out, the plain string, which that page's own policy then decides.
+ * The script's address as TrustedScriptURL under the `turnstile` policy (./trusted-types), which passes this one
+ * address and nothing else. Where the browser has no Trusted Types, or the page's `trusted-types` list leaves the name
+ * out, the plain string.
  * @returns {string}
  */
 function scriptUrl() {
@@ -113,8 +112,7 @@ const MAX_TOKEN_LENGTH = 2048;
 
 /**
  * Checks a widget token with siteverify. Fails closed: every path but Cloudflare's `success: true` (and, when given,
- * the expected `hostname` and `action`) is `ok: false`, with Cloudflare's error codes or one of ours (`missing-secret`,
- * `missing-input-response`, `siteverify-unreachable`, `hostname-mismatch`, `action-mismatch`). Never throws.
+ * the expected `hostname` and `action`) is `ok: false`. Never throws.
  * @param {string | null | undefined} token
  * @param {string | null | undefined} secret
  * @param {{ remoteIp?: string | null, hostname?: string, action?: string, timeoutMs?: number, fetch?: typeof fetch }} [options]

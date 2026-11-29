@@ -1,8 +1,7 @@
 /**
- * Account security for `./sign-in`, apart from it so it needs no Better Auth import; `./sign-in` re-exports it and runs
- * it from Better Auth's hooks. The pieces: the device a request names (`./sign-in-device`), notices
- * (`./sign-in-notice`), the auth event log and history (`./sign-in-audit`), sessions and the fresh sign-in
- * (`./sign-in-sessions`) and passkeys (`./sign-in-passkey-rows`).
+ * Account security for `./sign-in`, apart from it so it needs no Better Auth import. Pieces: the device a request names
+ * (`./sign-in-device`), notices (`./sign-in-notice`), the auth event log and history (`./sign-in-audit`), sessions and
+ * the fresh sign-in (`./sign-in-sessions`) and passkeys (`./sign-in-passkey-rows`).
  */
 export { coarseLocation, deviceName } from "./sign-in-device.mjs";
 export { SECURITY_NOTICE_KINDS, noticeDetail, sendNoticeSafely } from "./sign-in-notice.mjs";

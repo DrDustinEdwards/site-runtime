@@ -1,8 +1,7 @@
 /**
  * A secret kept at rest, sealed with AES-256-GCM under a keyring that rotates: the active key seals, older keys only
- * open. From Foxhound's Stripe token store (app/lib/stripe/encryption.ts), whose stored format this keeps bit for bit:
- * `v1:<keyId>:<ivHex>:<cipherHex>`, the cipher with GCM's 16-byte tag appended (WebCrypto's layout). The key id is what
- * makes rotation possible: a stored value names the key that sealed it.
+ * open. Stored format: `v1:<keyId>:<ivHex>:<cipherHex>`, the cipher with GCM's 16-byte tag appended (WebCrypto's
+ * layout). The key id names the key that sealed a value, which is what makes rotation possible.
  *
  * Rotation: move the active key into the old list under its id, set the new key and id, deploy, `reseal` every stored
  * value (it returns null for one already on the active key, so a sweep counts real work), then drop the old list.

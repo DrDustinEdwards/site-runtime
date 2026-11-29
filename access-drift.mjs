@@ -1,21 +1,21 @@
 /**
- * Access drift: the addresses a Cloudflare Access application lets in, read from its policies through the
- * Cloudflare API, against the admins the site itself holds (`ADMIN_EMAIL` and `CO_OWNER_EMAILS`), so a person removed from one and not the
- * other is found. `bin/access-drift.mjs` runs it in a scheduled CI job.
+ * Access drift: the addresses a Cloudflare Access application lets in, read from its policies through the Cloudflare
+ * API, against the admins the site itself holds (`ADMIN_EMAIL` and `CO_OWNER_EMAILS`), so a person removed from one and
+ * not the other is found. `bin/access-drift.mjs` runs it in a scheduled CI job.
  *
  * What an Allow policy lets in is the union of its include rules, less its exclude rules: an `email` rule is one
  * address, an `email_list` rule the addresses on a Zero Trust list, a `group` rule an Access group's own include less
- * its exclude, read the same way. Every other include rule (an email domain, everyone, an identity provider's group, a
- * country) admits people no list can name, so it is reported as an open rule and counts as drift. A Bypass policy lets
- * anyone in and is reported the same way. Require rules only narrow who gets in and are not read. The token is sent in
- * the Authorization header and never printed or put in an error.
+ * its exclude. Every other include rule (an email domain, everyone, an identity provider's group, a country) admits
+ * people no list can name, so it is reported as an open rule and counts as drift. A Bypass policy lets anyone in and
+ * is reported the same way. Require rules only narrow and are not read. The token is sent in the Authorization header
+ * and never printed or put in an error.
  *
  * THE SITE'S LIST WITHOUT A COPY IN GITHUB: the site serves its own list, hashed, at a path behind its Access
- * application (`adminListResponse`, ADMIN_LIST_PATH by default), to an Access service token only. Each answer has a
- * fresh random salt and the SHA-256 of salt and address for each admin (`adminHash`), so the job never holds the
- * addresses and the answer cannot be matched against a precomputed table. The job hashes each address Access lets in
- * with the same salt and compares (`accessDriftHashed`): an address Access lets in that the site does not hold is named
- * (masked in a log); an admin the site holds that Access does not let in can only be counted.
+ * application (`adminListResponse`), to an Access service token only. Each answer has a fresh random salt and the
+ * SHA-256 of salt and address for each admin (`adminHash`), so the job never holds the addresses and the answer
+ * cannot be matched against a precomputed table. The job hashes each address Access lets in with the same salt and
+ * compares (`accessDriftHashed`): an address Access lets in that the site does not hold is named (masked in a log); an
+ * admin the site holds that Access does not let in can only be counted.
  */
 import { verifyAccessRequest } from "./access.mjs";
 import { base64url, sha256Hex } from "./encoding.mjs";
@@ -37,8 +37,8 @@ export const ADMIN_LIST_PATH = "/admin/access-drift";
 const normal = (email) => email.trim().toLowerCase();
 
 /**
- * The site's admin list from a roster (`ADMIN_EMAIL`, `CO_OWNER_EMAILS`) or a file (one address per line or comma-separated,
- * `#` starts a comment), lower-cased, blanks dropped.
+ * The site's admin list from a roster (`ADMIN_EMAIL`, `CO_OWNER_EMAILS`) or a file (one address per line or
+ * comma-separated, `#` starts a comment), lower-cased, blanks dropped.
  * @param {string} text
  */
 export function parseAdminList(text) {
@@ -184,7 +184,7 @@ function describe(rule) {
 
 /**
  * The differences between who Access lets in and the site's admins: in Access and not the app, in the app and not
- * Access, and Access's open rules. No drift when all three are empty.
+ * Access, and Access's open rules.
  * @param {Allowed} allowed
  * @param {string[]} admins
  * @returns {Drift}
@@ -199,7 +199,7 @@ export function accessDrift(allowed, admins) {
 }
 
 /**
- * The hash of one admin address under a salt: SHA-256 of `salt:address`, the address trimmed and lower-cased, as hex.
+ * The hash of one admin address under a salt: SHA-256 of `salt:address`, trimmed and lower-cased, as hex.
  * @param {string} salt @param {string} email
  */
 export async function adminHash(salt, email) {
@@ -207,11 +207,10 @@ export async function adminHash(salt, email) {
 }
 
 /**
- * The site's side: its admin list, hashed (`{ salt, hashes }`, the hashes sorted), for the drift job. Only a GET that
- * Access let through with a service token (a verified Access token for this application, `ACCESS_TEAM_DOMAIN` and
- * `ACCESS_AUD`, that names a `common_name` and no person), and with `clientId` that token alone, is answered; anything
- * else is 404, so the route shows nothing to a person or a stranger. `admins` is the site's list
- * (`adminEmails(env)` from `./access` for most). No-store.
+ * The site's side: its admin list, hashed (`{ salt, hashes }`, sorted). Only a GET that Access let through with a
+ * service token (a verified token for this application that names a `common_name` and no person), and with `clientId`
+ * that token alone, is answered; anything else is 404, so the route shows nothing to a person or a stranger. `admins`
+ * is the site's list (`adminEmails(env)` from `./access` for most). No-store.
  * @param {Request} request
  * @param {{ ACCESS_TEAM_DOMAIN?: string, ACCESS_AUD?: string }} env
  * @param {{ admins: readonly string[], clientId?: string, keys?: import("./access-login.mjs").KeySource, now?: number }} options
@@ -250,9 +249,8 @@ export async function adminListResponse(request, env, { admins, clientId, keys, 
 }
 
 /**
- * The job's side: the site's hashed list from `url`, through Access with the service token's id and secret (the
- * CF-Access-Client-Id and CF-Access-Client-Secret headers). Throws, naming the status, when Access or the site refuses
- * or the answer is not a list; never with the secret in it.
+ * The job's side: the site's hashed list from `url`, through Access with the service token's id and secret. Throws,
+ * naming the status, when Access or the site refuses or the answer is not a list; never with the secret in it.
  * @param {string} url
  * @param {{ clientId: string, clientSecret: string, fetch?: typeof fetch }} options
  * @returns {Promise<{ salt: string, hashes: string[] }>}
@@ -287,8 +285,8 @@ export async function fetchAdminList(
 }
 
 /**
- * The differences between who Access lets in and the site's hashed list: the addresses Access lets in whose hash the
- * site does not hold, how many of the site's hashes no address in Access matches, and Access's open rules.
+ * The differences between who Access lets in and the site's hashed list: addresses Access lets in whose hash the site
+ * does not hold, how many of the site's hashes no address in Access matches, and Access's open rules.
  * @param {Allowed} allowed
  * @param {{ salt: string, hashes: string[] }} list
  * @returns {Promise<{ onlyInAccess: string[], onlyInAppCount: number, admins: number, open: string[] }>}

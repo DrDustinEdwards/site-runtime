@@ -1,7 +1,6 @@
 /**
- * Signing a JWT with WebCrypto alone, RS256 or ES256: the GitHub App's token request (RS256), a Google service
- * account's assertion (RS256), Sign in with Apple's client secret and VAPID (ES256). Each was hand-rolled in a site
- * (carrel, capsid) or reached for `jose`; this is the one signer, with no dependency.
+ * Signing a JWT with WebCrypto alone, RS256 or ES256: the GitHub App's token request, a Google service account's
+ * assertion (RS256), Sign in with Apple's client secret and VAPID (ES256). No dependency.
  *
  * A key is a PEM (PKCS#8 "BEGIN PRIVATE KEY", or PKCS#1 "BEGIN RSA PRIVATE KEY" as GitHub hands out App keys, wrapped
  * here into PKCS#8 since WebCrypto imports PKCS#8 only), a private JWK, or a CryptoKey already imported. A PEM pasted
@@ -40,8 +39,7 @@ function der(tag, content) {
 }
 
 /**
- * A PEM private key as PKCS#8 bytes. A PKCS#1 RSA key is wrapped with the rsaEncryption algorithm id, so a GitHub App
- * key is pasted as downloaded.
+ * A PEM private key as PKCS#8 bytes. A PKCS#1 RSA key is wrapped with the rsaEncryption algorithm id.
  * @param {string} pem
  * @returns {Uint8Array<ArrayBuffer>}
  */

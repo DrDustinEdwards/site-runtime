@@ -1,4 +1,4 @@
-/** The shared leaf of the header check: the registry entry a check grades against, the result recorder, declared deviations and the policy parser. */
+/** The shared leaf of the header check: the registry entry a check grades against, the result recorder and the policy parser. */
 
 import { FAMILY_DEVIATIONS, SITE_DEVIATIONS } from "./sites-deviations.mjs";
 import { SITES, siteEntry } from "./sites-values.mjs";
@@ -13,8 +13,8 @@ import { SITES, siteEntry } from "./sites-values.mjs";
  */
 
 /**
- * The entry a check grades against: by id, or the registry's own entry with the deviations it leaves out; any
- * other object as it is.
+ * The entry a check grades against: by id, or the registry's own entry with the deviations it leaves out; any other
+ * object as it is.
  * @param {string | CheckedSiteEntry | undefined} site
  * @returns {CheckedSiteEntry | undefined}
  */
@@ -30,8 +30,8 @@ export function registryEntry(site) {
 /** @import { CheckResult } from "./check.mjs" */
 
 /**
- * A failed result an entry or the family declined, as the reason, or "". Only declinable results are looked up:
- * K1's cookie prefix, S2, C3, C7, C9, I3, and the family's (FAMILY_DEVIATIONS).
+ * A failed result an entry or the family declined, as the reason, or "". Only declinable results are looked up: K1's
+ * cookie prefix, S2, C3, C7, C9, I3, and the family's (FAMILY_DEVIATIONS).
  * @param {CheckedSiteEntry | undefined} entry
  * @param {string} id
  * @param {string} [name] the cookie or thing the result is about, which a deviation's `value` must list when it has one

@@ -1,12 +1,12 @@
 /**
- * The maintenance page, once, for every site: a 503 with `Retry-After`, a plain page and no cache, so a crawler comes
- * back instead of dropping the address and no browser or proxy keeps the notice after the site is back (MDN, 503
- * Service Unavailable). A site is in maintenance when its `MAINTENANCE` var is "1" or "true"; the owner sets it in the
+ * The maintenance page for every site: a 503 with `Retry-After`, a plain page and no cache, so a crawler comes back
+ * instead of dropping the address and no browser or proxy keeps the notice after the site is back (MDN, 503 Service
+ * Unavailable). A site is in maintenance when its `MAINTENANCE` var is "1" or "true"; the owner sets it in the
  * dashboard or a deploy, never in code, so turning it off needs no release.
  *
- * Self-contained on purpose: it renders with the app down, so it reads no database, loader or stylesheet. It carries
- * no inline style (a site's Content-Security-Policy would block one), so it keeps the browser's own type and honors
- * the reader's light or dark setting through `color-scheme`.
+ * Self-contained on purpose: it renders with the app down, so it reads no database, loader or stylesheet. It carries no
+ * inline style (a site's Content-Security-Policy would block one) and honors the reader's light or dark setting through
+ * `color-scheme`.
  */
 
 import { escapeHtml } from "./html.mjs";

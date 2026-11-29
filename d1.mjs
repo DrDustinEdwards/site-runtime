@@ -1,16 +1,16 @@
 /**
  * D1's statement limits, written once. D1 refuses a statement with more than 100 bound parameters ("too many SQL
- * variables", https://developers.cloudflare.com/d1/platform/limits/). An IN list built from data goes through inList,
- * one JSON parameter at any length; a multi-row insert is cut to fit with chunked and rowsPerInsert. LIKE patterns built from what someone typed are escaped here too, so a `%` or
- * `_` in a search box matches itself instead of everything.
+ * variables", https://developers.cloudflare.com/d1/platform/limits/). An IN list goes through inList, one JSON
+ * parameter at any length; a multi-row insert is cut to fit with chunked and rowsPerInsert. LIKE patterns built from
+ * typed text are escaped here too, so a `%` or `_` in a search box matches itself.
  */
 import { and, eq, lt, or, sql } from "drizzle-orm";
 
 /**
  * `column IN (the values)` bound as ONE parameter: the values travel as a JSON array that `json_each` opens
  * (https://developers.cloudflare.com/d1/sql-api/query-json/), so the list can be any length, the statement stays one
- * statement (an UPDATE or DELETE stays atomic, unlike a chunked loop), and SQLite still uses the column's index for
- * the IN subquery. An empty list matches nothing, as Drizzle's inArray does. Values are strings or numbers.
+ * statement (an UPDATE or DELETE stays atomic), and SQLite still uses the column's index. An empty list matches
+ * nothing, as Drizzle's inArray does. Values are strings or numbers.
  * @param {import("drizzle-orm").SQLWrapper} column
  * @param {readonly (string | number)[]} values
  */
@@ -66,8 +66,7 @@ export function escapeLike(text) {
 }
 
 /**
- * `column LIKE '%text%' ESCAPE '\'`: rows whose column holds `text` as typed (ASCII case-insensitive, as SQLite's
- * LIKE is).
+ * `column LIKE '%text%' ESCAPE '\'`: rows whose column holds `text` as typed (ASCII case-insensitive).
  * @param {import("drizzle-orm").SQLWrapper} column
  * @param {string} text
  */
@@ -86,7 +85,7 @@ export function likeStartsWith(column, text) {
 
 /**
  * A page cursor for a list ordered newest first by a time and then by id: `<ms>.<id>`. A time alone skips every row
- * that shares the millisecond of the page's last row; the id breaks the tie, so each row is on exactly one page.
+ * that shares the last row's millisecond; the id breaks the tie.
  * @param {number} at the last row's time in ms
  * @param {string} id the last row's id
  */
@@ -95,8 +94,8 @@ export function encodeCursor(at, id) {
 }
 
 /**
- * The time and id in a cursor from encodeCursor, or null when `text` is not one (so a bad cursor reads as the
- * first page, never as an error page).
+ * The time and id in a cursor from encodeCursor, or null when `text` is not one (a bad cursor reads as the first
+ * page, never an error page).
  * @param {string | null | undefined} text
  * @returns {{ at: number, id: string } | null}
  */
@@ -109,7 +108,7 @@ export function decodeCursor(text) {
 
 /**
  * The rows after a cursor in `ORDER BY at DESC, id DESC`: `at < value OR (at = value AND id < id)`. `at` is passed as
- * the time column takes it (a Date for a timestamp column), so Drizzle maps it as it maps any value of that column.
+ * the time column takes it (a Date for a timestamp column).
  * @param {import("drizzle-orm").Column} atColumn
  * @param {import("drizzle-orm").Column} idColumn
  * @param {unknown} at

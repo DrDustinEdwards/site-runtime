@@ -37,7 +37,7 @@ export async function auditSizeUrls({ sizeUrls, load, probe, add }) {
           `Cross-Origin-Resource-Policy is "${corpOf(got) || "unset"}", not cross-origin`,
         );
     }
-    // A3: the AVIF of the same size, by its .avif name (/media/photo.jpg.webp?w=640) or, on an older site, by f=avif.
+    // A3: the AVIF of the same size, by its .avif name or, on an older site, by f=avif.
     const parsed = new URL(size);
     if (
       !parsed.pathname.startsWith("/media/") ||
@@ -139,7 +139,6 @@ export function auditMedia({ all, url, absolute, add }) {
   for (const audio of all.filter((e) => e.tag === "audio")) {
     const { attrs } = audio;
     const problems = [];
-    // A player of its own counts as controls: buttons beside the <audio> in the element that holds it.
     const player =
       audio.parent &&
       descendants(audio.parent.parent ?? audio.parent).some((e) => e.tag === "button");
@@ -148,7 +147,7 @@ export function auditMedia({ all, url, absolute, add }) {
       problems.push(
         attrs.preload === undefined ? 'no preload="none"' : `preload="${attrs.preload}"`,
       );
-    // A sourceless <audio> is a player's one element (germomics' dock): its transcript belongs with the episode it is given.
+    // A sourceless <audio> is a player's one element: its transcript belongs with the episode it is given.
     const sourced = attrs.src !== undefined || descendants(audio).some((e) => e.tag === "source");
     if (!transcript && sourced) problems.push("no transcript link on the page");
     if (problems.length)

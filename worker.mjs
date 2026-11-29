@@ -1,48 +1,27 @@
 /**
  * The one Worker every React Router site runs: the gateway, the Renderer the Workers cache stores pages from, the
- * request log around them and the cron handler. A site names what is its own (its steps, header set, preloads).
+ * request log around them and the cron handler. A site names what is its own (steps, header set, preloads).
  *
- * The gateway's steps, in order:
- * 1. Canonical address (./url canonicalRedirect), first, so an http request never gets a policy whose report endpoint is
- *    http. `canonical.before` is a site's own earlier move; `canonical.keep(url)` keeps an address's trailing slash.
- * 2. Maintenance (./maintenance): every path but /health answers 503 while MAINTENANCE is on.
- * 3. /.well-known/security.txt (./security-txt, RFC 9116).
- * 4. The standard files (Prelum's standardFiles), when the site passes `files`.
- * 5. The speculation rules file (./prefetch), with the site's exclude list.
- * 6. CSP reports (./csp-report), limited per caller address by CSP_REPORT_RATE_LIMIT; with none, or over it, dropped (204).
- * 7. The operator API (./operator) at /api/operator, when the site passes `operator`.
- * 8. A cross-site write is refused (./origin refuseCrossSite) on every path but `crossSiteExempt` (default
- *    /api/auth/), before the steps, so an app's own cookie-authenticated API gets the check too.
- * 9. The site's own `steps`, in order; the first answer wins and gets the security set (a policy it carries is kept).
- *    A write a step accepts purges the stored pages when the step says so (`kit.purgeAfterWrite`).
- * 10. The page. A read with no cookie but `publicCookies`, not refused by `cacheable`, goes to the Renderer through the
- *     Workers cache, keyed on the path, the query without tracking parameters, the host and each public cookie's value
- *     (a file path too: anything not shared leaves with an edge no-store). Everything else is rendered live with its
- *     own nonce and leaves private, no-store unless the route said otherwise. A live write on a `purgeAfter` path
- *     (default /admin) purges the stored pages.
+ * Gateway steps, in order: canonical address first (./url), so an http request never gets a policy whose report
+ * endpoint is http; maintenance; security.txt; the standard files; speculation rules; CSP reports (limited per caller
+ * by CSP_REPORT_RATE_LIMIT, else dropped with 204); the operator API; a cross-site write refusal (./origin) on every
+ * path but `crossSiteExempt`, before the site's `steps`, so an app's cookie-authenticated API gets the check too; the
+ * `steps` (first answer wins and gets the security set); then the page.
+ *
+ * The page: a read with no cookie but `publicCookies`, not refused by `cacheable`, goes to the Renderer through the
+ * Workers cache, keyed on the path, the query without tracking parameters, the host and each public cookie's value.
+ * Everything else renders live with its own nonce and leaves private, no-store unless the route said otherwise. A live
+ * write on a `purgeAfter` path purges the stored pages.
  *
  * Every render gets a nonce (./react-entry), renewed per reader (./csp renewNonce). A 304 from the cache leaves out the
  * policy: RFC 9111 4.3.4 has the browser update its stored headers from a 304, and a new nonce would not match.
  *
- * On the way out every HTML answer carries the Speculation-Rules header, a private page is compressed by the Worker
- * (./edge-cache PRIVATE_PAGE_HEADERS), a 404 is counted (./not-found) unless under /api/ or /preview/ and goes through
- * `onNotFound`. A gateway that throws answers a plain 500 and logs `gateway_error`. A render whose route failed because
- * D1 was down answers 503 with Retry-After and no-store (./log databaseDownStatus).
- *
- * Around the gateway, outermost first: the request log (./log; the route named from the React Router build, loaded and
- * awaited inside the request, since a promise left from a finished request can stay unsettled in workerd), the site's
- * `wrap`, then the admin idle sign-out (./access) for each of `adminIdle`. Under `vite dev` a page also carries
- * `<meta property="csp-nonce">` for Vite's styles. A page a route marks shared (`public, max-age=0`) with no edge
- * lifetime is stored for publicPageHeaders' day, so a purge has something to reach; no site hook rewrites an answer's
- * Cache-Control.
+ * The request log wraps the gateway; the route is named from the React Router build, loaded and awaited inside the
+ * request, since a promise left from a finished request can stay unsettled in workerd. A page a route marks shared
+ * (`public, max-age=0`) with no edge lifetime is stored for publicPageHeaders' day, so a purge has something to reach.
  *
  * Cron: `cron(env, date, ctx)[controller.cron]` runs through ./cron runJobs, each job under its lease when CRON_LOCK is
- * bound; a trigger with no list warns `cron_unknown`. Every trigger arms the ticker when CRON_TICKER is bound.
- *
- * In workers/app.ts:
- *   const site = defineSite({ ... });
- *   export class Renderer extends siteRenderer(WorkerEntrypoint, site) {}
- *   export default siteWorker(site);
+ * bound; a trigger with no list warns `cron_unknown`.
  *
  * Needs `react-router` (not declared, as for ./context).
  */
@@ -87,16 +66,12 @@ export { SECURITY_TXT_PATH };
 /** @import { AccessSecrets, AdminSettings } from "./access.mjs" */
 
 /**
- * The secrets and dashboard vars every site's Worker reads through site-runtime, which `wrangler types` cannot see. A
- * site's env.d.ts extends it (`interface Env extends SiteSecrets {}`). Each is optional where the code that reads it
- * fails closed when unset.
+ * The secrets and dashboard vars site-runtime reads, which `wrangler types` cannot see; a site's env.d.ts extends it
+ * (`interface Env extends SiteSecrets {}`). Each is optional where the code that reads it fails closed when unset.
  *
- * - `MAINTENANCE`: "1" or "true" puts the site in maintenance (./maintenance).
- * - `ADMIN_IDLE_SECRET`: Keys the admin idle cookie (withAdminIdle `secret`), minted by the deploy.
- * - `OPERATOR_TOKEN`: The bearer for /api/operator (./operator), 32 characters or more; unset or short: 503.
+ * - `OPERATOR_TOKEN`: The bearer for /api/operator, 32 characters or more; unset or short: 503.
  * - `CARREL_SITE_KEY`: Carrel's key for site-api's /api/carrel/v1, 32 characters or more; unset or short: refused.
- * - `ANTHROPIC_API_KEY`: The Anthropic key for the site's AI features.
- * - `TURNSTILE_SITE_KEY`: Turnstile on the sign-in email link (./sign-in); on only when both keys are set.
+ * - `TURNSTILE_SITE_KEY`: on the sign-in email link only when both keys are set.
  * @typedef {AdminSettings & Partial<AccessSecrets> & { MAINTENANCE?: string; ADMIN_IDLE_SECRET: string; OPERATOR_TOKEN?: string; CARREL_SITE_KEY?: string; ANTHROPIC_API_KEY?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET_KEY?: string; }} SiteSecrets
  */
 
@@ -350,7 +325,7 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
   const idled = (request, env, ctx) => {
     /** @type {() => Promise<Response>} */
     let handle = () => guarded(request, env, ctx);
-    // Innermost first, so the list's first entry wraps the rest.
+    // Innermost first.
     for (const idle of [...(options.adminIdle ?? [])].reverse()) {
       const inner = handle;
       handle = () =>

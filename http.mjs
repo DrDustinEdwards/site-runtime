@@ -7,11 +7,10 @@
 export const OUTBOUND_TIMEOUT_MS = 20_000;
 
 /**
- * The caller as a rate-limit key: Cloudflare's edge address (`cf-connecting-ip`, set by the edge and never taken from
- * the client), an IPv4 address as it is and an IPv6 one by its /64 (`2001-db8-0-1/64`), since one host is handed a
- * whole /64 and would otherwise get a fresh bucket per address. Without the header (local dev, a test) every caller
- * shares the one key "unknown", so a request with no address fails closed into one bucket rather than minting a fresh
- * identity each time. Not for Turnstile's `remoteip` or anything that needs the address itself.
+ * The caller as a rate-limit key: Cloudflare's edge address (`cf-connecting-ip`, never taken from the client), an IPv4
+ * address as it is and an IPv6 one by its /64 (`2001-db8-0-1/64`), since one host is handed a whole /64. Without the
+ * header every caller shares the key "unknown", so a request with no address fails closed into one bucket. Not for
+ * Turnstile's `remoteip` or anything that needs the address itself.
  * @param {Request} request
  * @returns {string}
  */
@@ -111,8 +110,8 @@ export function mediaType(value) {
 /**
  * The coding to compress an answer with for this reader: br, else gzip, else null (RFC 9110 12.5.3; a q of 0 refuses,
  * `*` stands for any coding not named). The reader's own header is `request.cf.clientAcceptEncoding`: Cloudflare
- * rewrites the Accept-Encoding a Worker sees (developers.cloudflare.com/workers/runtime-apis/request/), so read alone it
- * hands br to a reader who takes only gzip.
+ * rewrites the Accept-Encoding a Worker sees (developers.cloudflare.com/workers/runtime-apis/request/), so read alone
+ * it hands br to a reader who takes only gzip.
  * @param {Request | undefined} request
  * @returns {"br" | "gzip" | null}
  */
@@ -147,8 +146,8 @@ function neverCached(body, status, type, extra) {
 }
 
 /**
- * fetch with a timeout: a hung upstream would otherwise hold the request, or a cron run, until the runtime cuts it
- * off. A caller's own signal wins.
+ * fetch with a timeout: a hung upstream would otherwise hold the request until the runtime cuts it off. A caller's own
+ * signal wins.
  * @type {typeof fetch}
  */
 export const timedFetch = (input, init) =>
@@ -209,9 +208,8 @@ export function isWorkerPreview(env) {
 }
 
 /**
- * The origin the site is served at today, for what tells another site about a page (IndexNow, webmentions, Carrel's
- * links): the `PUBLIC_ORIGIN` var when set (a site still on workers.dev before its cutover), else `canonical`, the
- * production origin canonicals and the sitemap always name.
+ * The origin the site is served at today, for what tells another site about a page: the `PUBLIC_ORIGIN` var when set
+ * (a site still on workers.dev), else `canonical`.
  * @param {{ PUBLIC_ORIGIN?: string }} env
  * @param {string} canonical
  */

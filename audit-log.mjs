@@ -1,33 +1,31 @@
 /**
- * The MCP servers' tool-call log: an append-only log of every tool call, with the caller, the arguments and the result,
- * and of the door's own events: a sign-in, a scope challenge, a rate-limited request.
+ * The MCP servers' append-only tool-call log: every tool call with its caller, arguments and result, and the door's own
+ * events (a sign-in, a scope challenge, a rate-limited request).
  *
- * A Durable Object with synchronous SQLite, one instance for the Worker, reached only from the Worker's own code. It
- * has no UPDATE; its one DELETE is retention, and it removes only rows already copied out and past retention.
- * Read it on the owner page (./owner-page), in the dashboard's Durable Object data view, or in the copies.
+ * A Durable Object with synchronous SQLite, one instance, reached only from the Worker's own code. It has no UPDATE; its
+ * one DELETE is retention, and removes only rows already copied out and past retention. Read it on the owner page
+ * (./owner-page), in the dashboard's Durable Object data view, or in the copies.
  *
  * - EXPORT. `exportAuditLog(env, bucket)`, from the cron, copies the rows not yet copied to R2, one JSON object per
  *   batch at `<prefix><first seq>-<last seq>.json` (`{ previous, keys, verified, rows }`, `previous` the hash of the row
  *   before the first), then marks them copied. Put an object lock on the prefix. Each batch is verified first with the
  *   public key of the bound secret; a failing batch is still copied (it is the evidence) and `auditLogCheck` fails
  *   until a later batch passes.
- * - RETENTION. Rows that are copied and older than `keepDays` (AUDIT_KEEP_DAYS, 90) are deleted; a row never
- *   copied is never deleted.
- * - ALERT. `auditLogCheck(env)` is a /health check (warn and alert): it fails when a `started` row has had no
- *   `finished` row for 15 minutes, when calls in the last hour pass `spikePerHour`, or when rows wait over two days.
+ * - RETENTION. Rows copied and older than `keepDays` (AUDIT_KEEP_DAYS, 90) are deleted; a row never copied never is.
+ * - ALERT. `auditLogCheck(env)` fails when a `started` row has had no `finished` row for 15 minutes, when calls in the
+ *   last hour pass `spikePerHour`, or when rows wait over two days.
  *
  * A refused call is one `refused` row. An allowed call is two: `started` is written before the API is called (the call
  * is refused if that write fails, so no tool runs unlogged), `finished` carries the result (its failure goes to the
- * Worker log). A row carries the caller's audit name (never a credential), the tool, the arguments and result, the
- * server's name and version, the OAuth client id and a correlation id (the `_meta.traceparent` trace id, else fresh). A
- * long string argument is stored as its length and a SHA-256 prefix. Every value is a bound parameter, so a CR or LF is
+ * Worker log). A row carries the caller's audit name (never a credential), the tool, arguments, result, the server's
+ * name and version, the OAuth client id and a correlation id (the `_meta.traceparent` trace id, else fresh). A long
+ * string argument is stored as its length and a SHA-256 prefix. Every value is a bound parameter, so a CR or LF is
  * data, never a new row.
  *
  * Tamper evidence: each row's `hash` is SHA-256 over the previous row's hash and its values, and `sig` is an Ed25519
  * signature (RFC 8032) of `hash` under a key derived (HKDF-SHA-256) from the Worker secret `AUDIT_SIGNING_KEY`; `key_id`
  * names the public key. The design follows AWS CloudTrail's log file validation.
- * - The secret is required. Without it no row is written, so no tool runs, and `auditLogCheck` fails. devkit's
- *   worker-deploy mints it (`generated-secrets: AUDIT_SIGNING_KEY`).
+ * - The secret is required. Without it no row is written, so no tool runs, and `auditLogCheck` fails.
  * - KEY ANCHOR. When the newest row was not signed by the current key, the log first writes a `chain-key` row signed
  *   by the new key: `{ from, fromPublicKey, to, publicKey }`, its hash covering the newest row before it; `from: null`
  *   marks the move from the earlier unsigned rows. Rotating is replacing the secret (README, The tool-call log).
@@ -140,10 +138,9 @@ function logStub(env) {
 }
 
 /**
- * Copies the rows not yet copied to `bucket`, then deletes copied rows older than `keepDays`. Run it from
- * the cron (./cron's `runJobs`); each run copies up to 20 batches of 1000 rows. Throws when a write fails, so nothing
- * is marked copied that is not. The copy is `{ previous, keys, verified, rows }`; a batch that fails verification is
- * still copied and logged.
+ * Copies the rows not yet copied to `bucket`, then deletes copied rows older than `keepDays`. Run from the cron
+ * (./cron's `runJobs`); each run copies up to 20 batches of 1000 rows. Throws when a write fails, so nothing is marked
+ * copied that is not. A batch that fails verification is still copied and logged.
  * @param {Partial<AuditEnv>} env
  * @param {{ put(key: string, value: string, options?: unknown): Promise<unknown> }} bucket
  * @param {{ prefix?: string, keepDays?: number }} [options]
@@ -217,9 +214,8 @@ export async function exportAuditLog(
 }
 
 /**
- * The tool-call log's /health check (./health's `healthResponse({ checks })`): fails as the header lists, when the
- * last copy's chain check failed, or when AUDIT_SIGNING_KEY is missing or short. The detail gives counts, a seq and a
- * reason only.
+ * The tool-call log's /health check (./health): fails when a copy's chain check failed or AUDIT_SIGNING_KEY is missing
+ * or short, plus the alerts above. The detail gives counts, a seq and a reason only.
  * @param {Partial<AuditEnv>} env
  * @param {{ spikePerHour?: number }} [options]
  * @returns {import("./health.mjs").HealthCheck}

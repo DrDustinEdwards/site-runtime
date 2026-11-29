@@ -1,8 +1,7 @@
 /**
  * Tell a person once when a check changes state: each run's results are compared with the stored state, a mail goes
  * out only when a check flips (one seen for the first time counts only when it fails), and the new states are recorded
- * only after the mail went, so a failed mail is tried again on the next run instead of losing the alert. From Carrel's
- * runHealth (app/lib/health.server.ts); the table is Carrel's `health_state`.
+ * only after the mail went, so a failed mail is tried again on the next run instead of losing the alert.
  */
 
 import { logEvent } from "./log.mjs";

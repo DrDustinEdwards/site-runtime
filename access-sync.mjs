@@ -1,12 +1,10 @@
 /**
- * Access sync: a site (or Carrel) asks Capsid to make its Cloudflare Access group hold exactly its list of people. Capsid
- * is the only holder of the Cloudflare token, so an app posts the whole list to Capsid's
+ * Access sync: a site (or Carrel) asks Capsid to make its Cloudflare Access group hold exactly its list of people.
+ * Capsid is the only holder of the Cloudflare token, so an app posts the whole list to Capsid's
  * `POST /ops/access-sync` with its own agent key. Capsid writes the group it pinned for the namespace (never one the
- * request names), frees the Zero Trust seats of the people in `removed`, and audits the call. The whole list is sent each
- * time, so a missed sync is mended by the next.
- *
- * This is only the call and the reading of the answer. Which people are on the list, where the outcome is kept and what
- * the page says stay the app's own. The key goes in the Authorization header and is never put in a result.
+ * request names), frees the Zero Trust seats of the people in `removed`, and audits the call. The whole list is sent
+ * each time, so a missed sync is mended by the next. The key goes in the Authorization header and is never put in a
+ * result.
  */
 import { errorMessage } from "./log.mjs";
 
@@ -20,7 +18,6 @@ export const CAPSID_ORIGIN = "https://mcp.dustinedwards.info";
 
 const TIMEOUT_MS = 15_000;
 
-/** The words end in one full stop, whether or not they came with one. */
 const sentence = (/** @type {string} */ words) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
 /**

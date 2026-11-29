@@ -1,71 +1,45 @@
 /**
- * The one way a person signs in to any of the family's sites, as Better Auth options a site spreads into its own
- * betterAuth({ ... }) beside its database, sessions and hooks (passkeys first, an emailed link before a passkey exists,
- * social sign-in only where a consumer app wants the reach). Admins are not here, they come through Cloudflare Access
- * (`./access`).
+ * How a person signs in to any of the family's sites: Better Auth options a site spreads into its own betterAuth({ ... })
+ * (passkeys first, an emailed link before a passkey exists, social sign-in only where an app wants it). Admins come
+ * through Cloudflare Access (`./access`). Async, because Apple's secret is signed with WebCrypto; build once per isolate.
  *
- * - PASSKEY: its relying party is the host of BETTER_AUTH_URL. The site's headers need PASSKEY_OVERRIDES (`./headers`),
- *   or OSHP's Permissions-Policy refuses every passkey sign-in. A new passkey must be discoverable (residentKey
- *   "required"), so it signs in from the browser's own list.
- * - EMAIL LINK AND CODE: first sign-in, a new device, recovery. No passwords: emailAndPassword is off. The one mail
- *   carries a link and a six-digit code (Better Auth's email OTP); the link signs in the browser that opens it (often
- *   not the tab that asked), the code is typed into the tab that asked. Both work once, last 10 minutes
- *   (SIGN_IN_EXPIRES_IN_SECONDS) and are stored hashed. Three wrong codes spend the code, and wrong codes count against
- *   the address across links (CODE_EMAIL_RULES). Only the link request mails: the OTP plugin's own send endpoints are
- *   off (disabledPaths), so the Turnstile check and the five a minute cover every sign-in mail.
- * - THE CODE WORKS ONLY IN THE BROWSER THAT ASKED (`codeBrowser`): the request that mails a code sets a signed CODE_COOKIE holding a random value whose SHA-256 is stored beside
- *   the code; a code typed with no cookie, or another browser's, is refused (400 CODE_OTHER_BROWSER) before the code is
- *   read, so it spends none of the tries (NIST SP 800-63B-4 3.2.5). The newest request replaces the binding. The link
- *   is not bound (a long random token, opened in the mail app's browser by design). The app's code (`appCode`) is bound
- *   the same way.
- * - THE LINK OPENS A PAGE, NOT A SIGN-IN: Better Auth's link is a GET that signs in, so a mail scanner would spend it.
- *   The mailed URL is the site's confirm page (`confirmPath`, CONFIRM_PATH by default) with the token in its query; its
- *   route action passes the POST to confirmSignInLink (`./sign-in-link.mjs`). A GET of the page signs nobody in.
- * - PER ADDRESS, AS WELL AS PER IP (`emailLimiter`, the site's RateLimiter Durable Object): five sign-in mails an hour,
- *   three wrong codes an hour and ten a day (across links), ten failed passkey or social sign-ins an hour (counted only
- *   once the request proved the address), and 100 a month per passkey (NIST SP 800-63B-4's cap). Checked in before
- *   hooks, so the form's auth.api call and a POST to /api/auth spend the same budget. A failing counter lets a mail or
- *   a passkey through (Foxhound's RULES.md 4.10) but refuses a typed code, the one thing a guesser can try a million of.
- * - WHAT THE MAIL CARRIES: the site's sendMagicLink({ email, url, token, code }) gets the confirm page's link (`url`,
- *   which holds `token`) and the `code`. The mail must carry both, the link untouched and the code as text, and say
- *   they last SIGN_IN_EXPIRES_IN_WORDS. Neither is ever logged: each signs in, so a send error must have them cut out.
- * - THE APP'S CODE, only when the site asks (`appCode: true`, with `sendSignInCode`). A phone app cannot open the link
- *   or show the Turnstile widget, so it asks for a code alone at APP_CODE_PATH and signs in at SIGN_IN_CODE_PATH; every
- *   other email OTP path stays off. `sendSignInCode({ email, code })` mails it, only for a sign-in. With no Turnstile
- *   in front, it is held to three a minute per address (APP_CODE_RATE_LIMIT).
- * - NO OAUTH TOKENS: with `social: true` the options carry `databaseHooks.account`, which blank Google's and Apple's
- *   tokens on every account write. A site with hooks of its own merges them: `databaseHooks: { ...signIn.databaseHooks, user }`.
- * - NO DISPOSABLE ADDRESSES: a plugin's user create hook refuses a new account at a disposable domain
- *   (`./sign-in-form`, isDisposableEmail), as BAD_REQUEST `disposable_email`. An existing account keeps working.
- * - TURNSTILE on the email link when TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are both set. Without both, the link
- *   request is refused (503 TURNSTILE_NOT_SET): it fails closed. A site waiting for its keys sets
- *   `turnstile: "off-until-keys"`, which lets it through with a warning line on every request. The widget is `./turnstile`.
- * - GOOGLE AND APPLE only when the site asks (`social: true`) and has the settings: GOOGLE_CLIENT_ID and
- *   GOOGLE_CLIENT_SECRET; APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY (`./apple-secret` makes the
- *   secret). Apple comes with Google, since an iPhone app that offers Google sign-in must offer Apple's too.
- * - FRESH: adding or deleting a passkey, changing the email, unlinking Google or Apple, deleting the account and
- *   listing sessions need a sign-in in the last FRESH_SECONDS (Better Auth's freshAge, and a before hook here for
- *   passkey delete and email change, which Better Auth leaves out). A site's own risky routes call requireFreshSession.
- * - SESSIONS END SESSION_SECONDS (30 days) after their sign-in: Better Auth's sliding refresh is off. A session also
- *   ends after SESSION_IDLE_SECONDS (7 days) unused (`sessionIdlePlugin`): its `updatedAt` moves on every read through
- *   /get-session, at most every SESSION_TOUCH_SECONDS, and a request with an idle session's cookie deletes it.
- * - SESSION DETAILS, when the site asks (`sessionDetails: true`, with SESSION_DETAILS_SQL's columns): each session keeps
- *   its coarse place (`coarseLocation` of request.cf) and a device id from a signed cookie (DEVICE_COOKIE), so the
- *   sessions list says where and when each was last used and the new-device notice tells a second browser of the same
- *   make from the first.
- * - SIGN-OUT CLEARS THE BROWSER: /sign-out answers with LOGOUT_HEADERS (`./headers`, Clear-Site-Data).
- * - EVERY AUTH EVENT IS LOGGED, AND EVERY CHANGE TO HOW A PERSON SIGNS IN IS TOLD TO THEM (`./sign-in-account.mjs`):
- *   one `./log` line per event from a plugin's hooks, and with the site's `sendSecurityNotice` a notice for each change
- *   (passkey, linked method, email to both addresses, sessions ended, account deleted, new device, recovery). A notice
- *   that fails to send is logged and the change stands. With `eventsDb` (AUTH_EVENTS_SQL) each event is also a row.
- * - A CHANGED EMAIL OR A RECOVERY ENDS EVERY OTHER SESSION; deleting the account ends them all (Better Auth).
- * - ACCOUNTS ARE JOINED ONLY BY A SIGNED-IN PERSON (linkSocial), never by a matching email at sign-in, the recurring
+ * - Passkey: the relying party is the host of BETTER_AUTH_URL. The site needs PASSKEY_OVERRIDES (`./headers`) or OSHP's
+ *   Permissions-Policy refuses every passkey sign-in. New passkeys are discoverable (residentKey "required").
+ * - Email link and code: no passwords. One mail carries a link (signs in the browser that opens it) and a six-digit
+ *   code (typed into the tab that asked). Both work once, last SIGN_IN_EXPIRES_IN_SECONDS, and are stored hashed. Three
+ *   wrong codes spend the code; wrong codes also count against the address across links (CODE_EMAIL_RULES). The OTP
+ *   plugin's own send endpoints are off (disabledPaths), so the Turnstile check and rate limit cover every mail.
+ * - A code works only in the browser that asked (`codeBrowser`): the mailing request sets a signed CODE_COOKIE whose
+ *   random value's SHA-256 is stored beside the code. A code with no cookie, or another browser's, is refused (400
+ *   CODE_OTHER_BROWSER) before it is read, so it spends no tries (NIST SP 800-63B-4 3.2.5). The link is not bound (a
+ *   long random token, opened in the mail app's browser by design). `appCode` is bound the same way.
+ * - The mailed URL is the site's confirm page (`confirmPath`), not Better Auth's link: that is a GET that signs in, so a
+ *   mail scanner would spend it. The page's route action passes a POST to confirmSignInLink (`./sign-in-link.mjs`).
+ * - Per address as well as per IP (`emailLimiter`, the RateLimiter Durable Object): five mails an hour, three wrong codes
+ *   an hour and ten a day, ten failed passkey or social sign-ins an hour, 100 a month per passkey (NIST SP 800-63B-4).
+ *   Checked before hooks, so the form's auth.api call and a POST to /api/auth spend the same budget. A failing counter
+ *   lets a mail or passkey through but refuses a typed code, the one thing a guesser can try a million of.
+ * - The mail must carry the `url` untouched and the `code` as text, and say they last SIGN_IN_EXPIRES_IN_WORDS. Neither
+ *   is ever logged: each signs in, so a send error must have them cut out.
+ * - `appCode: true` (with `sendSignInCode`): a phone app cannot open the link or show Turnstile, so it asks for a code
+ *   alone at APP_CODE_PATH and signs in at SIGN_IN_CODE_PATH; every other email OTP path stays off. With no Turnstile in
+ *   front, it is held to three a minute per address (APP_CODE_RATE_LIMIT).
+ * - `social: true`: `databaseHooks.account` blank Google's and Apple's tokens on every account write. A site with its
+ *   own hooks merges them: `databaseHooks: { ...signIn.databaseHooks, user }`. Apple comes with Google: an iPhone app
+ *   offering Google sign-in must offer Apple's too.
+ * - Turnstile on the email link needs both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY; without both the link request
+ *   fails closed (503 TURNSTILE_NOT_SET). `turnstile: "off-until-keys"` lets it through with a warning line.
+ * - Fresh: sensitive changes need a sign-in in the last FRESH_SECONDS (freshAge, plus a before hook for passkey delete
+ *   and email change, which Better Auth leaves out). A site's own risky routes call requireFreshSession.
+ * - Sessions end SESSION_SECONDS (30 days) after sign-in (sliding refresh is off) and after SESSION_IDLE_SECONDS
+ *   (7 days) unused (`sessionIdlePlugin`: `updatedAt` moves on reads at most every SESSION_TOUCH_SECONDS).
+ * - A changed email or a recovery ends every other session; deleting the account ends them all. Every auth event is
+ *   logged, and every change to how a person signs in is told to them (`./sign-in-account.mjs`); a failed notice is
+ *   logged and the change stands.
+ * - Accounts are joined only by a signed-in person (linkSocial), never by a matching email at sign-in: the recurring
  *   takeover path.
- * - RATE LIMITED IN THE DATABASE, keyed on Cloudflare's client address, in every environment, and the magic-link plugin
- *   adds its own five a minute. Sessions and counts live in the site's D1 (`session`, `rateLimit`), never KV, which is
- *   eventually consistent: a sign-out would take up to a minute to hold and a count could be lost.
- *
- * Async, because Apple's secret is signed with WebCrypto. A site builds its auth once per isolate and keeps the promise.
+ * - Rate limits live in the site's D1 (`session`, `rateLimit`), never KV, which is eventually consistent: a sign-out
+ *   would take up to a minute to hold and a count could be lost.
  */
 import { passkey } from "@better-auth/passkey";
 import { APIError } from "better-auth/api";
@@ -262,8 +236,7 @@ export async function signInOptions(
     expiresIn: SIGN_IN_EXPIRES_IN_SECONDS,
     allowedAttempts: 3,
     storeOTP: "hashed",
-    // Called only through APP_CODE_PATH, which is open only with appCode; otherwise the code goes out in the link's
-    // mail below. Only a sign-in code is mailed: the other kinds belong to endpoints that stay off.
+    // Only called through APP_CODE_PATH (open only with appCode). Only a sign-in code is mailed.
     sendVerificationOTP: async ({ email, otp: code, type }, ctx) => {
       if (!appCode || !sendSignInCode)
         throw new Error("sign-in codes are sent only with the sign-in link");
@@ -273,8 +246,8 @@ export async function signInOptions(
   const link = magicLink({
     expiresIn: SIGN_IN_EXPIRES_IN_SECONDS,
     storeToken: "hashed",
-    // One request, one mail: the link's request makes the code too, through the plugin's own server-only endpoint,
-    // so the code is stored the plugin's way (hashed, with its attempt count) and the newest code replaces the last.
+    // One request, one mail: the link's request makes the code through the plugin's server-only endpoint, so it is
+    // stored the plugin's way (hashed, with its attempt count) and replaces the last.
     sendMagicLink: async (data, ctx) => {
       const context = /** @type {{ context: unknown }} */ (/** @type {unknown} */ (ctx)).context;
       const code = await otp.endpoints.createVerificationOTP({
@@ -304,7 +277,6 @@ export async function signInOptions(
       rpName: siteName,
       origin: url.origin,
       authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
-      // A passkey the page did not name is stored with its provider's name, so a list never shows a blank.
       registration: {
         afterVerification: ({ ctx, verification }) => {
           const name = knownProvider(
@@ -334,7 +306,6 @@ export async function signInOptions(
   } else plugins.push(noTurnstile(turnstile === TURNSTILE_OFF_UNTIL_KEYS));
   plugins.push(codeBrowser(), emailLimit(emailLimiter));
 
-  // The provider's answer names the address a failed callback counts against (emailLimit).
   const mapProfileToUser = providerAddress(emailLimiter);
   /** @type {Record<string, { clientId: string, clientSecret: string, mapProfileToUser: typeof mapProfileToUser }>} */
   const socialProviders = {};
@@ -384,9 +355,8 @@ export async function signInOptions(
 }
 
 /**
- * Awaits a sign-in mail's send. A recipient on Email Service's suppression list (the sender threw `./email`
- * EmailNotSent, or anything with its code) becomes a 422 UNDELIVERABLE_EMAIL, so the page can say no mail can reach
- * that address. Any other failure is thrown as it came.
+ * Awaits a sign-in mail's send. A recipient on Email Service's suppression list (`./email` EmailNotSent, or anything
+ * with its code) becomes a 422 UNDELIVERABLE_EMAIL; any other failure is thrown as it came.
  * @param {unknown} sending a promise of the send, or what a synchronous sender returned
  */
 async function refuseUndeliverable(sending) {

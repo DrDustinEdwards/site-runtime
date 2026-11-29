@@ -1,12 +1,11 @@
 /**
- * A public page stored at the edge by the Workers cache, and purged by tag when the site writes. The scheme
- * dustinedwards.info runs, for every site: the Worker's default export is a gateway with cache disabled, which calls a
- * cacheable entrypoint (`ctx.exports.Renderer`) with `cf: { cacheKey: cacheKey(url) }`; the Renderer's responses are
- * stored. wrangler config: `"cache": { "enabled": true }` and
+ * A public page stored at the edge by the Workers cache, and purged by tag when the site writes. The Worker's default
+ * export is a gateway with cache disabled, which calls a cacheable entrypoint (`ctx.exports.Renderer`) with
+ * `cf: { cacheKey: cacheKey(url) }`; the Renderer's responses are stored. wrangler config: `"cache": { "enabled": true }` and
  * `"exports": { "default": { "type": "worker", "cache": { "enabled": false } }, "Renderer": { "type": "worker", "cache": { "enabled": true } } }`.
  *
- * A stored page is the same for every reader: no nonce shared between readers (hash the inline scripts, or `renewNonce`
- * in ./csp), no cookie, nothing signed in. Signed-in pages keep `private, no-store`.
+ * A stored page is the same for every reader: no shared nonce (hash the inline scripts, or `renewNonce` in ./csp), no
+ * cookie, nothing signed in. Signed-in pages keep `private, no-store`.
  */
 
 import { acceptedEncoding, mediaType } from "./http.mjs";
@@ -31,9 +30,9 @@ export const SHARED_CACHE_CONTROL = "public, max-age=0";
 export const UNCACHED = "private, no-store";
 
 /**
- * The `headers` of every private page (admin, signed-in, sign-in, account, any page drawn for one reader): UNCACHED
- * plus `no-transform`, so the Web Analytics beacon never reaches it and only public pages are counted. Cloudflare
- * then compresses nothing, so the Worker does (`compressUntransformed`). Pages only, never assets.
+ * The `headers` of every private page: UNCACHED plus `no-transform`, so the Web Analytics beacon never reaches it and
+ * only public pages are counted. Cloudflare then compresses nothing, so the Worker does (`compressUntransformed`).
+ * Pages only, never assets.
  */
 export const PRIVATE_PAGE_HEADERS = /* @__PURE__ */ Object.freeze({
   "Cache-Control": `${UNCACHED}, no-transform`,
@@ -46,9 +45,8 @@ const COMPRESSIBLE =
   /^(?:text\/|application\/(?:json|javascript|xml|[\w.-]+\+(?:json|xml))$|image\/svg\+xml$)/;
 
 /**
- * A `no-transform` answer, compressed by the Worker: Content-Encoding names the coding the reader takes (./http
- * acceptedEncoding) and the runtime encodes the body (`encodeBody: "automatic"`). Vary names Accept-Encoding.
- * An answer already encoded, with no body, or of a type not worth compressing comes back as it was.
+ * A `no-transform` answer, compressed by the Worker (Content-Encoding from ./http acceptedEncoding; Vary names
+ * Accept-Encoding). An answer already encoded, with no body, or not worth compressing comes back as it was.
  * @param {Response} response
  * @param {Request} [request]
  */
@@ -85,8 +83,8 @@ const UNTIL_FLOOR_SECONDS = 60;
  * The headers a route returns to have its page stored. A day fresh, a week served stale while it re-renders: safe
  * because every write purges and every deploy starts cold (the Worker version is in the key unless
  * `cross_version_cache` is on). Sent as `Cloudflare-CDN-Cache-Control`, never `s-maxage`, which implies
- * proxy-revalidate and refuses stale. `until` is when the page changes with no write to purge on (the next
- * scheduled post): it stays fresh no later than that, and no less than a minute.
+ * proxy-revalidate and refuses stale. `until` is when the page changes with no write to purge on (the next scheduled
+ * post): it stays fresh no later than that, and no less than a minute.
  * @param {{ tags?: string[], freshSeconds?: number, staleSeconds?: number, until?: Date | null, now?: Date }} [options]
  */
 export function publicPageHeaders({
@@ -126,9 +124,8 @@ export function publicPageHeaders({
 }
 
 /**
- * Query parameters that only say where a reader came from: ad and newsletter click ids and campaign tags. The page is
- * the same with or without them, so they are left out of the key; the Renderer still gets the full URL. `utm_` is
- * a prefix.
+ * Query parameters that only say where a reader came from (click ids, campaign tags). The page is the same with or
+ * without them, so they are left out of the key; the Renderer still gets the full URL. `utm_` is a prefix.
  */
 export const TRACKING_PARAMS = [
   "utm_",
@@ -159,8 +156,8 @@ const tracking = (/** @type {string} */ name) =>
 
 /**
  * The Renderer's cache key: the path, then the query without `TRACKING_PARAMS`, sorted so `?a&b` and `?b&a` share one
- * entry. A custom `cf.cacheKey` replaces the platform's own path and query. `dimensions` are what else the page varies
- * by (a theme read from a cookie), each added as `;name=value` after the query.
+ * entry. A custom `cf.cacheKey` replaces the platform's own. `dimensions` are what else the page varies by (a theme
+ * cookie), each added as `;name=value` after the query.
  * @param {URL | string} url
  * @param {{ dimensions?: Record<string, string | undefined> }} [options]
  */
@@ -183,12 +180,11 @@ const cookieNames = (/** @type {Request} */ request) =>
     .filter(Boolean);
 
 /**
- * Run in the Renderer on every response, last. Anything not marked shared, anything but a 200 and anything setting
- * a cookie is sent `private, no-store` (keeping `no-transform`) with an edge `no-store` and no tag, so the edge
- * stores only what a purge reaches. Pass the request: a page rendered for a cookie (other than `publicCookies`,
- * which the key already holds) is never stored, nor is the answer to a HEAD. A stored page with no validator gets
- * `Last-Modified`, so `forReader` can answer a returning reader 304. Returns the response, rebuilt when its
- * headers are immutable.
+ * Run in the Renderer on every response, last. Anything not marked shared, anything but a 200 and anything setting a
+ * cookie is sent `private, no-store` (keeping `no-transform`) with an edge `no-store` and no tag, so the edge stores
+ * only what a purge reaches. Pass the request: a page rendered for a cookie (other than `publicCookies`) is never
+ * stored, nor is the answer to a HEAD. A stored page with no validator gets `Last-Modified`, so `forReader` can answer
+ * a returning reader 304.
  * @param {Response} response
  * @param {Request} [request]
  * @param {{ publicCookies?: readonly string[] }} [options]
@@ -230,10 +226,10 @@ export function settleCacheHeaders(response, request, { publicCookies = [] } = {
 }
 
 /**
- * A shared page's ETag, from its body, so every stored copy carries the same validator (a render-time
- * `Last-Modified` differs between copies, so a conditional request got 200 from another copy). Run in the Renderer
- * (`forRenderer`, only GETs) before `settleCacheHeaders`. A page that is not shared, has a cookie to set, or names
- * its own ETag comes back as it was. Weak, since the edge compresses the body. Kept small: bundled bytes count.
+ * A shared page's ETag, from its body, so every stored copy carries the same validator (a render-time `Last-Modified`
+ * differs between copies, so a conditional request got 200 from another copy). Run in the Renderer before
+ * `settleCacheHeaders`. A page that is not shared, has a cookie to set, or names its own ETag comes back as it was.
+ * Weak, since the edge compresses the body.
  * @param {Response} response
  * @returns {Promise<Response>}
  */
@@ -254,8 +250,8 @@ export async function stampValidator(response) {
 }
 
 /**
- * The request the gateway sends the Renderer: a HEAD goes as a GET, so what the Workers cache renders and stores, on a
- * miss or a refresh of a stale page, is always the whole page. `forReader` then sends a HEAD reader the headers only.
+ * The request the gateway sends the Renderer: a HEAD goes as a GET, so what the cache stores is always the whole page.
+ * `forReader` then sends a HEAD reader the headers only.
  * @param {Request} request
  */
 export function forRenderer(request) {
@@ -264,10 +260,9 @@ export function forRenderer(request) {
 
 /**
  * Run in the gateway on what the Renderer returns: a stored page answered to a request that carries a cookie is told
- * `no-store` for the browser, failing closed, so a personalized page can never sit in a browser or proxy cache.
- * `publicCookies` names the cookies that change nothing private (a theme the key already holds): a request carrying
- * only those keeps the shared header, so its pages stay eligible for the back/forward cache. A reader who already holds
- * the page (If-None-Match, If-Modified-Since) gets a 304 with no body.
+ * `no-store` for the browser, failing closed, so a personalized page never sits in a browser or proxy cache.
+ * `publicCookies` are cookies that change nothing private: a request carrying only those keeps the shared header. A
+ * reader who already holds the page (If-None-Match, If-Modified-Since) gets a 304 with no body.
  * @param {Response} response
  * @param {Request} request
  * @param {{ publicCookies?: readonly string[] }} [options]
@@ -318,10 +313,9 @@ function notModified(response, request) {
 }
 
 /**
- * A page rendered for one reader, on a path that never reaches the Renderer: whatever its route said, it leaves
- * `private, no-store` with no edge header and no tag, so neither the edge nor a browser keeps it. A WebSocket upgrade
- * (101, or a Response carrying its `webSocket`) is the socket itself, not a page, and comes back as it is: rebuilding
- * it would drop the socket (the same rule as ./headers applyHeaderSet).
+ * A page rendered for one reader, on a path that never reaches the Renderer: it leaves `private, no-store` with no edge
+ * header and no tag. A WebSocket upgrade (101, or a Response carrying its `webSocket`) is the socket itself and comes
+ * back as it is: rebuilding it would drop the socket (the same rule as ./headers applyHeaderSet).
  * @param {Response} response
  */
 export function privateRender(response) {

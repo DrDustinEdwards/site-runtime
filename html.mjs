@@ -1,17 +1,16 @@
 /**
- * HTML escaping, and reading markup back, once, for every repo: local copies tended to miss the single quote.
+ * HTML escaping, and reading markup back, once, for every repo.
  *
  * The five characters that can end a text run or an attribute value: & < > " and '. The result is safe as element
  * content and as a single- or double-quoted attribute value. It is not safe in an unquoted attribute, in a URL
- * attribute that may hold `javascript:`, or inside <script> or <style>: those need their own encoding (`scriptJson`, for JSON in a <script>).
+ * attribute that may hold `javascript:`, or inside <script> or <style>: those need their own encoding (`scriptJson`).
  */
 
 /** @type {Readonly<Record<string, string>>} */
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
 /**
- * `value` as HTML text: & < > " ' replaced by their entities, every other character unchanged. A value that is not a
- * string is first made one with String(), as a template literal would.
+ * `value` as HTML text: & < > " ' replaced by their entities. A non-string is first made one with String().
  * @param {unknown} value
  * @returns {string}
  */
@@ -19,7 +18,6 @@ export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ESCAPES[ch] ?? ch);
 }
 
-// The names after U+00A0 in order: U+00A0 to U+00FF, Latin-1's letters and signs.
 const LATIN1 =
   "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro " +
   "para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil " +
@@ -29,8 +27,7 @@ const LATIN1 =
   "thorn yuml";
 
 /**
- * The named references mail and CMS markup carries: the markup five, Latin-1, typographic quotes, dashes and spaces,
- * arrows and the Latin-extended letters. Names are case-sensitive, as in HTML (`&Eacute;` is not `&eacute;`).
+ * The named references mail and CMS markup carries. Names are case-sensitive, as in HTML (`&Eacute;` is not `&eacute;`).
  * @returns {Readonly<Record<string, string>>}
  */
 function namedReferences() {
@@ -95,9 +92,8 @@ let named;
 
 /**
  * `text` with its character references read: decimal and hex numeric ones (a code point outside 1 to 0x10FFFF, or a
- * lone surrogate, stays as written) and the named ones in `namedReferences` (the markup five, Latin-1, typographic quotes, dashes,
- * spaces and arrows), in one pass, so `&amp;lt;` becomes `&lt;`, not `<`. Any other name stays as written. For reading a
- * page or an email back, never for making output safe.
+ * lone surrogate, stays as written) and the named ones in `namedReferences`, in one pass, so `&amp;lt;` becomes `&lt;`,
+ * not `<`. Any other name stays as written. For reading a page or an email back, never for making output safe.
  * @param {string} text
  * @returns {string}
  */
@@ -119,8 +115,7 @@ export function unescapeHtml(text) {
 
 /**
  * The attributes in a tag's text (`<a href="x" hidden>`, or just what follows the tag name), by lowercased name, with
- * their values read through `unescapeHtml`; an attribute with no value is "". The first of a repeated name wins, as in a
- * browser.
+ * values read through `unescapeHtml`; an attribute with no value is "". The first of a repeated name wins, as in a browser.
  * @param {string} text
  * @returns {Record<string, string | undefined>}
  */
@@ -135,7 +130,7 @@ export function htmlAttributes(text) {
 }
 
 /**
- * The addresses in a sitemap or sitemap index, in order: each `<loc>`, trimmed and read through `unescapeHtml`.
+ * The addresses in a sitemap or sitemap index, in order: each `<loc>`, trimmed and unescaped.
  * @param {string} xml
  * @returns {string[]}
  */
@@ -153,7 +148,7 @@ const SCRIPT_ESCAPES = /** @type {Record<string, string>} */ ({
 
 /**
  * JSON that is safe inside a <script> element: no "<", ">" or "&", and U+2028 and U+2029 escaped (React Router's own
- * escaping). Use it for a `<script type="application/json">` or a JSON-LD block.
+ * escaping). For a `<script type="application/json">` or a JSON-LD block.
  * @param {unknown} value
  * @returns {string}
  */

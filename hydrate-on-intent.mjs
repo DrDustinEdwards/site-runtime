@@ -1,17 +1,15 @@
 /**
  * Hydrate on intent, the browser half (the server half is ./deferred-scripts). A page that needs React only for one
  * thing, such as a player that keeps playing across client-side navigations, sends no React until the reader reaches
- * for that thing: React Router's boot waits on the page as JSON, and the first press of a control that needs the app
- * runs it. A pointer resting on such a control, or the focus reaching one, starts the work early. Once the app is live
- * the press is handed to its control, as if React had been there all along.
+ * for that thing: the first press of such a control runs React Router's boot, and a pointer resting on it or focus
+ * reaching it starts the work early. Once the app is live the press is handed to its control.
  *
- * Trusted Types safe by construction: nothing here writes markup or script text. The JSON is read, never run; the
- * route modules and the client entry load with `import()`, which no Trusted Types sink covers and which the page's
- * script-src governs as for any same-origin module; the module preloads are <link> elements with an href. So the page
- * needs no policy of its own beyond the network's (./trusted-types), and its CSP needs no new source.
+ * Trusted Types safe by construction: nothing here writes markup or script text. The JSON is read, never run; route
+ * modules and the client entry load with `import()`, which no Trusted Types sink covers and the page's script-src
+ * governs; module preloads are <link> elements with an href. No policy beyond the network's (./trusted-types) and no
+ * new CSP source are needed.
  *
- * Browser-only, no dependencies. A page that hydrates on load has no JSON holder, and every function here stays out of
- * its way.
+ * Browser-only, no dependencies. A page that hydrates on load has no JSON holder, and nothing here runs.
  */
 
 /** The id of the <script type="application/json"> that holds a deferred page's boot. */
@@ -52,7 +50,7 @@ export function markHydrated() {
 
 /**
  * The page's position is where the reader is now: ScrollRestoration, mounting as the page hydrates, would otherwise
- * restore one saved for this history entry on an earlier visit and move the page under the reader's hand.
+ * restore a position saved on an earlier visit and move the page under the reader's hand.
  */
 function forgetSavedScroll() {
   try {
@@ -107,12 +105,10 @@ let running = null;
 let failed = false;
 
 /**
- * Runs the page's React Router boot now: the module preloads, the context and its stream, the route modules, then the
- * client entry, which hydrates the page. Resolves once the entry has loaded (hydration follows; wait for
- * HYDRATED_EVENT for the app). Calling it again returns the same promise, a failed one included: a browser keeps a module
- * that failed to load failed, and the loader-data stream cannot be started twice, so a boot is never retried (the
- * presses fall back to the page's own behavior instead, as hydrateOnIntent does). On a page that hydrates on load it
- * does nothing.
+ * Runs the page's React Router boot now: module preloads, the context and its stream, route modules, then the client
+ * entry, which hydrates the page. Resolves once the entry has loaded (wait for HYDRATED_EVENT for the app). Calling it
+ * again returns the same promise, a failed one included: a browser keeps a failed module failed and the loader-data
+ * stream cannot be started twice, so a boot is never retried. On a page that hydrates on load it does nothing.
  */
 export function hydrateNow() {
   if (running) return running;
@@ -160,15 +156,12 @@ export function hydrateNow() {
  * live. Pressing, hovering or focusing a control that matches `selector` starts the boot.
  *
  * - `press(control)` runs inside the press itself, before the app exists, for what cannot wait (Safari refuses a
- *   play() that comes later). Return false when the press is complete without the app (it paused what it started),
- *   and it is not handed on.
+ *   play() that comes later). Return false when the press is complete without the app; it is not handed on.
  * - `warm(control)` runs when a pointer rests on a control or the focus reaches one, to ready the press.
  *
  * The control is found again by its position among the matches once the app is live, and gets the focus back if it
- * had it, then a click. If the boot fails (a chunk that did not load on a flaky network), the press that was waiting
- * becomes a full page load (a link's own address, else this page again), and later presses are no longer intercepted,
- * so they do what the server's page does by itself. Returns false on a page that hydrates on load, where nothing is
- * listened for.
+ * had it, then a click. If the boot fails, the waiting press becomes a full page load and later presses are no longer
+ * intercepted. Returns false on a page that hydrates on load.
  * @param {{ selector: string, press?: (control: HTMLElement) => boolean, warm?: (control: HTMLElement) => void }} options
  */
 export function hydrateOnIntent({ selector, press, warm }) {

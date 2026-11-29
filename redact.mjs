@@ -1,15 +1,11 @@
 /**
  * Secret redaction for text a Worker relays from somewhere it does not control: a CI log handed to an agent, an error
- * body from an outside API.
+ * body from an outside API. Each rule replaces the secret, never the line, with [REDACTED:<kind>]. Order matters: the
+ * specific shapes run first, so a GitHub token in `GITHUB_TOKEN=ghp_...` is named github-token, not the generic
+ * assignment.
  *
- * A CI log carries whatever the workflow echoed: a token a step printed by accident, an Authorization header from a
- * verbose curl, a key file cat'd while debugging. Each rule replaces the secret, never the line, with
- * [REDACTED:<kind>], so the reader still sees where it was and what kind it was. Order matters: the specific shapes run
- * first, so a GitHub token in `GITHUB_TOKEN=ghp_...` is named github-token rather than the generic assignment.
- *
- * This errs toward over-redacting. A false positive costs a reader one value; a false negative hands a credential to an
- * agent. A log line a site writes about itself goes through log.mjs's scrubText instead, which also cuts emails and URL
- * queries and leaves prose alone.
+ * This errs toward over-redacting: a false positive costs a reader one value, a false negative hands a credential to
+ * an agent. A line a site writes about itself goes through log.mjs's scrubText instead.
  *
  * @typedef {"private-key" | "anthropic-key" | "stripe-key" | "jwt" | "github-token" | "slack-token" | "aws-access-key-id" | "auth" | "assignment" | "high-entropy"} RedactionKind
  */
@@ -21,9 +17,9 @@
  */
 
 /**
- * The secret shapes log.mjs's scrubText cuts too, defined once here and shared: a PEM or PGP private key block (to the
- * end of the text when it is cut off; its \1 and \2 are its own groups), an Anthropic key, Stripe secret, restricted
- * and webhook-signing keys, a Slack token or webhook URL and an AWS access key id.
+ * The secret shapes log.mjs's scrubText cuts too, defined once here: a PEM or PGP private key block (to the end of the
+ * text when cut off; its \1 and \2 are its own groups), an Anthropic key, Stripe secret, restricted and
+ * webhook-signing keys, a Slack token or webhook URL and an AWS access key id.
  */
 export const SECRET_SHAPES = {
   privateKey:
@@ -41,28 +37,22 @@ const marker = (kind) => `[REDACTED:${kind}]`;
 /** @typedef {{ kind: RedactionKind, pattern: RegExp, replace?: (match: string, ...groups: string[]) => string }} Rule */
 
 /**
- * The rules in the order they run, built on first redact(): a bundle that imports only SECRET_SHAPES (log.mjs does)
- * leaves them out.
+ * The rules in the order they run, built on first redact() so a bundle that imports only SECRET_SHAPES leaves them out.
  * @returns {Rule[]}
  */
 function redactionRules() {
-  // A value the generic patterns may take: no whitespace, quote, separator or ampersand,
-  // and never an earlier marker, so a redacted value is not redacted twice under a
-  // vaguer name.
+  // A value the generic patterns may take: no whitespace, quote, separator or ampersand, and never an earlier marker.
   const VALUE = String.raw`(?!\[REDACTED)[^\s"',;&]{6,}`;
 
-  // Key names whose assigned value is a secret. Deliberately without bare "key" and
-  // "auth": "key" is every cache key in a CI log, and "auth" is "author".
+  // Key names whose assigned value is a secret. Not bare "key" (every cache key in a CI log) or "auth" ("author").
   const SECRET_NAME = String.raw`[A-Za-z0-9_.-]*(?:secret|token|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|signing[_-]?key|credential)[A-Za-z0-9_.-]*`;
 
   return [
-    // A PEM or PGP private key block, whole. An unterminated block (a log cut mid-key)
-    // is redacted to the end of the text rather than left half-shown.
+    // A PEM or PGP private key block, whole; an unterminated one (a log cut mid-key) is redacted to the end of the text.
     { kind: "private-key", pattern: SECRET_SHAPES.privateKey },
     // Header and payload are base64url JSON, so both start with eyJ ('{"').
     { kind: "jwt", pattern: /\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g },
-    // Classic (ghp_ personal, gho_ OAuth, ghu_ user-to-server, ghs_ server-to-server,
-    // ghr_ refresh) and fine-grained personal access tokens.
+    // Classic (ghp_, gho_, ghu_, ghs_, ghr_) and fine-grained personal access tokens.
     {
       kind: "github-token",
       pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g,
@@ -70,9 +60,8 @@ function redactionRules() {
     { kind: "slack-token", pattern: SECRET_SHAPES.slackToken },
     { kind: "slack-token", pattern: SECRET_SHAPES.slackWebhook },
     { kind: "aws-access-key-id", pattern: SECRET_SHAPES.awsAccessKeyId },
-    // An Authorization header's value, with its scheme kept. The scheme word is never
-    // taken as the value, so a header whose value an earlier rule already redacted is
-    // left as it is.
+    // An Authorization header's value, scheme kept. The scheme word is never taken as the value, so a header an earlier
+    // rule already redacted is left alone.
     {
       kind: "auth",
       pattern: new RegExp(
@@ -88,8 +77,7 @@ function redactionRules() {
       pattern: /\b(Bearer|Basic)(\s+)(?=[A-Za-z0-9._~+/-]*[0-9+/=])[A-Za-z0-9._~+/-]{8,}=*/gi,
       replace: (_m, scheme, space) => `${scheme}${space}${marker("auth")}`,
     },
-    // Anthropic keys and Stripe secret, restricted and webhook-signing keys: the shapes log.mjs's scrubText knows, after the
-    // header rules so a key sent as a Bearer value is named auth.
+    // Anthropic and Stripe keys, after the header rules so a key sent as a Bearer value is named auth.
     { kind: "anthropic-key", pattern: SECRET_SHAPES.anthropicKey },
     { kind: "stripe-key", pattern: SECRET_SHAPES.stripeKey },
     // NAME=value, NAME: value, "name": "value", ?name=value, for a secret-shaped name.

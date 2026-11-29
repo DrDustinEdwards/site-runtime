@@ -1,16 +1,14 @@
 /**
- * The one error answer every site's JSON API gives: RFC 9457 problem details (`application/problem+json`), with the
+ * The one error answer every site's JSON API gives: RFC 9457 problem details (`application/problem+json`) with the
  * machine-readable `code` as an extension member. site-api answers this way too.
  *
- * A body looks like `{ type, title, status, detail, code, ...extensions }`. `type` is "about:blank" unless the site
- * passes a `typeBase` (a page that explains each code, the code appended), and then `title` is the HTTP status phrase,
- * as RFC 9457 section 4.2.1 asks. A client reads `code` to branch and `detail` to show.
+ * A body is `{ type, title, status, detail, code, ...extensions }`. `type` is "about:blank" unless the site passes a
+ * `typeBase` (a page explaining each code, the code appended), and then `title` is the HTTP status phrase (RFC 9457
+ * section 4.2.1). A client reads `code` to branch and `detail` to show.
  *
- * Framework-free: a Hono app, a React Router action and a bare Worker all throw an AppError and answer with
- * errorResponse. Any thrown error with a numeric `status` and a string `code` (a domain error from a shared core
- * package, Hono's HTTPException with a code) is answered the same way, and a schema error that carries `issues` (zod,
- * Valibot, any Standard Schema validator) is a 422 `validation` with the issues as `errors`, without importing any of
- * them.
+ * Framework-free: throw an AppError and answer with errorResponse. Any thrown error with a numeric `status` and a
+ * string `code` is answered the same way, and a schema error that carries `issues` (zod, Valibot, any Standard Schema
+ * validator) is a 422 `validation` with the issues as `errors`, without importing any of them.
  */
 
 import { logEvent } from "./log.mjs";
@@ -154,8 +152,8 @@ function isSchemaError(error) {
 /**
  * The answer for anything a route threw. A known error (AppError, a domain error, an HTTPException with a code) is
  * answered as it says; a schema error is 422 `validation` with its issues (path and message only) as `errors`; a
- * thrown Response is passed on as it is (site-runtime ./body throws its 413 and 415 that way); anything else is logged
- * under `event` (default "api_unhandled") with the request id and answered 500 `internal` without its message.
+ * thrown Response is passed on as it is; anything else is logged under `event` (default "api_unhandled") with the
+ * request id and answered 500 `internal` without its message.
  * @param {unknown} error
  * @param {{ typeBase?: string, requestId?: string, event?: string, instance?: string }} [options]
  * @returns {Response}

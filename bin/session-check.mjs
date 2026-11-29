@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // site-runtime-session-check: every server-side Better Auth session read goes through `sessionLookup` (./sign-in).
 // Given the request, Better Auth 1.7 answers `auth.api.getSession` with a Response unless the call says
-// `asResponse: false`, and a Response has no `user`, so a call written by hand can read every signed-in person as signed
-// out `sessionLookup(request)` always says it, and passes the request on a GET for sessionDetails.
+// `asResponse: false`, and a Response has no `user`, so a hand-written call reads every signed-in person as signed
+// out. `sessionLookup(request)` always says it, and passes the request on a GET for sessionDetails.
 //
 //   site-runtime-session-check [dir ...]        default: app
 //
 // Each `api.getSession(` whose argument is not `sessionLookup(...)` is a GitHub annotation,
 // `::error file=<path>,line=<n>,title=session-read::...`; exit 1 on any, 0 with none, 2 when a directory is missing.
-// Comments are skipped; node_modules, build output and test files are not read.
+// Comments, node_modules, build output and test files are skipped.
 
 import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";

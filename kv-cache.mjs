@@ -1,7 +1,6 @@
 /**
- * A KV-held copy of a read that many requests repeat and that changes rarely: a counting query over most of a table
- * on every page (Foxing's nav clubs and genre facets), a bucket listing behind /health (dei's media index verdict).
- * Every site wrote the same read-through by hand.
+ * A KV-held copy of a read that many requests repeat and that changes rarely: a counting query over most of a table on
+ * every page, a bucket listing behind /health.
  *
  * - A hit is a value `valid` accepts (default: anything but null); anything else, or a KV read that throws, is a miss.
  *   `refresh` skips the lookup and always reads (a "fresh" request), and what it reads still replaces the entry.
@@ -59,7 +58,6 @@ export async function kvCached(kv, key, { ttl, valid = (v) => v !== null, keep, 
       expirationTtl: Math.max(KV_MIN_TTL, Math.ceil(ttl)),
     });
   } catch (error) {
-    // A failed write costs one more read, never the answer.
     logEvent("kv_cache_write_failed", { key, error }, { level: "warn" });
   }
   return value;

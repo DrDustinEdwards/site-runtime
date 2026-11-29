@@ -1,16 +1,14 @@
 /**
  * The sign-in page's server side, the same on every site: what its route action does with the form, where a sign-in
- * may land, the Google and Apple start, the email change and account deletion options, and the words for each answer.
- * Capsomer's sign-in screen (`capsomer/react/sign-in`) is the page these answer.
+ * may land, the Google and Apple start, and the words for each answer.
  *
- * - THROUGH THE HANDLER, NEVER auth.api: only Better Auth's HTTP handler runs its rate limiter and the captcha plugin's
- *   Turnstile check, so a form that called auth.api skipped both. Each request is a POST
- *   to the site's own handler with the origin Better Auth checks, the client address its limiter counts and the user
- *   agent, and nothing else of the browser's.
+ * - THROUGH THE HANDLER, NEVER auth.api: only Better Auth's HTTP handler runs its rate limiter and the captcha
+ *   plugin's Turnstile check, so a form that called auth.api skipped both. Each request is a POST to the site's own
+ *   handler with the origin Better Auth checks, the client address its limiter counts and the user agent, and nothing
+ *   else of the browser's.
  * - THE SAME ANSWER FOR EVERY ADDRESS: a link request says "sent" whether or not the address has an account; the only
- *   refusals shown are about the site (the check, the limits, the link switched off), never the address.
+ *   refusals shown are about the site, never the address.
  * - NEVER LOGGED: the address, the code and the link. A failure logs its status and Better Auth's code only.
- * - ONE SET OF WORDS (SIGN_IN_WORDS): every site says the same thing for the same answer.
  */
 import { logEvent, OWASP_EVENTS, requestFields } from "./log.mjs";
 import {
@@ -44,13 +42,12 @@ export { accountFormAction, accountOptions, ACCOUNT_INTENTS } from "./sign-in-ac
 
 /**
  * Where a sign-in may land: a path on this site, or `fallback`. Every check is anchored at the start, because the
- * path's own query may carry an absolute URL (an OAuth authorize page's redirect_uri, RFC 8707's resource=), and a
- * substring check would break those. Refused: absolute and protocol-relative ("//host") targets, a backslash ("/\host",
- * which some browsers read as "//host"), and any character outside printable ASCII (a browser strips a tab or newline,
- * so "/\t/host" becomes "//host", and a header cannot carry the rest). A value encoded twice ("%2Fpath") is decoded
- * once more; one already a path is left alone, since a second decode would rewrite its query. With `within`, the path
- * must also be one of those paths or under one ("/account" takes "/account", "/account/x" and "/account?x"), after its
- * dot segments are resolved, so "/account/../admin" is "/admin".
+ * path's own query may carry an absolute URL (an OAuth authorize page's redirect_uri, RFC 8707's resource=). Refused:
+ * absolute and protocol-relative ("//host") targets, a backslash ("/\host", which some browsers read as "//host"),
+ * and any character outside printable ASCII (a browser strips a tab or newline, so "/\t/host" becomes "//host"). A
+ * value encoded twice ("%2Fpath") is decoded once more; one already a path is left alone, since a second decode would
+ * rewrite its query. With `within`, the path must also be one of those paths or under one, after its dot segments are
+ * resolved, so "/account/../admin" is "/admin".
  * @param {unknown} raw
  * @param {{ fallback?: string, within?: readonly string[] }} [options]
  */
@@ -65,8 +62,7 @@ export function safeNextPath(raw, { fallback = "/", within } = {}) {
     }
   }
   if (!isSameOriginPath(path)) return fallback;
-  // The path the browser will land on: dot segments ("/account/../admin", "/account/%2e%2e/admin") resolved, so
-  // `within` is checked against where the reader actually goes.
+  // Dot segments ("/account/../admin", "/account/%2e%2e/admin") resolved, so `within` is checked against where the reader goes.
   const resolved = new URL(path, "https://x.invalid");
   path = resolved.pathname + resolved.search + resolved.hash;
   // Resolving can itself make a protocol-relative path ("/..//host" is "//host"), so the check runs again.
@@ -93,10 +89,9 @@ export function safeNextPath(raw, { fallback = "/", within } = {}) {
 
 /**
  * Asks Better Auth for the sign-in mail (the link and its code). `callbackURL` is where the link lands,
- * `newUserCallbackURL` where it lands for a new account (default the same), `errorCallbackURL` where a spent or
- * expired link goes (the confirm page, which says which). Each is a path or an absolute URL on the site. A sent mail's
- * answer carries the Set-Cookie that ties its code to this browser (`./sign-in`'s codeBrowser): the page's answer must
- * send it, or the code typed in this tab is refused.
+ * `newUserCallbackURL` where it lands for a new account, `errorCallbackURL` where a spent or expired link goes. A sent
+ * mail's answer carries the Set-Cookie that ties its code to this browser (`./sign-in`'s codeBrowser): the page's
+ * answer must send it, or the code typed in this tab is refused.
  * @param {AuthLike} auth
  * @param {Request} request
  * @param {{ email: string, captchaToken?: string, callbackURL: string, newUserCallbackURL?: string, errorCallbackURL?: string }} link
@@ -114,10 +109,8 @@ export async function requestSignInLink(auth, request, link) {
     });
     if (res.ok) return { status: "sent", headers: setCookies(res) };
     const code = await errorCode(res);
-    // Better Auth's per-IP limit, or the address's five mails an hour (EMAIL_RATE_LIMITED), which says "later".
     if (res.status === 429)
       return { status: code === "EMAIL_RATE_LIMITED" ? "email-limited" : "limited" };
-    // The captcha plugin's refusals: no token, or one Cloudflare would not pass.
     if (code === "MISSING_RESPONSE" || code === "VERIFICATION_FAILED")
       return { status: "check-failed" };
     // Turnstile's keys are missing (TURNSTILE_NOT_SET, failing closed), or the per-address counter is down.
@@ -144,8 +137,7 @@ export async function requestSignInLink(auth, request, link) {
 /**
  * Signs this browser in with the six-digit code from the same mail (Better Auth's email OTP). The link signs in the
  * browser that opens it, often the mail app's; the code signs in the tab that asked. A wrong code counts, and after
- * three it is spent while the link still works. On success the answer carries only the session's Set-Cookie headers,
- * for the page's redirect.
+ * three it is spent while the link still works.
  * @param {AuthLike} auth
  * @param {Request} request
  * @param {{ email: string, code: string }} attempt
@@ -184,18 +176,15 @@ export async function signInWithCode(auth, request, { email, code }) {
 }
 
 /**
- * What the sign-in page shows after its action: the address the mail went to (the "Check your inbox" screen with the
- * code box), the email form's error, or the code's error.
+ * What the sign-in page shows after its action.
  * @typedef {{ sent: string | null, error: string | null, codeError: string | null }} SignInFormState
  */
 
 /**
  * The sign-in page's whole action. A post with `intent=code` signs in with the typed code; any other asks for the
- * link. `landing(next)` is where a sign-in by link or code goes (the passkey offer, or the page itself), from the
- * form's `next` checked by safeNextPath with `next`'s options; `newUserLanding` where a new account's link goes.
- * On a signed-in code the result has `location` and `headers` for the site's redirect; otherwise `state` and the
- * HTTP `status` for the page, and after a sent mail `headers` too, which the page's answer must send (the cookie that
- * ties the code to this browser).
+ * link. `landing(next)` is where a sign-in goes, from the form's `next` checked by safeNextPath; `newUserLanding`
+ * where a new account's link goes. A signed-in code returns `location` and `headers` for the site's redirect;
+ * otherwise `state` and the HTTP `status`, and after a sent mail `headers` too (the cookie tying the code to this browser).
  * @param {AuthLike} auth
  * @param {Request} request
  * @param {FormData} form
@@ -250,9 +239,9 @@ export async function signInFormAction(auth, request, form, site) {
 }
 
 /**
- * Starts a Google or Apple sign-in from the page's form POST (`/auth/google`, `/auth/apple`), so the provider and the
- * landing are decided on the server. Through `auth.handler`, so Better Auth's per-address limiter counts it. Answers the
- * provider's URL and Better Auth's Set-Cookie (its OAuth state), or null when the provider is not set up.
+ * Starts a Google or Apple sign-in from the page's form POST, through `auth.handler` so Better Auth's per-address
+ * limiter counts it. Answers the provider's URL and Better Auth's Set-Cookie (its OAuth state), or null when the
+ * provider is not set up.
  * @param {AuthLike} auth
  * @param {Request} request
  * @param {{ provider: string, callbackURL: string, newUserCallbackURL?: string, errorCallbackURL: string }} start
@@ -277,8 +266,8 @@ export async function startSocialSignIn(
 }
 
 /**
- * Better Auth's HTTP surface (/api/auth/*) for a site's route: the handler's answer, marked no-store when it says
- * nothing, since its answers carry sessions and passkey challenges and no browser or proxy may keep one.
+ * Better Auth's HTTP surface (/api/auth/*) for a site's route: marked no-store when the answer says nothing, since
+ * its answers carry sessions and passkey challenges.
  * @param {AuthLike} auth
  * @param {Request} request
  */

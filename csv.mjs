@@ -1,13 +1,12 @@
 /**
- * CSV for every site, once: a table written as RFC 4180 text that a spreadsheet opens as data, read back the same
- * way, and answered as a download. The browser's save-as-file is ./csv-client.
+ * CSV for every site: a table written as RFC 4180 text that a spreadsheet opens as data, read back the same way, and
+ * answered as a download. The browser's save-as-file is ./csv-client.
  *
- * Writing follows RFC 4180 (https://www.rfc-editor.org/rfc/rfc4180): commas between fields, CRLF after every record
- * including the last, a field quoted when it holds a comma, a double quote, CR or LF, and a quote inside one written
- * twice. A text cell a spreadsheet would read as a formula gets an apostrophe in front, so it opens as text (OWASP,
- * https://owasp.org/www-community/attacks/CSV_Injection): `=`, `+`, `-`, `@`, tab, CR, LF, and the full-width
- * ＝ ＋ － ＠ that spreadsheets fold to ASCII. A number, boolean or date cannot hold a formula and is written as itself,
- * and so is a text that is only a number (`-5.00`), so an amount stays a number.
+ * Writing follows RFC 4180 (https://www.rfc-editor.org/rfc/rfc4180): CRLF after every record including the last, a
+ * field quoted when it holds a comma, a double quote, CR or LF, and a quote inside one written twice. A text cell a
+ * spreadsheet would read as a formula gets an apostrophe in front (OWASP, https://owasp.org/www-community/attacks/CSV_Injection):
+ * `=`, `+`, `-`, `@`, tab, CR, LF, and the full-width ＝ ＋ － ＠ that spreadsheets fold to ASCII. A number, boolean or
+ * date cannot hold a formula and is written as itself, and so is a text that is only a number (`-5.00`).
  */
 
 import { attachmentResponse } from "./r2-object.mjs";
@@ -49,7 +48,7 @@ function textOf(value) {
 }
 
 /**
- * One field: null and undefined empty, a list its items joined with "; ", guarded, then quoted when it needs it.
+ * One field: null and undefined empty, a list joined with "; ", guarded, then quoted when it needs it.
  * @param {unknown} value
  */
 export function csvCell(value) {
@@ -75,7 +74,7 @@ export function toCsv(header, rows) {
 }
 
 /**
- * Records as a file: the columns are `columns`, or the first record's keys in order; a missing key is an empty cell.
+ * Records as a file: the columns are `columns`, or the first record's keys; a missing key is an empty cell.
  * @param {readonly Readonly<Record<string, unknown>>[]} records
  * @param {readonly string[]} [columns]
  */
@@ -132,9 +131,9 @@ export function parseCsv(text) {
 }
 
 /**
- * A download answer: ./r2-object attachmentResponse with the CSV type (attachment with this file name, nosniff,
- * no-store, so an export of private rows is never cached by a heuristic); `init` adds status and headers, and its
- * Cache-Control replaces no-store for an export meant to be shared.
+ * A download answer: ./r2-object attachmentResponse with the CSV type (attachment, nosniff, no-store, so an export of
+ * private rows is never cached by a heuristic); `init` adds status and headers, and its Cache-Control replaces
+ * no-store for an export meant to be shared.
  * @param {string} csv
  * @param {string} filename
  * @param {ResponseInit} [init]

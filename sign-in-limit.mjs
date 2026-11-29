@@ -13,17 +13,14 @@ import {
   SIGN_IN_FAILURE_RULES,
 } from "./sign-in-limits.mjs";
 
-/** The endpoints whose mails spend an address's budget, counted on each request. */
 const MAIL_LIMITED = new Set(["/sign-in/magic-link", APP_CODE_PATH]);
 
-/** The address Google or Apple named in a web sign-in's callback, by the request's auth context (`providerAddress`). */
 const callbackAddress = new WeakMap();
 
 /**
  * The providers' `mapProfileToUser`: it maps nothing, and notes the address the provider answered with for the
- * callback's request, so a failed callback counts against it. When that address is already over
- * SIGN_IN_FAILURE_RULES the callback stops here, before any account is read, and goes back to the sign-in's error page
- * with `?error=EMAIL_RATE_LIMITED`.
+ * callback's request, so a failed callback counts against it. When that address is already over SIGN_IN_FAILURE_RULES
+ * the callback stops here, before any account is read, and goes to the error page with `?error=EMAIL_RATE_LIMITED`.
  * @param {Parameters<typeof limit>[0] | undefined} namespace
  */
 export function providerAddress(namespace) {
@@ -52,11 +49,10 @@ export function providerAddress(namespace) {
 
 /**
  * The address a failed passkey or social sign-in counts against, and the passkey's own key. A failure counts against
- * an address only when the request proved something about it, so nobody can spend a person's budget by naming them
- * a passkey's owner, by a credential id that is a real passkey, or the
- * address the provider answered a web callback with (`providerAddress`), after the provider checked the person. The
- * app's ID token names an address it has not proved (it fails before its signature checks out), and a callback
- * before the provider answers names none, so Better Auth's per-IP limit is all that holds those.
+ * an address only when the request proved something about it, so nobody can spend a person's budget by naming them:
+ * a passkey's owner (by a credential id that is a real passkey) or the address the provider answered a web callback
+ * with (`providerAddress`). The app's ID token names an address it has not proved, and a callback before the provider
+ * answers names none, so Better Auth's per-IP limit is all that holds those.
  * @param {any} ctx
  * @returns {Promise<{ address: string | null, passkey: string | null }>}
  */
@@ -80,9 +76,9 @@ async function failureKeys(ctx) {
 }
 
 /**
- * Whether the address has a live sign-in code, as the email OTP plugin stores it. A wrong code counts against an
- * address only then: a code typed when none was sent proves nothing about the address, so it is held per IP alone.
- * After a wrong guess the plugin puts the code back with one more try spent, so the after hook still finds it.
+ * Whether the address has a live sign-in code. A wrong code counts against an address only then: a code typed when
+ * none was sent proves nothing about the address, so it is held per IP alone. After a wrong guess the plugin puts the
+ * code back with one more try spent, so the after hook still finds it.
  * @param {any} ctx @param {unknown} email
  */
 async function hasPendingCode(ctx, email) {
@@ -93,15 +89,14 @@ async function hasPendingCode(ctx, email) {
   return Boolean(row) && new Date(row.expiresAt) > new Date();
 }
 
-/** The endpoints whose failures count against an address and a passkey. */
 const FAILURE_LIMITED = new Set(["/passkey/verify-authentication", "/callback/:id"]);
 
 /**
- * The per-address limits as one plugin. Its before hooks run after the captcha plugin and Better Auth's per-IP limit
- * (both on the request, before any hook), so a request without a Turnstile pass spends nothing of an address's budget.
- * A mail is counted when asked for; a typed code, a passkey and a social sign-in are checked before (a peek, which
- * counts nothing) and counted only when they fail, in the after hook. A code is refused when the counter cannot
- * answer, and so is every code on a site with no `emailLimiter`; a mail or a passkey goes through.
+ * The per-address limits as one plugin. Its before hooks run after the captcha plugin and Better Auth's per-IP limit,
+ * so a request without a Turnstile pass spends nothing of an address's budget. A mail is counted when asked for; a
+ * typed code, a passkey and a social sign-in are checked before (a peek) and counted only when they fail. A code is
+ * refused when the counter cannot answer, and so is every code on a site with no `emailLimiter`; a mail or a passkey
+ * goes through.
  * @param {Parameters<typeof limit>[0] | undefined} namespace
  */
 export function emailLimit(namespace) {

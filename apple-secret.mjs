@@ -1,10 +1,10 @@
 /**
- * The client secret Sign in with Apple wants: not a stored string but a short JWT the site signs with its Apple key
- * (developer.apple.com, "Creating a client secret"). Apple refuses one that lives longer than six months, so a secret
- * pasted once would stop sign-in on the day it expired. It is made here, from the key, when a site builds its auth.
+ * The client secret Sign in with Apple wants: a short JWT the site signs with its Apple key (developer.apple.com,
+ * "Creating a client secret"). Apple refuses one that lives longer than six months, so a pasted secret would stop
+ * sign-in on the day it expired.
  *
  * - ES256 with WebCrypto: the .p8 file Apple gives is a PKCS#8 P-256 key, and WebCrypto's ECDSA signature is already
- *   the raw r||s form a JWS needs. Signed by ./jwt's signJwt, the one signer.
+ *   the raw r||s form a JWS needs. Signed by ./jwt's signJwt.
  * - 30 days of life. A Worker isolate lasts hours, so every isolate builds a fresh one long before it runs out.
  * - Any of the four settings missing: null, and the site offers no Apple button.
  */

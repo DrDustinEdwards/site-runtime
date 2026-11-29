@@ -1,30 +1,28 @@
 /**
- * Named agent keys: the one module for an AI agent that cannot finish a server's OAuth sign-in (Grok Build could
- * not do CIMD). Capsid's minted
- * agents (a D1 row per key, by SHA-256 of the key) are a different model and stay Capsid's.
+ * Named agent keys: for an AI agent that cannot finish a server's OAuth sign-in (Grok Build could not do CIMD).
+ * Capsid's minted agents (a D1 row per key, by SHA-256 of the key) are a different model and stay Capsid's.
  *
  * - ONE SECRET PER AGENT. A Worker secret `AGENT_KEY_<NAME>` is the key of the agent `<name>` (lower-cased), so the name
  *   is never read from the request: it is which configured secret the presented key matched. A caller proves it holds a
- *   key and can never choose what it is called. One secret per agent, not a JSON map, so rotating one touches no other.
+ *   key and can never choose what it is called. One secret per agent, so rotating one touches no other.
  * - FAILS CLOSED. No `AGENT_KEY_*` secret admits nobody; a secret under KEY_MIN (32) characters, or one whose name is
- *   not an agent name (`[a-z0-9][a-z0-9_-]{0,31}`), is skipped, so an empty, short or placeholder secret is never a key,
- *   as for MCP_PROBE_KEY and the operator token; a malformed header is null.
- *   Null always means "not an agent, go on to OAuth", never a refusal on its own.
+ *   not an agent name (`[a-z0-9][a-z0-9_-]{0,31}`), is skipped, so an empty, short or placeholder secret is never a key;
+ *   a malformed header is null. Null always means "not an agent, go on to OAuth", never a refusal on its own.
  * - CONSTANT TIME. Every candidate is compared through ./compare's `safeEqual`, with no early exit, so the time taken
- *   does not say which key matched or where it sat.
- * - LEAST SCOPE. An agent holds the read scope; the write scope only when `AGENT_WRITE` (names separated by commas)
- *   lists it. What an agent may then do is the server's (./mcp-server `authorizeCall`, Carrel's people table).
- * - THE LIST-ONLY TEST KEY. A server too sensitive for an agent key (an admin server, a money app) can still let the
- *   daily live check in: the Worker secret `MCP_PROBE_KEY` is a key that connects and lists tools and runs none
- *   (RFC 9700 2.3: a token's privileges are "restricted to the minimum required"). Its caller holds no scope,
- *   `authorizeCall` refuses its every call, and the door refuses any method but a handshake or a list before the SDK runs (./mcp-server `probeRefusal`).
+ *   does not say which key matched.
+ * - LEAST SCOPE. An agent holds the read scope; the write scope only when `AGENT_WRITE` (comma-separated names) lists it.
+ *   What an agent may then do is the server's (./mcp-server `authorizeCall`).
+ * - LIST-ONLY TEST KEY. For a server too sensitive for an agent key (an admin server, a money app) that still wants
+ *   the daily live check: the Worker secret `MCP_PROBE_KEY` connects and lists tools and runs none (RFC 9700 2.3: a
+ *   token's privileges are "restricted to the minimum required"). Its caller holds no scope, `authorizeCall` refuses
+ *   its every call, and the door refuses any method but a handshake or a list (./mcp-server `probeRefusal`).
  */
 
 import { safeEqual } from "./compare.mjs";
 
 export const AGENT_KEY_PREFIX = "AGENT_KEY_";
 const AGENT_NAME = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-/** The shortest key admitted, agent or test key, so a short or placeholder secret is never a key (a 32-byte key is 43 characters). */
+/** The shortest key admitted, agent or test key (a 32-byte key is 43 characters). */
 const KEY_MIN = 32;
 
 /**

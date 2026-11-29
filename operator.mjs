@@ -1,22 +1,20 @@
 /**
- * A site's operator API: the one door Capsid reaches a site's operations through (Capsid's src/site-operator.ts).
- * `POST {tool, args}` with `Authorization: Bearer <token>` runs one of the site's named tools; `GET` with the same bearer
- * lists them. Every site that serves one serves it through this, so the boundary is one implementation:
+ * A site's operator API: the one door Capsid reaches a site's operations through. `POST {tool, args}` with
+ * `Authorization: Bearer <token>` runs one of the site's named tools; `GET` with the same bearer lists them.
  *
- * - The bearer is the whole boundary. The token is the site's secret, compared in constant time (./compare) and never
- *   echoed or logged. Unset or shorter than MIN_TOKEN_LENGTH closes the route (503), so a deployment that forgot the
- *   secret is never open.
+ * - The bearer is the whole boundary: the site's secret, compared in constant time (./compare) and never echoed or
+ *   logged. Unset or shorter than MIN_TOKEN_LENGTH closes the route (503), so a deployment that forgot the secret is
+ *   never open.
  * - Authentication comes before the rate limit, so an anonymous flood never spends the operator's allowance. A failed
  *   bearer logs OWASP's authn_login_fail; a spent limit logs excess_rate_limit_exceeded. The limit refuses when its
  *   counter is unavailable.
  * - The body is read to a ceiling (./body). An unknown tool is a 400 that names the tools there are.
- * - A tool answers its data, sent back as `{ok: true, data}`. A tool that throws an OperatorError is a 400 with its
- *   message (a refusal the caller should read). Any other throw is a 500 that says only "The tool failed" and a reference,
- *   the error logged under that reference, so an internal message (a query, a path) never leaves (ASVS 5 v16.5.1).
+ * - A tool's data is sent as `{ok: true, data}`. An OperatorError is a 400 with its message. Any other throw is a 500
+ *   that says only "The tool failed" and a reference, the error logged under it, so an internal message (a query, a
+ *   path) never leaves (ASVS 5 v16.5.1).
  * - Every answer is JSON, `no-store` and `noindex`.
  *
- * The site decides what its tools are and what each does; this owns only the door. `callOperator` is the caller's side
- * of the same wire format, so the two cannot drift.
+ * `callOperator` is the caller's side of the same wire format, so the two cannot drift.
  */
 import { bearerToken } from "./agent-keys.mjs";
 import { readCapped } from "./body.mjs";
@@ -54,7 +52,7 @@ export const MIN_TOKEN_LENGTH = 32;
 export const OPERATOR_BODY_MAX = 4 * 1024;
 export const OPERATOR_RULES = [{ limit: 30, windowSeconds: 60 }];
 
-/** A refusal a tool means the caller to read: its message goes back as it is, with a 400. Anything else a tool throws does not. */
+/** A refusal a tool means the caller to read: its message goes back with a 400. */
 export class OperatorError extends Error {
   /** @param {string} message */
   constructor(message) {
@@ -74,9 +72,8 @@ function json(body, status = 200, headers = {}) {
 
 /**
  * Why an Authorization header does not open an operator door, or null when it does. Unset or shorter than
- * MIN_TOKEN_LENGTH is "not configured" (the door is closed, whatever was sent); a presented token is refused on length
- * before the hash, which an anonymous caller could otherwise ask for in any size. Shared by operatorResponse and
- * ./hono operatorBearer, so both doors hold the same token to the same rules.
+ * MIN_TOKEN_LENGTH is "not configured" (closed, whatever was sent); a presented token is refused on length before the
+ * hash, which an anonymous caller could otherwise ask for in any size. Shared with ./hono operatorBearer.
  * @param {string | null | undefined} authorization
  * @param {string | undefined} configured
  * @returns {Promise<"not configured" | "not bearer" | "wrong token" | null>}
@@ -192,8 +189,8 @@ export const OPERATOR_CALL_TIMEOUT_MS = 5 * 60_000;
 const CALL_ERROR_MAX = 300;
 
 /**
- * The caller's side: `POST {tool, args}` to a site's operator route with its bearer, no redirect followed (a redirect is
- * an answer, never a hop to another host with the token). Never throws, and never puts the token in `error`.
+ * The caller's side: `POST {tool, args}` to a site's operator route with its bearer, no redirect followed (a redirect
+ * is an answer, never a hop to another host with the token). Never throws, and never puts the token in `error`.
  * @param {string} url the site's operator route, such as https://example.com/api/operator
  * @param {string} token
  * @param {string} tool

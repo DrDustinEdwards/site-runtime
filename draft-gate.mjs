@@ -1,9 +1,7 @@
 /**
  * Who may see a draft: the one server check a page's loader makes before it renders a row that may not be public yet.
  *
- * Every site answers a draft the same way:
- *
- * - A missing row, and a draft the viewer may not see, are the same 404. A visitor cannot tell a draft from nothing.
+ * - A missing row, and a draft the viewer may not see, are the same 404, so a visitor cannot tell a draft from nothing.
  * - `canSeeDrafts` runs only for a draft, so a public page never verifies an Access token or reads a session.
  * - `draft` tells the page to show Capsomer's `DraftNotice` and a `noindex` robots meta.
  */
