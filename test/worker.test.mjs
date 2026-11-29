@@ -225,3 +225,30 @@ test("a resource route that fails on D1 down answers 503 with Retry-After, not R
     [503, "60", "no-store"],
   );
 });
+
+test("a 404 is counted as the visitor got it: one a wrap fills in is not, one it passes on is once", async () => {
+  /** @type {unknown[][]} */
+  const counted = [];
+  const db = {
+    prepare: () => ({
+      bind: (/** @type {unknown[]} */ ...args) => ({ run: async () => void counted.push(args) }),
+    }),
+  };
+  const { fetch } = harness({
+    steps: [() => new Response("Not found", { status: 404 })],
+    notFoundDb: () => db,
+    wrap:
+      (/** @type {any} */ handler) =>
+      async (/** @type {Request} */ request, /** @type {any} */ env, /** @type {any} */ ctx) => {
+        const own = await handler(request, env, ctx);
+        return request.url.endsWith(".md") ? new Response("# copy") : own;
+      },
+  });
+  assert.equal((await fetch(new Request("https://example.com/page.md"))).status, 200);
+  assert.equal((await fetch(new Request("https://example.com/gone"))).status, 404);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(
+    counted.map((args) => args[2]),
+    ["/gone"],
+  );
+});
