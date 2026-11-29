@@ -310,10 +310,6 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
     }
     if (response.status === 404 && options.onNotFound)
       response = await options.onNotFound(response, request, env);
-    if (!path.startsWith("/api/") && !path.startsWith("/preview/")) {
-      const db = options.notFoundDb?.(env) ?? /** @type {any} */ (env).DB;
-      if (db) countNotFound(db, request, response, ctx);
-    }
     return compressUntransformed(withSpeculationRules(response), request);
   }
 
@@ -349,6 +345,13 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
       // After the answer: two imports of the build at once on an isolate's first request make vitest's mocker answer
       // with the unmocked module.
       const response = await wrapped(request, env, ctx);
+      // The answer the visitor got, not one `wrap` asked for inside it: Prelum's markdownCopies asks the site for a
+      // `.md` path first and fills in a 404 with a copy.
+      const path = new URL(request.url).pathname;
+      if (!path.startsWith("/api/") && !path.startsWith("/preview/")) {
+        const db = options.notFoundDb?.(env) ?? /** @type {any} */ (env).DB;
+        if (db) countNotFound(db, request, response, ctx);
+      }
       await site.routesReady();
       return response;
     },

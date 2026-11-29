@@ -121,11 +121,31 @@ test("a cross-site write is refused before a site step sees it; a bearer caller 
   assert.equal(await bearer.text(), "ok");
 });
 
-test("a site step answers first with the set, private unless it says otherwise; a cron's lists may be a promise", async () => {
+test("a site step answers first with the set, private unless it says otherwise; a 404 is counted as the visitor got it; a cron's lists may be a promise", async () => {
   /** @type {unknown[]} */
   const crons = [];
+  /** @type {unknown[][]} */
+  const counted = [];
+  const db = {
+    prepare: () => ({
+      bind: (/** @type {unknown[]} */ ...args) => ({ run: async () => void counted.push(args) }),
+    }),
+  };
   const { fetch, worker, env } = harness({
-    steps: [(r) => (new URL(r.url).pathname === "/media/x" ? new Response("img") : undefined)],
+    steps: [
+      (r) =>
+        new URL(r.url).pathname === "/media/x"
+          ? new Response("img")
+          : new Response("Not found", { status: 404 }),
+    ],
+    notFoundDb: () => db,
+    // Prelum's markdownCopies' shape: the site is asked for the `.md` first and its 404 is filled in.
+    wrap:
+      (/** @type {any} */ handler) =>
+      async (/** @type {Request} */ request, /** @type {any} */ env, /** @type {any} */ ctx) => {
+        const own = await handler(request, env, ctx);
+        return request.url.endsWith(".md") ? new Response("# copy") : own;
+      },
     cron: async (_env, _at, /** @type {any} */ ctx) => {
       crons.push(ctx.tag);
       return {};
@@ -135,6 +155,13 @@ test("a site step answers first with the set, private unless it says otherwise; 
   assert.equal(await media.text(), "img");
   assert.equal(media.headers.get("X-Set"), "1");
   assert.equal(media.headers.get("Cache-Control"), "private, no-store");
+  assert.equal((await fetch(new Request("https://example.com/page.md"))).status, 200);
+  assert.equal((await fetch(new Request("https://example.com/gone"))).status, 404);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(
+    counted.map((args) => args[2]),
+    ["/gone"],
+  );
   const ctx = /** @type {any} */ ({ tag: "ctx", waitUntil() {} });
   await worker.scheduled(/** @type {any} */ ({ cron: "1 2 * * *", scheduledTime: 0 }), env, ctx);
   assert.deepEqual(crons, ["ctx"]);
