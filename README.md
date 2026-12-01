@@ -2345,6 +2345,10 @@ if (!(await safeEqual(presentedToken, env.OPERATOR_TOKEN)))
 - It is async, since WebCrypto's digest is. A side that is not a string, or is empty, matches nothing, so an unset secret
   never admits an absent credential.
 
+## Business address
+
+`./business` exports `BUSINESS_ADDRESS`, the business mailing address: public pages and the footer of every email read it from here, so one edit reaches every site.
+
 ## Money
 
 `./money` is the one money formatter, for display and for form inputs, on the server and in the browser. Amounts are
