@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 0.186.0
+
+### Minor Changes
+
+- Add `./business` with `BUSINESS_ADDRESS`, the one business mailing address for every site's public pages and email footers.
+
 ## 0.185.0
 
 ### Minor Changes
