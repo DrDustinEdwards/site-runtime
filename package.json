@@ -630,7 +630,7 @@
     "@better-auth/passkey": "1.7.28",
     "@changesets/cli": "3.1.0",
     "@cloudflare/workers-oauth-provider": "1.2.4",
-    "@cloudflare/workers-types": "5.20261127.1",
+    "@cloudflare/workers-types": "5.20261128.1",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.70.0",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
