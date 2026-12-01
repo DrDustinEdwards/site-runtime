@@ -95,6 +95,7 @@
     "email.mjs",
     "compare.mjs",
     "money.mjs",
+    "business.mjs",
     "anthropic.mjs",
     "anthropic-models.mjs",
     "anthropic-result.mjs",
@@ -355,6 +356,10 @@
     "./compare": {
       "types": "./dist/compare.d.mts",
       "default": "./compare.mjs"
+    },
+    "./business": {
+      "types": "./dist/business.d.mts",
+      "default": "./business.mjs"
     },
     "./money": {
       "types": "./dist/money.d.mts",
