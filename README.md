@@ -2347,7 +2347,7 @@ if (!(await safeEqual(presentedToken, env.OPERATOR_TOKEN)))
 
 ## Business address
 
-`./business` exports `BUSINESS_ADDRESS`, the business mailing address: public pages and the footer of every email read it from here, so one edit reaches every site.
+`./business` exports `BUSINESS_NAME`, the legal name, and `BUSINESS_ADDRESS`, the mailing address: public pages and the footer of every email read them from here, so one edit reaches every site.
 
 ## Money
 
