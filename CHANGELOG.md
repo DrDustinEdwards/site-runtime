@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 0.187.0
+
+### Minor Changes
+
+- Add `BUSINESS_NAME` ("Foxing LLC") to `./business`, the one legal name for every site's public pages and email footers.
+
 ## 0.186.0
 
 ### Minor Changes
