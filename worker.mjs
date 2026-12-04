@@ -72,7 +72,9 @@ export { SECURITY_TXT_PATH };
  * - `OPERATOR_TOKEN`: The bearer for /api/operator, 32 characters or more; unset or short: 503.
  * - `CARREL_SITE_KEY`: Carrel's key for site-api's /api/carrel/v1, 32 characters or more; unset or short: refused.
  * - `TURNSTILE_SITE_KEY`: on the sign-in email link only when both keys are set.
- * @typedef {AdminSettings & Partial<AccessSecrets> & { MAINTENANCE?: string; ADMIN_IDLE_SECRET: string; OPERATOR_TOKEN?: string; CARREL_SITE_KEY?: string; ANTHROPIC_API_KEY?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET_KEY?: string; }} SiteSecrets
+ * - `REVIEW_SIGN_IN_EMAIL`, `REVIEW_SIGN_IN_CODE`, `REVIEW_SIGN_IN_UNTIL`: a store reviewer's fixed sign-in code
+ *   (./sign-in-review.mjs), all three set as secrets so a deploy keeps them; off unless all three are set and usable.
+ * @typedef {AdminSettings & Partial<AccessSecrets> & { MAINTENANCE?: string; ADMIN_IDLE_SECRET: string; OPERATOR_TOKEN?: string; CARREL_SITE_KEY?: string; ANTHROPIC_API_KEY?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET_KEY?: string; REVIEW_SIGN_IN_EMAIL?: string; REVIEW_SIGN_IN_CODE?: string; REVIEW_SIGN_IN_UNTIL?: string; }} SiteSecrets
  */
 
 /**
