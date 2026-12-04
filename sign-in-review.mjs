@@ -5,7 +5,7 @@
  * details). This is Authgear's documented fix for passwordless review: one listed address gets a fixed code, its mail
  * is not sent, and every other address is unchanged.
  *
- * It is off unless all three are set: REVIEW_SIGN_IN_EMAIL, REVIEW_SIGN_IN_CODE (a secret, six digits, not a run or
+ * It is off unless all three are set (as secrets, so a deploy keeps them): REVIEW_SIGN_IN_EMAIL, REVIEW_SIGN_IN_CODE (six digits, not a run or
  * one digit repeated) and REVIEW_SIGN_IN_UNTIL (a date, YYYY-MM-DD, through the end of that day UTC, at most
  * REVIEW_MAX_DAYS ahead). Nothing else changes for that address: the code still goes through the email OTP plugin
  * (stored hashed, three tries, SIGN_IN_EXPIRES_IN_SECONDS), only in the browser that asked (`codeBrowser`), and under the
