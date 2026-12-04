@@ -1478,6 +1478,20 @@ const auth = betterAuth({
   held to three a minute (`APP_CODE_RATE_LIMIT`, in `rateLimit.customRules`). A site that spreads its own `rateLimit`
   keeps `...signIn.rateLimit`. This replaces a second `emailOTP` plugin beside the shared one (Foxing's), which does
   not work: the shared `disabledPaths` turn its send path off (404), and Better Auth 1.7.25 logs an endpoint conflict.
+- A store reviewer's code (`./sign-in-review.mjs`): app stores and marketplaces (Stripe App Marketplace, Google Play,
+  the App Store) need a login a reviewer can reuse, and a reviewer can't read a mailed code or take over a passkey.
+  Set `REVIEW_SIGN_IN_EMAIL`, `REVIEW_SIGN_IN_CODE` (six digits, not one digit repeated or a run) and
+  `REVIEW_SIGN_IN_UNTIL` (`YYYY-MM-DD`, through the end of that day UTC, at most `REVIEW_MAX_DAYS`, 30, ahead).
+  The address is a dedicated review account the site owns, never a person's: its code works for anyone who has it
+  until the date, so it is a standing credential for that one account. While all three hold, that one address's
+  sign-in code (link page or `appCode`) is the fixed one and no mail is sent; each code issued logs
+  `review_sign_in_code_issued`, and each sign-in the usual sign-in event. The code is still stored hashed, expires after
+  `SIGN_IN_EXPIRES_IN_SECONDS` and works only in the asking browser. Its three tries reset with each code issued, so the
+  brake on guessing is the per-address limit (three wrong codes an hour, ten a day): at most 300 guesses in a
+  30-day window at one million codes. Every other address is unchanged. Unset is off; after the date it is off without
+  a line; a set but unusable value is off with a `review_sign_in_off` warning naming the reason. Neither the address
+  nor the code is logged. All three are secrets (`SiteSecrets`), so a deploy keeps them; delete them when the review
+  is done.
 - No OAuth tokens: with `social: true` the options carry `databaseHooks.account`, which blank Google's and Apple's
   access, refresh and ID tokens on every account write Better Auth makes (createOAuthUser, linkAccount, updateAccount).
   Nothing in sign-in reads them, so none are stored. A site with hooks of its own merges them:

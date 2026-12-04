@@ -38,6 +38,8 @@
  *   logged and the change stands.
  * - Accounts are joined only by a signed-in person (linkSocial), never by a matching email at sign-in: the recurring
  *   takeover path.
+ * - Store review: REVIEW_SIGN_IN_EMAIL, REVIEW_SIGN_IN_CODE and REVIEW_SIGN_IN_UNTIL give one reviewer address a fixed
+ *   code and send it no mail, until a date (`./sign-in-review.mjs`); every rule above still holds for that code.
  * - Rate limits live in the site's D1 (`session`, `rateLimit`), never KV, which is eventually consistent: a sign-out
  *   would take up to a minute to hold and a count could be lost.
  */
@@ -46,9 +48,11 @@ import { APIError } from "better-auth/api";
 import { captcha, emailOTP, magicLink } from "better-auth/plugins";
 
 import { appleClientSecret } from "./apple-secret.mjs";
+import { logEvent } from "./log.mjs";
 import { isRecipientSuppressed } from "./email.mjs";
 import { FRESH_SECONDS, knownProvider } from "./sign-in-account.mjs";
 import { codeBrowser } from "./sign-in-code.mjs";
+import { reviewCodeFor } from "./sign-in-review.mjs";
 import { accountEvents } from "./sign-in-events.mjs";
 import { emailLimit, providerAddress } from "./sign-in-limit.mjs";
 import {
@@ -185,6 +189,11 @@ const OTP_OFF_PATHS = [
  * @typedef {import("./sign-in-account.mjs").SendSecurityNotice} SendSecurityNotice
  */
 
+/** A sign-in code made for the reviewer address and not mailed: the line names neither the address nor the code. */
+function reviewMailSkipped() {
+  logEvent("review_sign_in_code_issued");
+}
+
 /**
  * The Turnstile site key when the check on the email link is on, else null (the form then shows no widget).
  * @param {{ TURNSTILE_SITE_KEY?: string, TURNSTILE_SECRET_KEY?: string }} env
@@ -199,6 +208,7 @@ export function turnstileSiteKey(env) {
  *   TURNSTILE_SITE_KEY?: string, TURNSTILE_SECRET_KEY?: string,
  *   GOOGLE_CLIENT_ID?: string, GOOGLE_CLIENT_SECRET?: string,
  *   APPLE_CLIENT_ID?: string, APPLE_TEAM_ID?: string, APPLE_KEY_ID?: string, APPLE_PRIVATE_KEY?: string,
+ *   REVIEW_SIGN_IN_EMAIL?: string, REVIEW_SIGN_IN_CODE?: string, REVIEW_SIGN_IN_UNTIL?: string,
  * }} env
  * @param {{
  *   siteName: string, sendMagicLink: SendMagicLink, social?: boolean, appCode?: boolean, sendSignInCode?: SendSignInCode,
@@ -236,11 +246,15 @@ export async function signInOptions(
     expiresIn: SIGN_IN_EXPIRES_IN_SECONDS,
     allowedAttempts: 3,
     storeOTP: "hashed",
+    // The reviewer address's fixed code while its window is open (`./sign-in-review.mjs`); undefined makes a random one.
+    generateOTP: ({ email, type }) => reviewCodeFor(env, email, type),
     // Only called through APP_CODE_PATH (open only with appCode). Only a sign-in code is mailed.
     sendVerificationOTP: async ({ email, otp: code, type }, ctx) => {
       if (!appCode || !sendSignInCode)
         throw new Error("sign-in codes are sent only with the sign-in link");
-      if (type === "sign-in") await refuseUndeliverable(sendSignInCode({ email, code }, ctx));
+      if (type !== "sign-in") return;
+      if (reviewCodeFor(env, email)) return reviewMailSkipped();
+      await refuseUndeliverable(sendSignInCode({ email, code }, ctx));
     },
   });
   const link = magicLink({
@@ -255,6 +269,8 @@ export async function signInOptions(
         // @ts-expect-error the endpoint context Better Auth hands a plugin's hook
         context,
       });
+      // The reviewer's code is the fixed one it was given: nobody reads that inbox, so nothing is mailed.
+      if (reviewCodeFor(env, data.email)) return reviewMailSkipped();
       await refuseUndeliverable(
         sendMagicLink(
           {
