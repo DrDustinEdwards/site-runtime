@@ -141,6 +141,7 @@
     "sign-in-events.mjs",
     "sign-in-plugins.mjs",
     "sign-in-form.mjs",
+    "sign-in-review.mjs",
     "sign-in-words.mjs",
     "disposable-domains.mjs",
     "update-disposable.mjs",

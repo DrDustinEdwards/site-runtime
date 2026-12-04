@@ -11,6 +11,7 @@ import {
   signInFormAction,
   startSocialSignIn,
 } from "../sign-in-form.mjs";
+import { cookieHeader, countingLimiter, realSignIn } from "./sign-in-auth.mjs";
 
 /** An auth whose handler records each request and answers with `reply(path, body)`. */
 function fakeAuth(reply) {
@@ -37,24 +38,6 @@ const page = (fields) => {
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   return form;
 };
-
-/** A rate limiter that never refuses and lists every key it counted. */
-function countingLimiter() {
-  const counted = [];
-  const answer = { ok: true, used: 0, limit: 10, retryAfterSeconds: 0, window: 3600 };
-  const emailLimiter = {
-    idFromName: (name) => name,
-    get: (key) => ({ hit: async () => (counted.push(key), answer), peek: async () => answer }),
-  };
-  return { counted, emailLimiter };
-}
-
-/** The Cookie header a browser sends back after this answer's Set-Cookie. @param {Response} res */
-const cookieHeader = (res) =>
-  res.headers
-    .getSetCookie()
-    .map((c) => c.split(";")[0])
-    .join("; ");
 
 const request = () =>
   new Request("https://example.com/login", {
@@ -480,38 +463,8 @@ test("naming a person spends none of their sign-in budget: a forged ID token, a 
 });
 
 test("PLANT: the code works only in the browser that asked for it, and another browser spends none of its tries", async () => {
-  const { betterAuth } = await import("better-auth");
-  const { memoryAdapter } = await import("better-auth/adapters/memory");
-  const { signInOptions } = await import("../sign-in.mjs");
-  const mails = [];
-  const options = await signInOptions(
-    { BETTER_AUTH_URL: "https://example.com" },
-    {
-      siteName: "Sample",
-      turnstile: "off-until-keys",
-      appCode: true,
-      emailLimiter: countingLimiter().emailLimiter,
-      sendMagicLink: async (mail) => void mails.push(mail),
-      sendSignInCode: async (mail) => void mails.push(mail),
-    },
-  );
-  const mem = { user: [], session: [], account: [], verification: [], passkey: [] };
-  const auth = betterAuth({
-    ...options,
-    database: memoryAdapter(mem),
-    secret: "sample-secret-sample-secret-sample-secret",
-    baseURL: "https://example.com",
-    rateLimit: { enabled: false },
-  });
+  const { mails, mem, post } = await realSignIn({}, { appCode: true });
   const email = "reader@example.com";
-  const post = (path, body, cookie = "") =>
-    auth.handler(
-      new Request(`https://example.com/api/auth${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", origin: "https://example.com", cookie },
-        body: JSON.stringify(body),
-      }),
-    );
   const asked = await post("/sign-in/magic-link", { email, callbackURL: "/" });
   assert.equal(asked.status, 200);
   const mine = cookieHeader(asked);
