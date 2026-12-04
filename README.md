@@ -1482,11 +1482,16 @@ const auth = betterAuth({
   the App Store) need a login a reviewer can reuse, and a reviewer can't read a mailed code or take over a passkey.
   Set `REVIEW_SIGN_IN_EMAIL`, `REVIEW_SIGN_IN_CODE` (six digits, not one digit repeated or a run) and
   `REVIEW_SIGN_IN_UNTIL` (`YYYY-MM-DD`, through the end of that day UTC, at most `REVIEW_MAX_DAYS`, 30, ahead).
-  While all three hold, that one address's sign-in code (link page or `appCode`) is the fixed one and no mail is sent
-  (`review_sign_in_code_issued`); everything else about the code stays: hashed, three tries,
-  `SIGN_IN_EXPIRES_IN_SECONDS`, the asking browser only, and the per-address limits. Every other address is unchanged.
-  Unset is off; after the date it is off without a line; a set but unusable value is off with a `review_sign_in_off`
-  warning naming the reason. Neither the address nor the code is logged. All three are secrets (`SiteSecrets`), so a deploy keeps them; delete them when the review is done.
+  The address is a dedicated review account the site owns, never a person's: its code works for anyone who has it
+  until the date, so it is a standing credential for that one account. While all three hold, that one address's
+  sign-in code (link page or `appCode`) is the fixed one and no mail is sent; each code issued logs
+  `review_sign_in_code_issued`, and each sign-in the usual sign-in event. The code is still stored hashed, expires after
+  `SIGN_IN_EXPIRES_IN_SECONDS` and works only in the asking browser. Its three tries reset with each code issued, so the
+  brake on guessing is the per-address limit (three wrong codes an hour, ten a day): at most 300 guesses in a
+  30-day window at one million codes. Every other address is unchanged. Unset is off; after the date it is off without
+  a line; a set but unusable value is off with a `review_sign_in_off` warning naming the reason. Neither the address
+  nor the code is logged. All three are secrets (`SiteSecrets`), so a deploy keeps them; delete them when the review
+  is done.
 - No OAuth tokens: with `social: true` the options carry `databaseHooks.account`, which blank Google's and Apple's
   access, refresh and ID tokens on every account write Better Auth makes (createOAuthUser, linkAccount, updateAccount).
   Nothing in sign-in reads them, so none are stored. A site with hooks of its own merges them:
