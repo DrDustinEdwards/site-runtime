@@ -226,3 +226,26 @@ test("only a hash-like token makes a file immutable: apple-touch-icon.png revali
     ["C2"],
   );
 });
+
+test("D4: unused CSS and JavaScript are estimates and warn; a render-blocking resource still fails", () => {
+  const o = clean();
+  const audit = (score) => ({ score, displayValue: "Est savings of 15 KiB", title: "x" });
+  o.pagespeed = {
+    mobile: {
+      lighthouseResult: {
+        categories: { performance: { score: 1 } },
+        audits: {
+          "unused-css-rules": audit(0.5),
+          "unused-javascript": audit(0.5),
+          "render-blocking-resources": audit(0.5),
+        },
+      },
+    },
+  };
+  const found = speedFindings(o).filter((f) => f.item === "D4");
+  assert.deepEqual(found.map((f) => `${f.severity}: ${f.detail.split(":")[0]}`).sort(), [
+    "error: mobile Lighthouse render-blocking-resources",
+    "warning: mobile Lighthouse unused-css-rules",
+    "warning: mobile Lighthouse unused-javascript",
+  ]);
+});
