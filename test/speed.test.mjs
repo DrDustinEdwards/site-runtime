@@ -249,3 +249,22 @@ test("D4: unused CSS and JavaScript are estimates and warn; a render-blocking re
     "warning: mobile Lighthouse unused-javascript",
   ]);
 });
+
+test("A3: a lab score within the run-to-run noise of its bar warns; further under fails", () => {
+  const o = clean();
+  const run = (score) => ({
+    lighthouseResult: { categories: { performance: { score } }, audits: {} },
+  });
+  o.pagespeed = { mobile: run(0.92), desktop: run(0.99) };
+  const a3 = (found) =>
+    found.filter((f) => f.item === "A3").map((f) => `${f.severity}: ${f.detail}`);
+  assert.deepEqual(a3(speedFindings(o)), [
+    "warning: mobile Lighthouse performance 92 (bar 95)",
+    "warning: desktop Lighthouse performance 99 (bar 100)",
+  ]);
+  o.pagespeed = { mobile: run(0.89), desktop: run(0.9) };
+  assert.deepEqual(a3(speedFindings(o)), [
+    "error: mobile Lighthouse performance 89 (bar 95)",
+    "error: desktop Lighthouse performance 90 (bar 100)",
+  ]);
+});

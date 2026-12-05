@@ -17,6 +17,8 @@ const BAR = {
   missTtfbErrorMs: 1500,
   labPhone: 0.95,
   labDesktop: 1,
+  /** One PageSpeed lab run varies by a few points on the same page (Google says so), so a score within this of its bar warns. */
+  labNoise: 0.05,
   /** The longest a browser may keep a page or an unhashed file without asking again: the five minutes the static sites send. */
   unhashedMaxAgeS: 300,
 };
@@ -368,7 +370,7 @@ export function speedFindings(o) {
     if (typeof score === "number" && score < bar)
       add(
         "A3",
-        "error",
+        score < bar - BAR.labNoise ? "error" : "warning",
         url,
         `${strategy} Lighthouse performance ${Math.round(score * 100)} (bar ${bar * 100})`,
       );
