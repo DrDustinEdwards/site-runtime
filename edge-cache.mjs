@@ -76,23 +76,17 @@ export function compressUntransformed(response, request) {
 /** Outranks Cache-Control at Cloudflare's edge, so it goes only on a response marked shared. */
 export const EDGE_CACHE_HEADER = "Cloudflare-CDN-Cache-Control";
 
-/** The shortest lifetime `until` gives: a time seconds away would make every read until then a render. */
-const UNTIL_FLOOR_SECONDS = 60;
-
 /**
  * The headers a route returns to have its page stored. A day fresh, a week served stale while it re-renders: safe
  * because every write purges and every deploy starts cold (the Worker version is in the key unless
  * `cross_version_cache` is on). Sent as `Cloudflare-CDN-Cache-Control`, never `s-maxage`, which implies
- * proxy-revalidate and refuses stale. `until` is when the page changes with no write to purge on (the next scheduled
- * post): it stays fresh no later than that, and no less than a minute.
- * @param {{ tags?: string[], freshSeconds?: number, staleSeconds?: number, until?: Date | null, now?: Date }} [options]
+ * proxy-revalidate and refuses stale.
+ * @param {{ tags?: string[], freshSeconds?: number, staleSeconds?: number }} [options]
  */
 export function publicPageHeaders({
   tags = [PAGES_CACHE_TAG],
   freshSeconds = 86_400,
   staleSeconds = 604_800,
-  until = null,
-  now = new Date(),
 } = {}) {
   if (
     !Number.isInteger(freshSeconds) ||
@@ -102,11 +96,6 @@ export function publicPageHeaders({
   ) {
     throw new Error("publicPageHeaders: freshSeconds and staleSeconds are whole seconds.");
   }
-  if (until)
-    freshSeconds = Math.min(
-      freshSeconds,
-      Math.max(UNTIL_FLOOR_SECONDS, Math.ceil((until.getTime() - now.getTime()) / 1000)),
-    );
   for (const tag of tags) {
     if (!/^[\x21-\x2b\x2d-\x7e]+$/.test(tag))
       throw new Error(

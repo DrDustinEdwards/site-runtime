@@ -170,21 +170,3 @@ export async function purgeViaRenderer(why, log = console.error) {
     return null;
   }
 }
-
-/**
- * A site-api publish hook (its `PublishHook` shape) that purges the stored pages when a schedule changes one: a
- * schedule has no request, so no gateway purges after it. A Carrel request's write is purged by `purgeAfterWrite`.
- * @param {{ purge?: (why: string) => Promise<boolean | null> }} [options] `purgeViaRenderer` unless given
- * @returns {{ name: "edge-page-purge"; run(event: { trigger: string; action: string; path: string | null }): Promise<boolean> }}
- */
-export function schedulePurgeHook({ purge = purgeViaRenderer } = {}) {
-  return {
-    name: "edge-page-purge",
-    // site-api sends a null path for a schedule of an item never published: no page exists, so nothing is stored.
-    /** @param {{ trigger: string, action: string, path: string | null }} event */
-    async run(event) {
-      if (event.trigger !== "schedule" || event.path === null) return true;
-      return (await purge(`schedule ${event.action} ${event.path}`)) !== false;
-    },
-  };
-}

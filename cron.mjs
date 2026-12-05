@@ -459,17 +459,6 @@ export function siteApiMaintenanceJob(run, { timeoutMs = 50_000 } = {}) {
 }
 
 /**
- * The every-minute job that made a site apply Carrel's schedules, named "carrel-schedules". Replaced by
- * siteApiMaintenanceJob, and removed once no site calls it.
- * @param {(signal: AbortSignal) => Promise<unknown>} run
- * @param {{ timeoutMs?: number }} [options]
- * @returns {CronJob}
- */
-export function carrelSchedulesJob(run, { timeoutMs = 50_000 } = {}) {
-  return { name: "carrel-schedules", everyMinutes: 1, timeoutMs, run };
-}
-
-/**
  * The nightly D1 dump, named "backup" and marked `backup`. Five minutes by default, inside a scheduled invocation's 15
  * beside the files passes.
  * @param {(signal: AbortSignal) => Promise<unknown>} run

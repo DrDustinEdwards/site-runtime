@@ -806,14 +806,12 @@ What else the scheme does, and the helpers that do it:
   gets `Last-Modified` from `settleCacheHeaders` (`If-Modified-Since`).
 - **Cookies that change nothing private.** `forReader(page, request, { publicCookies: ["theme"] })` keeps the shared
   header for a request carrying only those, so the browser may keep the page in its back/forward cache.
-- **Pages that change on a schedule.** `publicPageHeaders({ until: nextPublishAt })` keeps a page that lists posts fresh
-  no later than the next scheduled one (a minute at least): it goes live with no write to purge on.
 - **Purging.** `class Renderer extends withPurgePages(WorkerEntrypoint)` gives the Renderer its `purgePages(why, tags?)`
   RPC method. Purges asked within 250 ms of each other go out as one request with every tag (`purgeCoalesced`): the account's purge requests are rationed, and Workers Caching is always on the Free limits (5 a minute, a bucket of 25). A caller that awaits it waits for that window and any rate-limit retries (up to 15 s), so a write starts it in `waitUntil`. In the gateway, `purgeAfterWrite(request, response, ctx, why)` asks for it after an accepted write.
   From a cron or a queue, which have no Renderer of their own, `purgeViaRenderer(why)` asks over `exports` from
   "cloudflare:workers". `withPurgePages(Base, { kv: (env) => env.APP_KV })` also records each outcome in KV
   (`recordPurge`: a failed purge is kept, with no TTL, until one succeeds), and `purgeCheck(env.APP_KV)` in /health's
-  checks shows it, so a write whose pages stayed stale is seen by Capsid's watcher and not only in a log line. `schedulePurgeHook()` is a site-api publish hook that does that after a schedule changes a page.
+  checks shows it, so a write whose pages stayed stale is seen by Capsid's watcher and not only in a log line.
 
 ```js
 class Renderer extends withPurgePages(WorkerEntrypoint) {
@@ -834,7 +832,7 @@ const page = await ctx.exports.Renderer.fetch(forRenderer(request), {
 });
 return forReader(page, request, { publicCookies: ["theme"] });
 // site-api
-createSiteApi({ adapter, key, hooks: [indexNow, schedulePurgeHook()] });
+createSiteApi({ adapter, key, hooks: [indexNow] });
 ```
 
 ## Server-Timing
@@ -2145,7 +2143,7 @@ async scheduled(controller, env, ctx) {
 - `cronFindings(db, options)` is the same judgment as data, `[{ name, reason, lastOkAt }]` with reason `failed`,
   `stale`, `never succeeded` or `never ran`, for a site that mails its own alert from it (Foxhound's stale-cron email).
 - The jobs every site runs have one name and one shape each, so Capsid Admin's `run_job` and the job table read them
-  the same everywhere: `siteApiMaintenanceJob(run)` ("site-api-maintenance", every minute, 50 s: site-api's `runMaintenance`; `carrelSchedulesJob`, which it replaces, goes once no site calls it), `backupJob(run, { name,
+  the same everywhere: `siteApiMaintenanceJob(run)` ("site-api-maintenance", every minute, 50 s: site-api's `runMaintenance`), `backupJob(run, { name,
   timeoutMs })` (the nightly "backup", or a files pass such as "media-backup", marked `backup`, 5 minutes by default),
   `pruneNotFoundJob(db, { days })` ("prune-404", `./not-found`) and `pruneAuthEventsJob(db)` ("prune-auth-events",
   `./sign-in`). `DAILY_MINUTES` is 1440.
