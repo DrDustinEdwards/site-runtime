@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 0.189.0
+
+### Minor Changes
+
+- `siteApiMaintenanceJob(run)` is the every-minute "site-api-maintenance" job (site-api's `runMaintenance`): Carrel holds scheduled posts, so no site applies schedules. `carrelSchedulesJob` stays until no site calls it.
+
 ## 0.188.0
 
 ### Minor Changes
