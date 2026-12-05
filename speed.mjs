@@ -37,6 +37,13 @@ const AUDITS = {
 };
 
 /**
+ * Audits whose number is an estimate of bytes a page does not run, not a defect: every page of a site shares its
+ * stylesheet and script, so a lab run of one page always finds some unused, and only splitting the bundle per page
+ * clears it. They warn and never fail the run.
+ */
+const ESTIMATES = new Set(["unused-css-rules", "unused-javascript"]);
+
+/**
  * @typedef {{ url: string, status: number, headers: Record<string, string>, ttfb: number, body: string, error?: string }} Got
  * @typedef {{ item: string, severity: "error" | "warning" | "unmeasured", url: string, detail: string }} Finding
  */
@@ -370,7 +377,7 @@ export function speedFindings(o) {
       if (audit && typeof audit.score === "number" && audit.score < 0.9)
         add(
           item,
-          "error",
+          ESTIMATES.has(id) ? "warning" : "error",
           url,
           `${strategy} Lighthouse ${id}: ${audit.displayValue || audit.title}`,
         );
