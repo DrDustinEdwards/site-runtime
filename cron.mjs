@@ -446,8 +446,21 @@ export function runsSucceeded(call) {
 export const DAILY_MINUTES = 1440;
 
 /**
- * The every-minute job that makes Carrel's scheduled changes go live, named "carrel-schedules" on every site. 50
- * seconds by default, so a hung run never runs into the next minute's.
+ * The every-minute job that runs site-api's maintenance (`api.runMaintenance()`: failed publish hooks run again, the
+ * content trash is emptied, the store pruned), named "site-api-maintenance" on every site. Carrel holds scheduled posts
+ * and publishes each at its time, so no site applies schedules. 50 seconds by default, so a hung run never runs into
+ * the next minute's.
+ * @param {(signal: AbortSignal) => Promise<unknown>} run
+ * @param {{ timeoutMs?: number }} [options]
+ * @returns {CronJob}
+ */
+export function siteApiMaintenanceJob(run, { timeoutMs = 50_000 } = {}) {
+  return { name: "site-api-maintenance", everyMinutes: 1, timeoutMs, run };
+}
+
+/**
+ * The every-minute job that made a site apply Carrel's schedules, named "carrel-schedules". Replaced by
+ * siteApiMaintenanceJob, and removed once no site calls it.
  * @param {(signal: AbortSignal) => Promise<unknown>} run
  * @param {{ timeoutMs?: number }} [options]
  * @returns {CronJob}
