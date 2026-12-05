@@ -13,6 +13,7 @@ import {
   runJobTool,
   runJobs,
   runsSucceeded,
+  siteApiMaintenanceJob,
 } from "../cron.mjs";
 
 test("a failed job does not stop the next, the run throws naming it, and the check sees failed and stale jobs", async () => {
@@ -221,4 +222,15 @@ test("history trims a frequent job about once an hour, not after every run, and 
   const [{ n }] = store.db.prepare("SELECT COUNT(*) AS n FROM cron_run_log").all();
   assert.ok(n <= 10 + 12, `${n} rows kept`);
   assert.equal((await readCronRuns(store, ["tick"])).get("tick")?.length, 5);
+});
+
+test("site-api's maintenance has one name and shape on every site", async () => {
+  const run = async () => "ran";
+  assert.deepEqual(siteApiMaintenanceJob(run), {
+    name: "site-api-maintenance",
+    everyMinutes: 1,
+    timeoutMs: 50_000,
+    run,
+  });
+  assert.equal(siteApiMaintenanceJob(run, { timeoutMs: 20_000 }).timeoutMs, 20_000);
 });

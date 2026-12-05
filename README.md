@@ -2145,7 +2145,7 @@ async scheduled(controller, env, ctx) {
 - `cronFindings(db, options)` is the same judgment as data, `[{ name, reason, lastOkAt }]` with reason `failed`,
   `stale`, `never succeeded` or `never ran`, for a site that mails its own alert from it (Foxhound's stale-cron email).
 - The jobs every site runs have one name and one shape each, so Capsid Admin's `run_job` and the job table read them
-  the same everywhere: `carrelSchedulesJob(run)` ("carrel-schedules", every minute, 50 s), `backupJob(run, { name,
+  the same everywhere: `siteApiMaintenanceJob(run)` ("site-api-maintenance", every minute, 50 s: site-api's `runMaintenance`; `carrelSchedulesJob`, which it replaces, goes once no site calls it), `backupJob(run, { name,
   timeoutMs })` (the nightly "backup", or a files pass such as "media-backup", marked `backup`, 5 minutes by default),
   `pruneNotFoundJob(db, { days })` ("prune-404", `./not-found`) and `pruneAuthEventsJob(db)` ("prune-auth-events",
   `./sign-in`). `DAILY_MINUTES` is 1440.
