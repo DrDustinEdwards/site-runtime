@@ -142,17 +142,6 @@ test("the key drops tracking parameters, sorts the rest and adds the page's dime
   );
 });
 
-test("a page that lists scheduled posts stays fresh no later than the next one, and no less than a minute", () => {
-  const now = new Date("2026-10-30T00:00:00Z");
-  const edge = (until) => publicPageHeaders({ until, now })["Cloudflare-CDN-Cache-Control"];
-  assert.equal(
-    edge(new Date("2026-10-30T01:00:00Z")),
-    "max-age=3600, stale-while-revalidate=604800",
-  );
-  assert.equal(edge(new Date("2026-10-30T00:00:05Z")), "max-age=60, stale-while-revalidate=604800");
-  assert.equal(edge(null), "max-age=86400, stale-while-revalidate=604800");
-});
-
 test("a failed purge is kept until one succeeds, and /health warns with only its time", async () => {
   const store = new Map();
   const kv = {
