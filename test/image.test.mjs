@@ -270,6 +270,27 @@ test("a file replaced under the same key never answers a size cached from the ol
   assert.equal(seen.length, 2);
 });
 
+test("query names and repeats the route does not read never make a cache key of their own", async () => {
+  const cache = mapCache();
+  const seen = [];
+  const get = (query) =>
+    images.respond(new Request(`https://example.com/media/a.jpg?${query}`), {
+      object: object(),
+      images: binding(seen),
+      cache,
+    });
+  await get("w=640");
+  await get("w=640&nonce=1");
+  await get("w=640&nonce=2&x=y");
+  await get("v=abc123&w=640");
+  // A repeated `w` reads the first; the route reads it as 640 and the key holds one 640.
+  await get("w=640&w=1280");
+  assert.equal(seen.length, 1);
+  // A different size is a different key.
+  await get("w=1280");
+  assert.equal(seen.length, 2);
+});
+
 test("an edit shrinks inside a square, reads a view's own bytes, re-encodes on a format alone, and refuses a bad option unbilled", async () => {
   const seen = [];
   let read = "";

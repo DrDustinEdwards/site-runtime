@@ -93,13 +93,21 @@ export async function respondImage(
 
   // TRAP: the edge cache is keyed by URL alone and has no purge, so every input to the body goes into the key: the
   // encoder's quality and the original's etag (a file replaced under the same key is a new key for every size). The
-  // page's `v` is left out, or any caller could mint a transform per value. The format goes in as `f`, so a URL from
-  // before suffixes and its suffixed twin are one entry.
+  // key is built from the validated inputs only. Any other query name or repeated `w` would otherwise be a key of its own
+  // for the same transform, and a caller could fill the cache and run the Images binding once per value. The page's `v`
+  // is left out for the same reason. The format goes in as `f`, so a URL from before suffixes and its suffixed twin are
+  // one entry.
   const keyUrl = new URL(request.url);
-  keyUrl.searchParams.delete("v");
+  keyUrl.search = "";
+  keyUrl.searchParams.set("w", String(width));
+  if (ratio !== null) keyUrl.searchParams.set("r", ratio);
+  if (fp !== null) keyUrl.searchParams.set("fp", fp);
+  if (still !== null) keyUrl.searchParams.set("still", still);
   if (suffix) {
     keyUrl.pathname = suffix.stored;
     if (format !== "webp") keyUrl.searchParams.set("f", format);
+  } else if (named !== null) {
+    keyUrl.searchParams.set("f", named);
   }
   keyUrl.searchParams.set("__q", String(quality));
   keyUrl.searchParams.set("__v", object.httpEtag);
