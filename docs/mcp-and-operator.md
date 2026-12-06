@@ -94,6 +94,20 @@ clientRegistrationCallback: ({ clientMetadata }) => {
   as evidence, and logged. A row never copied is never deleted, and the newest row always stays, since the next one
   chains to it. Put a bucket lock rule on the prefix, as the backups have, so a copy cannot be changed or removed
   inside its period.
+- **No email is kept.** The log is copied to an object-locked bucket and from there off the account, add-only, so an
+  address once stored could never be deleted. The Durable Object therefore stores a person as a stable principal id:
+  `caller` is `access:p_<20 hex>`, the HMAC-SHA-256 of the lowercased address under a key derived (HKDF-SHA-256) from
+  `AUDIT_SIGNING_KEY`, or from `AUDIT_PRINCIPAL_KEY` when the Worker has that secret (set it first if you will rotate
+  the signing key, or every id changes from then on). An address in an argument or a result is stored as `[email]`
+  (`loggedArgs`, `loggedResult` and, for a caller that skips them, the Durable Object itself). The same person is always
+  the same id, and only the holder of the secret can turn an address into an id: the operator maps an id to a person
+  with `principalId(env, email)` for the people it knows, and the owner page names the admins and the signed-in person
+  beside their ids. Agent callers (`agent:<name>`) are unchanged.
+  - **Existing rows.** Rows already written keep their hash, so they are not rewritten: a row from before this change
+    still holds the address in `caller` until retention deletes it (copied rows past `AUDIT_KEEP_DAYS`, 90). Copies
+    already in the locked bucket keep it until their lock period ends and they are removed by hand; nothing here
+    deletes from the bucket. A site that must drop them sooner decides that with its backup owner; the Durable Object
+    needs no migration, since the new rule applies to each row as it is appended and adds no column.
 - `auditLogCheck(env)` goes in `/health`'s checks (`healthResponse({ checks: [auditLogCheck(env)] })`): level warn and
   alert, it fails when a call's `finished` row is 15 minutes late (the log stopped hearing of a call), when calls in
   the last hour pass `spikePerHour` (600), when rows have waited two days for a copy, when the last copy's chain check

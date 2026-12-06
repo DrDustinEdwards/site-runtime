@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { doSql } from "./sqlite-d1.mjs";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { ToolCallLog } from "../audit-log.mjs";
+import { ToolCallLog, principalId } from "../audit-log.mjs";
 import { isAdminUser, loginHandler } from "../mcp-login.mjs";
 import { respond } from "../owner-page.mjs";
 import { publicJwk as jwk, sign as idToken } from "./jwt.mjs";
@@ -21,12 +21,11 @@ const handler = loginHandler({
   audit: { name: "sample-mcp", version: "1.0.0" },
 });
 
+const AUDIT_SIGNING_KEY = "sample-chain-key-0123456789abcdefghijkl";
+
 function setup() {
   const sql = doSql();
-  const log = new ToolCallLog(
-    /** @type {any} */ ({ storage: { sql } }),
-    { AUDIT_SIGNING_KEY: "sample-chain-key-0123456789abcdefghijkl" },
-  );
+  const log = new ToolCallLog(/** @type {any} */ ({ storage: { sql } }), { AUDIT_SIGNING_KEY });
   /** @type {Map<string, string>} */
   const kv = new Map();
   const grants = [
@@ -46,6 +45,7 @@ function setup() {
     ACCESS_SAAS_CLIENT_ID: "client-id",
     ACCESS_SAAS_CLIENT_SECRET: "client-secret",
     ADMIN_EMAIL: "admin@example.com",
+    AUDIT_SIGNING_KEY,
     PUBLIC_ORIGIN: ORIGIN,
     AGENT_KEY_GROK: "k".repeat(43),
     TOOL_CALL_LOG: {
@@ -174,7 +174,13 @@ test("the owner sees their grants, the agent keys and the log, revokes only by t
     await (await log.fetch(new Request("https://tool-call-log.invalid/recent?limit=1"))).json()
   ).rows;
   assert.equal(rows[0].phase, "revoked");
-  assert.equal(rows[0].caller, "access:admin@example.com");
+  // No address is stored: the caller is the admin's principal id, which the page maps back for the admins it knows.
+  const adminId = await principalId({ AUDIT_SIGNING_KEY }, "admin@example.com");
+  assert.equal(rows[0].caller, `access:${adminId}`);
+  const again = await (
+    await handler.fetch(new Request(`${ORIGIN}/owner`, { headers: { cookie: session } }), env)
+  ).text();
+  assert.match(again, new RegExp(`access:${adminId}<br><small>admin@example.com</small>`));
   assert.equal(rows[0].client_id, "https://client.example.com/meta");
 
   // PLANT: an admin taken off the list loses the page on the next request, session or not.

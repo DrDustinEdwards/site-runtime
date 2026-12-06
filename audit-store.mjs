@@ -1,6 +1,7 @@
 /** The tool-call log's Durable Object: the append-only rows, their copy mark and retention. */
 
 import { ANCHOR, HASHED, auditChainKey, rowHash } from "./audit-chain.mjs";
+import { scrubEmails, withoutEmails } from "./audit-principal.mjs";
 
 export const AUDIT_KEEP_DAYS = 90;
 export const EXPORT_BATCH = 1000;
@@ -28,6 +29,7 @@ export class ToolCallLog {
    */
   constructor(state, env) {
     this.sql = state.storage.sql;
+    this.env = env ?? {};
     this.sql.exec(
       "CREATE TABLE IF NOT EXISTS calls (" +
         "seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, call_id TEXT NOT NULL, " +
@@ -255,10 +257,12 @@ export class ToolCallLog {
       at: new Date().toISOString(),
       call_id: String(full.callId),
       phase: String(full.phase),
-      caller: String(full.caller).slice(0, FIELD_CHARS),
+      // The one door every row passes: no address is stored whichever way the row came (an old caller of
+      // appendAudit that skipped loggedArgs included), since the copies of this log are object-locked.
+      caller: (await withoutEmails(this.env, String(full.caller))).slice(0, FIELD_CHARS),
       tool: String(full.tool ?? "").slice(0, FIELD_CHARS),
-      args: JSON.stringify(full.args ?? {}),
-      result: full.result === undefined ? null : JSON.stringify(full.result),
+      args: scrubEmails(JSON.stringify(full.args ?? {})),
+      result: full.result === undefined ? null : scrubEmails(JSON.stringify(full.result)),
       server: field(full.server?.name),
       version: field(full.server?.version),
       client_id: field(full.clientId),

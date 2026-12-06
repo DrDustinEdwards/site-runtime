@@ -12,6 +12,7 @@ import {
   exportAuditLog,
   loggedArgs,
   loggedResult,
+  principalId,
   verifyAuditChain,
 } from "../audit-log.mjs";
 import { doSql } from "./sqlite-d1.mjs";
@@ -346,4 +347,79 @@ test("the orphan count looks each started call's finished row up by index, not b
     .map((row) => String(row.detail))
     .join(" ");
   assert.match(plan, /USING (COVERING )?INDEX/);
+});
+
+test("PLANT: no email reaches a stored row: the caller is a stable principal id, and an address in arguments or a result is cut", async () => {
+  const { db, state } = storage();
+  const env = { AUDIT_SIGNING_KEY: KEY_A };
+  const log = new ToolCallLog(state, env);
+  const who = "Dustin@Example.com";
+  const id = await principalId(env, who);
+  assert.match(id, /^p_[0-9a-f]{20}$/);
+  // Case and padding do not make a second person; another address is another id; another key gives other ids.
+  assert.equal(await principalId(env, " dustin@example.com "), id);
+  assert.notEqual(await principalId(env, "other@example.com"), id);
+  assert.notEqual(await principalId({ AUDIT_SIGNING_KEY: KEY_B }, who), id);
+  // A separate principal key keeps the ids when the signing key rotates.
+  const keyed = {
+    AUDIT_SIGNING_KEY: KEY_A,
+    AUDIT_PRINCIPAL_KEY: "sample-principal-key-0123456789abcdefghij",
+  };
+  assert.equal(
+    await principalId(keyed, who),
+    await principalId({ ...keyed, AUDIT_SIGNING_KEY: KEY_B }, who),
+  );
+
+  const phases = [
+    {
+      callId: "c1",
+      phase: "started",
+      caller: `access:${who}`,
+      tool: "t",
+      args: await loggedArgs({ to: "a@b.example", nested: { cc: ["c@d.example"] } }),
+    },
+    // A row from a caller that skipped loggedArgs is cut at the door all the same.
+    {
+      callId: "c2",
+      phase: "finished",
+      caller: `access:${who}`,
+      tool: "t",
+      args: { raw: "e@f.example" },
+      result: { isError: false, text: "sent to g@h.example" },
+    },
+    { callId: "c3", phase: "refused", caller: "agent:carrel", tool: "t", args: {} },
+  ];
+  for (const row of phases) assert.equal((await append(log, row)).status, 204);
+
+  const rows = all(db);
+  const text = JSON.stringify(rows);
+  assert.doesNotMatch(text, /@[a-z]+\.(example|com)/i);
+  const written = rows.filter((r) => r.phase !== "chain-key");
+  assert.deepEqual(
+    written.map((r) => r.caller),
+    [`access:${id}`, `access:${id}`, "agent:carrel"],
+  );
+  assert.deepEqual(JSON.parse(String(written[0].args)), {
+    to: "[email]",
+    nested: { cc: ["[email]"] },
+  });
+  assert.deepEqual(JSON.parse(String(written[1].result)), {
+    isError: false,
+    text: "sent to [email]",
+  });
+  // The chain still verifies over what was stored.
+  const { previous, rows: exported } = await (
+    await log.fetch(
+      new Request("https://tool-call-log.invalid/export", {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    )
+  ).json();
+  const chain = await auditChainKey(KEY_A);
+  assert.equal((await verifyAuditChain(exported, { keys: [chain.publicKey], previous })).ok, true);
+  assert.deepEqual(loggedResult({ content: [{ text: "mail to z@y.example" }] }), {
+    isError: false,
+    text: "mail to [email]",
+  });
 });

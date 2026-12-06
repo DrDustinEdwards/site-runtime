@@ -16,7 +16,6 @@
   },
   "files": [
     "index.mjs",
-    "access-sync.mjs",
     "headers.mjs",
     "csp.mjs",
     "csp-delivery.mjs",
@@ -45,6 +44,7 @@
     "audit-log.mjs",
     "audit-chain.mjs",
     "audit-store.mjs",
+    "audit-principal.mjs",
     "worker-site.mjs",
     "mcp-server.mjs",
     "mcp-headers.mjs",
@@ -423,10 +423,6 @@
       "types": "./dist/access.d.mts",
       "default": "./access.mjs"
     },
-    "./access-sync": {
-      "types": "./dist/access-sync.d.mts",
-      "default": "./access-sync.mjs"
-    },
     "./members": {
       "types": "./dist/members/index.d.mts",
       "default": "./members/index.mjs"
@@ -640,7 +636,7 @@
     "@cloudflare/workers-oauth-provider": "1.4.0",
     "@cloudflare/workers-types": "5.20261128.1",
     "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v0.73.0",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "better-auth": "1.7.28",
@@ -659,5 +655,9 @@
   },
   "overrides": {
     "@cloudflare/workers-types": "$@cloudflare/workers-types"
-  }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "//": "A library: engines.node is a range (the oldest Node a site runs it on), not an app's single pin. .nvmrc pins the exact Node this repo's own CI and releases use."
 }

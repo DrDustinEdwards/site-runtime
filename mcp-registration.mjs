@@ -1,5 +1,6 @@
 import { readCapped } from "./body.mjs";
 import { jsonResponse } from "./http.mjs";
+import { logEvent } from "./log.mjs";
 import { ipKey } from "./rate-limit/limit.mjs";
 
 /**
@@ -83,7 +84,13 @@ export async function registrationLimited(request, kv, configured, now = Date.no
   ];
   const counts = await Promise.all(keys.map(async (k) => Number((await kv.get(k.key)) ?? 0)));
   if (keys.some((k, i) => counts[i] >= k.limit)) {
-    console.warn(JSON.stringify({ door: "registration-limited", address }));
+    // Which counter stopped it is the triage signal (one address, or the day's total); the address itself is never
+    // logged, as ipKey's own `bucket` rule says (a log line never carries an IP).
+    logEvent(
+      "registration_limited",
+      { door: "registration-limited", limit: counts[0] >= keys[0].limit ? "address" : "all" },
+      { level: "warn" },
+    );
     return jsonResponse(
       {
         error: "temporarily_unavailable",
