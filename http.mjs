@@ -21,7 +21,7 @@ export function clientIp(request) {
 
 /**
  * An IPv4 address as it is; an IPv6 one as its first four groups (`::` expanded, leading zeros dropped) and `/64`,
- * and an IPv4-mapped one (`::ffff:192.0.2.1`) as its IPv4 address. Written with `-`, so a log scrubber that drops
+ * and an IPv4-mapped one (`::ffff:192.0.2.1`, or in hex pairs `::ffff:c000:201`) as its IPv4 address. Written with `-`, so a log scrubber that drops
  * `prefix:ip` drops all of it.
  * @param {string} ip
  * @returns {string}
@@ -31,6 +31,12 @@ export function ipBucket(ip) {
   if (!address.includes(":")) return address;
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(address);
   if (mapped) return /** @type {string} */ (mapped[1]);
+  // The same address in hex pairs (`::ffff:c000:201`), which would otherwise pool with `::1` and `::`.
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(address);
+  if (hex) {
+    const [high, low] = [Number.parseInt(hex[1] ?? "0", 16), Number.parseInt(hex[2] ?? "0", 16)];
+    return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+  }
   const [head = "", tail] = address.split("::");
   const front = head ? head.split(":") : [];
   const back = tail ? tail.split(":") : [];

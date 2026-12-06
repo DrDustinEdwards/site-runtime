@@ -173,8 +173,8 @@ export function moneyInputValue(amount, currency, options) {
 }
 
 /**
- * A figure someone typed ("45", "1,250.50") back into the stored integer, or null when blank, negative or not a
- * number. Commas only group thousands ("12,50" is null); a currency sign is not allowed ("$45" is null).
+ * A figure someone typed ("45", "1,250.50") back into the stored integer, or null when blank, negative, not a
+ * number or past the safe integers. Commas only group thousands ("12,50" is null); a currency sign is not allowed ("$45" is null).
  * @param {string | null | undefined} text
  * @param {string} currency
  * @param {{ scale?: number }} [options]
@@ -184,5 +184,14 @@ export function parseMoneyInput(text, currency, options) {
   const trimmed = (text ?? "").trim();
   // A comma only groups thousands, so "12,50" is not a figure (it is no 1,250).
   if (!/^\d{1,3}(,\d{3})+(\.\d+)?$|^\d*\.?\d+$|^\d+\.$/.test(trimmed)) return null;
-  return fromMajorUnits(Number(trimmed.replace(/,/g, "")), currency, options);
+  const scale = scaleOf(currency, options);
+  if (!Number.isInteger(scale) || scale < 0) {
+    return fromMajorUnits(Number(trimmed.replace(/,/g, "")), currency, options);
+  }
+  // The decimal point is shifted on the digits, not by float multiplication ("1.005" is 101, half up, not 100), and
+  // a figure past the safe integers is null, never a rounded one.
+  const [whole = "", fraction = ""] = trimmed.replace(/,/g, "").split(".");
+  const kept = fraction.slice(0, scale).padEnd(scale, "0");
+  const units = Number(`${whole || "0"}${kept}`) + (Number(fraction[scale] ?? 0) >= 5 ? 1 : 0);
+  return Number.isSafeInteger(units) ? units : null;
 }

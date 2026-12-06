@@ -598,4 +598,17 @@ test("renewNonce swaps only the nonce, byte for byte, a value split across chunk
   const out = renewNonce(stored, "NEW");
   assert.equal(out.headers.get("Content-Security-Policy"), "script-src 'nonce-NEW'");
   assert.equal(await out.text(), page.replaceAll(`nonce="${old}"`, 'nonce="NEW"'));
+
+  // A placeholder of another length would leave the stored Content-Length wrong, so it is dropped.
+  const sized = renewNonce(
+    new Response(page, {
+      headers: {
+        "Content-Type": "text/html",
+        "Content-Length": String(bytes.length),
+        "Content-Security-Policy": `script-src 'nonce-${old}'`,
+      },
+    }),
+    "A-MUCH-LONGER-NONCE-VALUE==",
+  );
+  assert.equal(sized.headers.get("Content-Length"), null);
 });

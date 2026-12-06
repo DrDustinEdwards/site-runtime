@@ -93,6 +93,8 @@ export function renewNonce(response, nonce = generateNonce()) {
     const value = headers.get(name);
     if (value) headers.set(name, value.replaceAll(`'nonce-${rendered}'`, `'nonce-${nonce}'`));
   }
+  // A placeholder nonce need not be as long as a generated one, so the length the renderer set is no longer true.
+  headers.delete("Content-Length");
   const body =
     response.body && replaceInStream(response.body, `nonce="${rendered}"`, `nonce="${nonce}"`);
   return new Response(body, { status: response.status, statusText: response.statusText, headers });

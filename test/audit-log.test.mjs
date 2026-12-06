@@ -199,7 +199,8 @@ test("PLANT: without AUDIT_SIGNING_KEY nothing is written and the check says why
   assert.match(String((await auditLogCheck(env).run()).detail), /AUDIT_SIGNING_KEY is not bound/);
 });
 
-test("PLANT: the copy lands in R2 checked and checks on its own; only copied rows past retention go; a late finished row alerts", async () => {
+/** A tool-call log on an in-memory store, and the env that reaches it. */
+function loggedEnv() {
   const { db, state } = storage();
   const log = new ToolCallLog(state, { AUDIT_SIGNING_KEY: KEY_A });
   const env = {
@@ -209,6 +210,11 @@ test("PLANT: the copy lands in R2 checked and checks on its own; only copied row
       get: () => ({ fetch: (url, init) => log.fetch(new Request(url, init)) }),
     },
   };
+  return { db, log, env };
+}
+
+test("PLANT: the copy lands in R2 checked and checks on its own; only copied rows past retention go; a late finished row alerts", async () => {
+  const { db, log, env } = loggedEnv();
   for (const callId of ["e1", "e2", "e3"])
     await append(log, { caller: "agent:sample", tool: "t", phase: "started", callId, args: {} });
   await append(log, {
@@ -283,6 +289,30 @@ test("PLANT: the copy lands in R2 checked and checks on its own; only copied row
   assert.equal((await check.run()).detail, "1 call(s) with no finished row after 15 minutes");
 });
 
+test("the copy is created only if absent: an object already there from a run that died is a copy made, not a failure", async () => {
+  const { log, env } = loggedEnv();
+  await append(log, {
+    caller: "agent:sample",
+    tool: "t",
+    phase: "started",
+    callId: "e1",
+    args: {},
+  });
+  const puts = [];
+  // R2 answers null when onlyIf fails: the key is already in the bucket.
+  const r2 = {
+    put: async (key, _value, options) => {
+      puts.push({ key, options });
+      return null;
+    },
+  };
+  const result = await exportAuditLog(env, r2);
+  assert.equal(result.objects.length, 1);
+  assert.deepEqual(puts[0].options.onlyIf, { etagDoesNotMatch: "*" });
+  // The rows were marked copied, so the next run has nothing to put again.
+  assert.deepEqual((await exportAuditLog(env, r2)).objects, []);
+});
+
 test("loggedArgs and loggedResult cut credentials out and digest what is long, nested or not", async () => {
   const long = "x".repeat(201);
   const key = "sk_live_abcdefghijklmnop";
@@ -306,9 +336,9 @@ test("loggedArgs and loggedResult cut credentials out and digest what is long, n
       sha256: createHash("sha256").update(JSON.stringify(big)).digest("hex").slice(0, 16),
     },
   });
-  // A truncated private key takes the JSON's closing quotes with it: stored by length and hash, never a throw.
+  // A truncated private key takes the JSON's closing quotes with it: it is still redacted to "[key]", never a throw.
   const pem = { note: { pem: "-----BEGIN PRIVATE KEY-----\nabc" } };
-  assert.equal(typeof (await loggedArgs(pem)).note, "object");
+  assert.deepEqual(await loggedArgs(pem), { note: { pem: "[key]" } });
   assert.deepEqual(loggedResult({ content: [{ text: `made ${key}` }, { text: "done" }] }), {
     isError: false,
     text: "made [key]\ndone",

@@ -58,6 +58,9 @@ test("r2ObjectResponse answers whole, HEAD, 304, ranges and a range past the end
   const head = await ask({}, "HEAD");
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("content-length"), "10");
+  const headSame = await ask({ "if-none-match": 'W/"abc"' }, "HEAD");
+  assert.equal(headSame.status, 304);
+  assert.equal(headSame.headers.get("cache-control"), "public, max-age=300");
 
   const same = await ask({ "if-none-match": 'W/"abc", "other"' });
   assert.equal(same.status, 304);

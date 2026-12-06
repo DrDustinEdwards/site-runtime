@@ -124,6 +124,20 @@ function matches(header, etag) {
 }
 
 /**
+ * The 304 for an ETag the caller holds: the ETag, keeping Cache-Control and Cache-Tag.
+ * @param {Headers} headers the headers the 200 would carry
+ * @param {string} etag
+ */
+function notModified(headers, etag) {
+  const kept = new Headers({ etag });
+  for (const name of ["cache-control", "cache-tag"]) {
+    const value = headers.get(name);
+    if (value) kept.set(name, value);
+  }
+  return new Response(null, { status: 304, headers: kept });
+}
+
+/**
  * The object at `key` as the answer to `request`: 405 for a method other than GET and HEAD, 404 when absent, 304 when
  * If-None-Match names it, 206 for a byte range, 416 for a range past its end, else 200.
  * @param {Request} request
@@ -141,6 +155,9 @@ export async function r2ObjectResponse(request, bucket, key, options = {}) {
     const head = await bucket.head(key);
     if (!head) return notFound();
     const headers = fileHeaders(head, options);
+    // A HEAD answers what the GET would: a stored ETag the caller already holds is a 304.
+    if (matches(request.headers.get("if-none-match"), head.httpEtag))
+      return notModified(headers, head.httpEtag);
     headers.set("content-length", String(head.size));
     return new Response(null, { status: 200, headers });
   }
@@ -165,12 +182,7 @@ export async function r2ObjectResponse(request, bucket, key, options = {}) {
   const headers = fileHeaders(object, options);
   if (!ranged && matches(request.headers.get("if-none-match"), object.httpEtag)) {
     void object.body?.cancel().catch(() => {});
-    const kept = new Headers({ etag: object.httpEtag });
-    for (const name of ["cache-control", "cache-tag"]) {
-      const value = headers.get(name);
-      if (value) kept.set(name, value);
-    }
-    return new Response(null, { status: 304, headers: kept });
+    return notModified(headers, object.httpEtag);
   }
   const size = object.size;
   const range = /** @type {{ offset?: number, length?: number, suffix?: number } | undefined} */ (

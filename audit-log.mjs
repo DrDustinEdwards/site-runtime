@@ -206,8 +206,12 @@ export async function exportAuditLog(
         }),
       );
     const key = `${prefix}${pad(rows[0].seq)}-${pad(last.seq)}.json`;
+    // Created only if absent. A run that died before /exported marked these rows copied finds its own object here; a
+    // bucket lock rule on the prefix would refuse an overwrite on every run after, and pruning would stop. The
+    // same seq range is the same rows, so R2's null answer (the precondition failed) is a copy already made.
     await bucket.put(key, JSON.stringify({ previous, keys, verified: check, rows }), {
       httpMetadata: { contentType: "application/json" },
+      onlyIf: { etagDoesNotMatch: "*" },
     });
     objects.push(key);
     exported += rows.length;
