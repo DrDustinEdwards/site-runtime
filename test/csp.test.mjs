@@ -9,6 +9,7 @@ import {
   buildStagedPolicy,
   cloudflareBeaconAttributes,
   cloudflareBeaconPinned,
+  pageTagsHtml,
   searchForAgentsMeta,
   generateNonce,
   renewNonce,
@@ -332,6 +333,16 @@ test("cloudflareWebAnalytics lets the beacon run and report", () => {
     ["agent:instructions", "agent:endpoint", "agent:method", "agent:documentation"],
   );
   assert.equal(lines[1].content, "https://example.com/.well-known/search?q={query}");
+  // A static site's build writes both as HTML.
+  const html = pageTagsHtml({
+    token: "82f973a0cfb6496f92a3919629cbfbd2",
+    origin: "https://example.com",
+  });
+  assert.equal(html.match(/<meta name="agent:[a-z]+" content="[^"]+">/g)?.length, 4);
+  assert.match(
+    html,
+    /<script type="module" src="[^"]+" integrity="sha512-[^"]+" data-cf-beacon="\{&quot;version&quot;[^"]+&quot;r&quot;:1[^"]*" crossorigin="anonymous"><\/script>$/,
+  );
 });
 
 test("styleAttributesInline allows style attributes only, and only when asked", () => {
