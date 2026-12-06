@@ -16,8 +16,10 @@ const SKIP_DIRS = new Set([
 ]);
 const TEST_FILE = /\.(?:test|spec)\.[^.]+$/;
 // `api.getSession(`, `api?.getSession(` and `api["getSession"](`. A destructured `getSession` is not seen: this is a
-// line scan, not a parser, and sessionLookup's own doc says which call to use.
-const CALL = /\bapi\s*(?:\??\.\s*getSession|\[\s*["'`]getSession["'`]\s*\])\s*\(\s*/g;
+// line scan, not a parser, and sessionLookup's own doc says which call to use. The quotes are written as escapes
+// because the string skipper below would take a quote inside a regex literal for the start of a string.
+const CALL =
+  /\bapi\s*(?:\??\.\s*getSession|\[\s*[\x22\x27\x60]getSession[\x22\x27\x60]\s*\])\s*\(\s*/g;
 
 /**
  * The source with its comments blanked to spaces, so line numbers hold. It skips string and template literals, so a

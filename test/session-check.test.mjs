@@ -28,3 +28,9 @@ test("directSessionReads also flags the bracket and optional-chain spellings", (
   ].join("\n");
   assert.deepEqual(directSessionReads(source), [1, 2]);
 });
+
+test("the check passes its own source: a quote inside its regex does not hide a comment from it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../session-check.mjs", import.meta.url), "utf8");
+  assert.deepEqual(directSessionReads(source), []);
+});
