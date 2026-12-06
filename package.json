@@ -30,6 +30,7 @@
     "check-policy.mjs",
     "check-security-txt.mjs",
     "sites.mjs",
+    "sites-beacon.mjs",
     "sites-values.mjs",
     "sites-deviations.mjs",
     "owasp-headers.mjs",

@@ -76,8 +76,22 @@ export const CLOUDFLARE_WEB_ANALYTICS = /* @__PURE__ */ Object.freeze({
    * (developers.cloudflare.com/web-analytics/faq, "What do I need to add to my Content Security Policy").
    */
   manual: /* @__PURE__ */ Object.freeze({
-    script: /* @__PURE__ */ Object.freeze(["https://static.cloudflareinsights.com/beacon.min.js"]),
+    script: /* @__PURE__ */ Object.freeze([
+      "https://static.cloudflareinsights.com/beacon.min.js",
+      "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+    ]),
     connect: /* @__PURE__ */ Object.freeze(["https://cloudflareinsights.com"]),
+    /**
+     * One release of the beacon (2026.10.1), at the versioned URL the edge itself injects, with that file's hash:
+     * a versioned URL keeps serving its own file after later releases (a 2024 one still answers), so the hash holds
+     * and an enforced Integrity-Policy lets the tag run. To move to a newer release, copy the src and integrity the
+     * edge injects on a page sent without `no-transform`.
+     */
+    pinned: /* @__PURE__ */ Object.freeze({
+      src: "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092",
+      integrity:
+        "sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==",
+    }),
   }),
 });
 
@@ -96,6 +110,41 @@ export function cloudflareBeaconAttributes(token) {
     src: CLOUDFLARE_WEB_ANALYTICS.manual.script[0],
     "data-cf-beacon": JSON.stringify({ token }),
   };
+}
+
+/**
+ * The beacon tag for a proxied site that sends its pages `no-transform` (./worker `untransformedPages`), where the edge
+ * injects nothing: the pinned release with its integrity, as React props. Give the script the page's nonce as well.
+ * @param {string} token the Web Analytics site token
+ * @returns {{ type: "module", src: string, integrity: string, crossOrigin: "anonymous", "data-cf-beacon": string }}
+ */
+export function cloudflareBeaconPinned(token) {
+  const { "data-cf-beacon": beacon } = cloudflareBeaconAttributes(token);
+  const { src, integrity } = CLOUDFLARE_WEB_ANALYTICS.manual.pinned;
+  return { type: "module", src, integrity, crossOrigin: "anonymous", "data-cf-beacon": beacon };
+}
+
+/**
+ * The `<meta>` lines Cloudflare's Search for Agents adds to a page's head, for a site that sends its pages
+ * `no-transform` and so writes them itself (developers.cloudflare.com/ai-search/how-to/search-for-agents). The search
+ * endpoint at /.well-known/search is the zone's and answers either way.
+ * @param {string} origin the site's origin, no trailing slash
+ * @returns {{ name: string, content: string }[]}
+ */
+export function searchForAgentsMeta(origin) {
+  return [
+    {
+      name: "agent:instructions",
+      content:
+        "Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.",
+    },
+    { name: "agent:endpoint", content: `${origin}/.well-known/search?q={query}` },
+    { name: "agent:method", content: "GET" },
+    {
+      name: "agent:documentation",
+      content: "https://developers.cloudflare.com/ai-search/how-to/search-for-agents/",
+    },
+  ];
 }
 
 /** One https origin: a host name (no wildcard), an optional port, no path. */

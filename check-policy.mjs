@@ -261,14 +261,15 @@ export function checkPolicy(headers, result, entry, o) {
   );
   if (cloudflareWebAnalytics === "manual") {
     const { script, connect: reports } = CLOUDFLARE_WEB_ANALYTICS.manual;
-    const missingScript = script.filter((source) => !(scripts ?? []).includes(source));
+    // The page carries one beacon tag, the bare file or the pinned release: the policy must name at least that one.
+    const missingScript = script.some((source) => (scripts ?? []).includes(source)) ? [] : script;
     const connect = policy.get("connect-src") ?? policy.get("default-src") ?? [];
     const missingConnect = reports.filter((source) => !connect.includes(source));
     result(
       "C15",
       "the policy lets the manual Cloudflare Web Analytics beacon run: its script file",
       missingScript.length === 0,
-      `script-src lacks ${missingScript.join(" and ")}`,
+      `script-src lacks ${missingScript.join(" or ")}`,
     );
     result(
       "C15",
