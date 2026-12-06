@@ -18,6 +18,7 @@
     "index.mjs",
     "headers.mjs",
     "csp.mjs",
+    "page-tags.mjs",
     "csp-delivery.mjs",
     "csp-bypasses.mjs",
     "csp-report.mjs",
@@ -190,6 +191,10 @@
     "./csp": {
       "types": "./dist/csp.d.mts",
       "default": "./csp.mjs"
+    },
+    "./page-tags": {
+      "types": "./dist/page-tags.d.mts",
+      "default": "./page-tags.mjs"
     },
     "./page-headers": {
       "types": "./dist/page-headers.d.mts",

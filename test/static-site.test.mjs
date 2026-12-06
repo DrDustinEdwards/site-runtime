@@ -100,3 +100,43 @@ test("the 404 page's own address answers 404, and a site in maintenance answers 
   const health = await staticSite().fetch(new Request("https://example.com/health"), env);
   assert.equal(health.status, 200);
 });
+
+test("untransformedPages sends a page no-transform, compressed here, its ETag weak; a file is left alone", async () => {
+  const assets = {
+    async fetch(/** @type {Request} */ request) {
+      const { pathname } = new URL(request.url);
+      return pathname === "/"
+        ? frozen(
+            new Response("<p>home".repeat(200), {
+              headers: {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "public, max-age=300, must-revalidate",
+                ETag: '"abc"',
+              },
+            }),
+          )
+        : ASSETS.fetch(request);
+    },
+  };
+  const { fetch } = staticSite({ untransformedPages: true });
+  const env = /** @type {any} */ ({ ASSETS: assets });
+  const page = await fetch(
+    new Request("https://example.com/", { headers: { "Accept-Encoding": "br, gzip" } }),
+    env,
+  );
+  assert.equal(
+    page.headers.get("Cache-Control"),
+    "public, max-age=300, must-revalidate, no-transform",
+  );
+  assert.equal(page.headers.get("Content-Encoding"), "br");
+  assert.equal(page.headers.get("ETag"), 'W/"abc"');
+  assert.match(page.headers.get("Vary") ?? "", /Accept-Encoding/);
+  // No encoding asked for: the stored bytes go out, so the strong ETag still names them.
+  const plain = await fetch(new Request("https://example.com/"), env);
+  assert.equal(plain.headers.get("Content-Encoding"), null);
+  assert.equal(plain.headers.get("ETag"), '"abc"');
+  const missing = await fetch(new Request("https://example.com/nope"), env);
+  assert.equal(missing.headers.get("Cache-Control"), "private, no-store, no-transform");
+  const file = await fetch(new Request("https://example.com/app.js"), env);
+  assert.equal(file.headers.get("Cache-Control"), null);
+});
