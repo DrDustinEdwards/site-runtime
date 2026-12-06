@@ -10,6 +10,8 @@ export {
 export {
   CLOUDFLARE_WEB_ANALYTICS,
   cloudflareBeaconAttributes,
+  cloudflareBeaconPinned,
+  searchForAgentsMeta,
   CSP_REPORT_GROUP,
   CSP_REPORT_PATH,
   broadSource,

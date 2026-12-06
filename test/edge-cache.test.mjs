@@ -299,3 +299,25 @@ test("a shared page's ETag comes from its body, so every copy and render of it a
   assert.equal(priv.headers.has("ETag"), false);
   assert.equal(own.headers.get("ETag"), '"mine"');
 });
+
+// Cloudflare's Web Analytics and Search for Agents rewrite HTML at the edge and drop its ETag; no-transform stops both.
+test("an HTML page leaves with no-transform, and nothing else is touched", async () => {
+  const { untransformedPage } = await import("../edge-cache.mjs");
+  const page = new Response("<p>", {
+    headers: { "Content-Type": "text/html; charset=utf-8", ETag: 'W/"a"', ...publicPageHeaders() },
+  });
+  const out = untransformedPage(page);
+  assert.equal(out.headers.get("Cache-Control"), "public, max-age=0, no-transform");
+  assert.equal(out.headers.get("ETag"), 'W/"a"');
+  assert.equal(await out.text(), "<p>");
+  const marked = new Response("<p>", {
+    headers: { "Content-Type": "text/html", ...PRIVATE_PAGE_HEADERS },
+  });
+  assert.equal(untransformedPage(marked), marked);
+  const feed = new Response("<rss/>", {
+    headers: { "Content-Type": "application/xml", ...publicPageHeaders() },
+  });
+  assert.equal(untransformedPage(feed), feed);
+  const bare = new Response("<p>", { headers: { "Content-Type": "text/html" } });
+  assert.equal(untransformedPage(bare), bare);
+});
