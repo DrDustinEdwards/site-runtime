@@ -64,6 +64,7 @@ export {
   CLOUDFLARE_WEB_ANALYTICS,
   cloudflareBeaconAttributes,
   cloudflareBeaconPinned,
+  pageTagsHtml,
   searchForAgentsMeta,
 } from "./page-tags.mjs";
 

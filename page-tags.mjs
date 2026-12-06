@@ -96,3 +96,21 @@ export function searchForAgentsMeta(origin) {
     },
   ];
 }
+
+/**
+ * Both, as the HTML a static site's build puts in each page's `<head>`: the four search lines, then the beacon tag.
+ * @param {{ token: string, origin: string }} site the Web Analytics site token and the site's origin, no trailing slash
+ */
+export function pageTagsHtml({ token, origin }) {
+  // An attribute value in double quotes: & and " are all it must not hold. Not ./html, to keep this module small.
+  const escapeHtml = (/** @type {string} */ value) =>
+    value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const { crossOrigin, ...beacon } = cloudflareBeaconPinned(token);
+  const attributes = Object.entries({ ...beacon, crossorigin: crossOrigin })
+    .map(([name, value]) => `${name}="${escapeHtml(value)}"`)
+    .join(" ");
+  const lines = searchForAgentsMeta(origin).map(
+    ({ name, content }) => `<meta name="${name}" content="${escapeHtml(content)}">`,
+  );
+  return [...lines, `<script ${attributes}></script>`].join("\n");
+}
