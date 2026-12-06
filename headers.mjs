@@ -26,13 +26,35 @@ export const OWASP_SKIPPED = /* @__PURE__ */ Object.freeze({
 });
 
 /**
- * The standard set: OSHP's recommendations minus OWASP_SKIPPED, in OSHP's words.
+ * Permissions-Policy features OSHP lists that a browser answers with a console warning ("Unrecognized feature"). Chromium
+ * ships `web-share` on some platforms only, so every page load on the others warned. Leaving one out costs nothing: an
+ * unknown feature is not restricted anyway, and `web-share` already defaults to the page's own origin where it exists.
+ */
+export const PERMISSIONS_POLICY_UNRECOGNIZED = /* @__PURE__ */ Object.freeze(["web-share"]);
+
+/** A Permissions-Policy value without the features in PERMISSIONS_POLICY_UNRECOGNIZED. @param {string} value */
+function withoutUnrecognized(value) {
+  return value
+    .split(",")
+    .map((d) => d.trim())
+    .filter((d) => d && !PERMISSIONS_POLICY_UNRECOGNIZED.includes(d.split("=")[0] ?? ""))
+    .join(", ");
+}
+
+/**
+ * The standard set: OSHP's recommendations minus OWASP_SKIPPED, in OSHP's words, except the Permissions-Policy features
+ * in PERMISSIONS_POLICY_UNRECOGNIZED.
  * @type {Readonly<Record<string, string>>}
  */
 export const STANDARD_SECURITY_HEADERS = /* @__PURE__ */ (() =>
   Object.freeze(
     Object.fromEntries(
-      Object.entries(OWASP_RECOMMENDED).filter(([name]) => !(name in OWASP_SKIPPED)),
+      Object.entries(OWASP_RECOMMENDED)
+        .filter(([name]) => !(name in OWASP_SKIPPED))
+        .map(([name, value]) => [
+          name,
+          name === "Permissions-Policy" ? withoutUnrecognized(value) : value,
+        ]),
     ),
   ))();
 
@@ -49,7 +71,7 @@ export const LOGOUT_HEADERS = /* @__PURE__ */ (() =>
  * @param {...string} features
  */
 export function permissionsAllowingSelf(...features) {
-  const directives = (OWASP_RECOMMENDED["Permissions-Policy"] ?? "")
+  const directives = (STANDARD_SECURITY_HEADERS["Permissions-Policy"] ?? "")
     .split(",")
     .map((d) => d.trim())
     .filter(Boolean);

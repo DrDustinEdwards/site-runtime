@@ -349,7 +349,7 @@ export const germomics = {
         "no-referrer strips the origin from the player's episode requests through OP3, which tells web players apart by Referer, and blanks Web Analytics' referrers.",
     },
     "Permissions-Policy": {
-      value: /* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write", "web-share"),
+      value: /* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write"),
       reason:
         "The player resumes with audio.play() (player-context.tsx); Copy link, the transcript quote and the feed URL use navigator.clipboard.writeText, and Copy link offers navigator.share (CopyLink.tsx).",
     },
