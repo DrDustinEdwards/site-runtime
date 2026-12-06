@@ -282,7 +282,8 @@ test("a shared page's ETag comes from its body, so every copy and render of it a
   assert.equal(first.headers.get("ETag"), second.headers.get("ETag"));
   assert.notEqual(first.headers.get("ETag"), changed.headers.get("ETag"));
   const settled = settleCacheHeaders(second);
-  assert.equal(settled.headers.has("Last-Modified"), false);
+  // Kept beside the ETag: the edge may drop the ETag, and a page with neither is downloaded again.
+  assert.ok(settled.headers.get("Last-Modified"));
   const held = first.headers.get("ETag");
   assert.equal(
     forReader(settled, new Request("https://example.com/", { headers: { "If-None-Match": held } }))

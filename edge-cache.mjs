@@ -172,8 +172,8 @@ const cookieNames = (/** @type {Request} */ request) =>
  * Run in the Renderer on every response, last. Anything not marked shared, anything but a 200 and anything setting a
  * cookie is sent `private, no-store` (keeping `no-transform`) with an edge `no-store` and no tag, so the edge stores
  * only what a purge reaches. Pass the request: a page rendered for a cookie (other than `publicCookies`) is never
- * stored, nor is the answer to a HEAD. A stored page with no validator gets `Last-Modified`, so `forReader` can answer
- * a returning reader 304.
+ * stored, nor is the answer to a HEAD. A stored page with no `Last-Modified` gets one, even with an ETag: the edge drops the ETag from some pages (a Cloudflare
+ * feature rewrites them), and `Last-Modified` is what then lets `forReader` answer a returning reader 304.
  * @param {Response} response
  * @param {Request} [request]
  * @param {{ publicCookies?: readonly string[] }} [options]
@@ -196,7 +196,7 @@ export function settleCacheHeaders(response, request, { publicCookies = [] } = {
       // hour) stays the browser's, and the Workers cache, which reads this header first (RFC 9213), stores none of it.
       headers.set(EDGE_CACHE_HEADER, "no-store");
       headers.delete("Cache-Tag");
-    } else if (!headers.has("Last-Modified") && !headers.has("ETag")) {
+    } else if (!headers.has("Last-Modified")) {
       headers.set("Last-Modified", new Date().toUTCString());
     }
   };
