@@ -1,5 +1,0 @@
----
-"@dustinedwards/site-runtime": minor
----
-
-Breaking: `./access-sync` (`postAccessSync`) is removed. Capsid dropped `POST /ops/access-sync` and its Cloudflare token on 2026-10-31 and nothing replaced it, so every call could only be refused; an app that imports it (Carrel, dustinedwards.info) must drop the call before it bumps. The tool-call log keeps no email now: a signed-in caller is stored as a stable principal id (`access:p_<id>`, an HMAC of the address under `AUDIT_PRINCIPAL_KEY` or `AUDIT_SIGNING_KEY`; `principalId(env, email)` maps an address to its id, and the owner page names the admins), and an address in arguments or a result is stored as `[email]`, so none reaches the object-locked copies. Rows already written are unchanged (README, The MCP login and the tool-call log). The registration limit's log line no longer carries the client address: it is one scrubbed `registration_limited` event naming the counter that stopped it. `engines.node` is `>=24` and `.nvmrc` is 26.13.1, and `@types/node` is 26.6.11.
