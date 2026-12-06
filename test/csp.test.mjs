@@ -319,7 +319,12 @@ test("cloudflareWebAnalytics lets the beacon run and report", () => {
   assert.match(pinned.src, /\/beacon\.min\.js\/v[a-f0-9]+$/);
   assert.match(pinned.integrity, /^sha512-/);
   assert.equal(pinned.crossOrigin, "anonymous");
-  assert.equal(pinned["data-cf-beacon"], tag["data-cf-beacon"]);
+  // The edge's own settings: r sends the report to the site's /cdn-cgi/rum, the only place a managed zone's is taken.
+  assert.equal(
+    pinned["data-cf-beacon"],
+    '{"version":"2024.11.0","token":"82f973a0cfb6496f92a3919629cbfbd2","r":1,"spa":2}',
+  );
+  assert.throws(() => cloudflareBeaconPinned("not a token"), /32 lowercase hex/);
   assert.ok(manual.get("script-src").includes(pinned.src));
   const lines = searchForAgentsMeta("https://example.com");
   assert.deepEqual(
