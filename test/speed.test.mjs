@@ -111,6 +111,24 @@ test("PLANT: each gap fails its own item", () => {
   ]);
 });
 
+test("B1 and B7 across a deploy are not measured, never a failure", () => {
+  const during = () => {
+    const o = clean();
+    o.second[1] = page("https://example.com/about", { "cf-cache-status": "MISS" });
+    o.conditional = [{ ...page("https://example.com/"), status: 200 }];
+    return o;
+  };
+  const severities = (o) =>
+    speedFindings(o)
+      .filter((f) => f.item === "B1" || f.item === "B7")
+      .map((f) => `${f.item} ${f.severity}`);
+  assert.deepEqual(severities(during()), ["B1 error", "B7 error"]);
+  assert.deepEqual(severities({ ...during(), deploying: "the site was deploying throughout" }), [
+    "B1 unmeasured",
+    "B7 unmeasured",
+  ]);
+});
+
 test("C5: a same-host http to https upgrade first is not counted (hstspreload's rule), any other extra hop is", () => {
   const run = (chain) => {
     const o = clean();

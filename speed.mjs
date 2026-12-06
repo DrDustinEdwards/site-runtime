@@ -108,7 +108,7 @@ const ms = (/** @type {number} */ n) => `${Math.round(n)} ms`;
 const runsApp = (/** @type {string} */ html) => /__reactRouterContext|__remixContext/.test(html);
 
 /**
- * @param {{ origin: string, base: string, kind: string, first: Got[], second: Got[], conditional: Got[], files: Got[],
+ * @param {{ origin: string, base: string, kind: string, first: Got[], second: Got[], conditional: Got[], deploying?: string, files: Got[],
  *   misses: Got[], hits: Got[], withCookie: Got, missing: Got[], campaign: Got, redirects: Record<string, { url: string, status: number }[]>,
  *   earlyHints: number[] | { error: string } | null, pagespeed: Record<string, any> }} o
  */
@@ -120,6 +120,8 @@ export function speedFindings(o) {
   const worker = o.kind !== "static";
   const pages = o.second.filter((got) => got.status === 200 && isHtml(got));
   const home = o.second[0];
+  // A deploy purges the edge and changes each page's validator, so across one neither item says anything (bin/speed.mjs).
+  const churn = o.deploying ? `${o.deploying}: ` : "";
 
   for (const got of o.second) {
     if (got.status !== 200)
@@ -135,9 +137,9 @@ export function speedFindings(o) {
         g?.headers["cf-ray"]?.split("-").pop() ?? "?";
       add(
         "B1",
-        "error",
+        churn ? "unmeasured" : "error",
         got.url,
-        `not from the edge on the second request: cf-cache-status ${status} (first ${before?.headers["cf-cache-status"] ?? "none"}), cache-control ${got.headers["cache-control"] ?? "none"}, colo ${colo(before)} then ${colo(got)}`,
+        `${churn}not from the edge on the second request: cf-cache-status ${status} (first ${before?.headers["cf-cache-status"] ?? "none"}), cache-control ${got.headers["cache-control"] ?? "none"}, colo ${colo(before)} then ${colo(got)}`,
       );
     }
     if (!got.headers.etag && !got.headers["last-modified"])
@@ -177,9 +179,9 @@ export function speedFindings(o) {
     if (got.status !== 304)
       add(
         "B7",
-        "error",
+        churn ? "unmeasured" : "error",
         got.url,
-        `a conditional request with the page's own validator answered ${got.status}, not 304`,
+        `${churn}a conditional request with the page's own validator answered ${got.status}, not 304`,
       );
   }
 
