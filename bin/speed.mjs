@@ -316,22 +316,76 @@ if (home.status === 0 || home.status >= 500) {
 
 const listed = (await sitemapUrls()).map((url) => new URL(url.replace(origin, base)).href);
 const urls = [...new Set([`${base}/`, ...sample(listed, maxPages)])];
-const first = [];
-for (const url of urls) first.push(await get(url));
-const second = [];
-for (const url of urls) second.push(await get(url));
-const conditional = [];
-for (const page of second) {
-  const { etag, "last-modified": lastModified } = page.headers;
-  if (page.status === 200 && (etag || lastModified)) {
-    conditional.push(
-      await get(page.url, {
-        ...(etag ? { "if-none-match": etag } : {}),
-        ...(lastModified ? { "if-modified-since": lastModified } : {}),
-      }),
-    );
+/**
+ * The commit the site says it runs, from /health's `sha`; null when /health names none.
+ * @returns {Promise<string | null>}
+ */
+async function version() {
+  const { res } = await probeFetch(
+    `${base}/health?speedcheck=${nonce()}`,
+    { headers: { "x-check": CHECK, accept: "application/json" } },
+    { userAgent: UA, timeoutMs: 20_000 },
+  );
+  try {
+    const sha = /** @type {{ sha?: unknown } | undefined} */ (await res?.json())?.sha;
+    return typeof sha === "string" ? sha : null;
+  } catch {
+    return null;
   }
 }
+
+/**
+ * The one commit twelve /health answers in a row name, waiting up to ten minutes for them to agree: a deploy rolls out
+ * gradually, and until it ends two versions answer, each with its own pages and validators. "" when they never agree.
+ */
+async function settled() {
+  for (let round = 0; round < 20; round++) {
+    const seen = new Set();
+    for (let i = 0; i < 12; i++) seen.add(await version());
+    if (seen.size === 1) return /** @type {string | null} */ ([...seen][0]);
+    await sleep(30_000);
+  }
+  return "";
+}
+
+/** Every sampled page twice, then again with the validator the second answer gave. */
+async function pagePasses() {
+  const first = [];
+  for (const url of urls) first.push(await get(url));
+  const second = [];
+  for (const url of urls) second.push(await get(url));
+  const conditional = [];
+  for (const page of second) {
+    const { etag, "last-modified": lastModified } = page.headers;
+    if (page.status === 200 && (etag || lastModified)) {
+      conditional.push(
+        await get(page.url, {
+          ...(etag ? { "if-none-match": etag } : {}),
+          ...(lastModified ? { "if-modified-since": lastModified } : {}),
+        }),
+      );
+    }
+  }
+  return { first, second, conditional };
+}
+
+// A deploy purges the edge and changes every page's validator, so pages measured across one read as a caching defect
+// (2026-12-06: three sites failed B1 and B7 while each was rolling out, and passed minutes later). The pages are
+// measured between two readings of the deployed commit, and once more when the commit moved or a validator was refused.
+// A defect fails both times; if the commit moved again, B1 and B7 are not measured.
+let before = await settled();
+let passes = await pagePasses();
+let after = await settled();
+/** @type {string | undefined} */
+let deploying;
+if (before !== after || passes.conditional.some((got) => got.status !== 304)) {
+  before = after;
+  passes = await pagePasses();
+  after = await settled();
+  if (before !== after || after === "")
+    deploying = `the site was deploying throughout (/health named ${before || "two commits"}, then ${after || "two commits"})`;
+}
+const { first, second, conditional } = passes;
 const files = [
   ...new Set(
     [
@@ -363,6 +417,7 @@ const observations = {
   first,
   second,
   conditional,
+  deploying,
   files: fileResponses,
   misses,
   hits,
