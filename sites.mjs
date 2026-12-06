@@ -239,14 +239,14 @@ export const dustinedwardsInfo = {
     },
   },
   optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beacon("workers/csp.mjs"),
+    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
     embeds: /* @__PURE__ */ embeds("the blog"),
     coep: /* @__PURE__ */ coepEmbeds("the podcast audio and the beacon load without cookies"),
     integrityPolicy: integrityEnforced,
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
   },
-  deviations: { C3: beaconNotStrict },
+  deviations: { C3: pinnedNotStrict },
   assets: {
     paths: {
       .../* @__PURE__ */ hashed("/assets/*", "/islands/*", "/site-*"),
@@ -286,7 +286,7 @@ export const foxhound = {
     },
   },
   optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beacon("content-security-policy.ts"),
+    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
     formTargets: {
       value: ["https://checkout.stripe.com", "https://connect.stripe.com"],
       reason: "Stripe Checkout, and Connect OAuth, which /connect's POST redirects to.",
@@ -300,7 +300,7 @@ export const foxhound = {
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
   },
-  deviations: { C3: beaconNotStrict },
+  deviations: { C3: pinnedNotStrict },
   assets: {
     paths: {
       "/*.ico": { "Cross-Origin-Resource-Policy": /* @__PURE__ */ corpFor("image/x-icon") },
@@ -318,7 +318,7 @@ export const foxing = {
   origin: "https://foxing.app",
   headers: { "Referrer-Policy": signInReferrer },
   optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beacon("workers/security-headers.ts"),
+    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("apps/web/app/root.tsx"),
     baseUriSelf: {
       value: true,
       reason:
@@ -332,7 +332,7 @@ export const foxing = {
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
   },
-  deviations: { C3: beaconNotStrict },
+  deviations: { C3: pinnedNotStrict },
   assets: { paths: /* @__PURE__ */ hashed("/assets/*", "/islands/*", "/site-*") },
   signIn: { mcp: ["https://admin-mcp.foxing.app/mcp"] },
 };
@@ -385,7 +385,7 @@ export const julieedwardsInfo = {
   id: "julieedwards-info",
   origin: "https://julieedwards.info",
   optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beacon("workers/security-headers.ts"),
+    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
     denyUnlisted: {
       value: true,
       reason:
@@ -395,7 +395,7 @@ export const julieedwardsInfo = {
     integrityPolicy: integrityEnforced,
     trustedTypes: typesEnforced,
   },
-  deviations: { C3: beaconNotStrict },
+  deviations: { C3: pinnedNotStrict },
   assets: {
     paths: {
       "/assets/*": {
