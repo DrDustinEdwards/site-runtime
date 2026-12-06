@@ -3,10 +3,12 @@ import { test } from "node:test";
 import {
   LOGOUT_HEADERS,
   OWASP_SKIPPED,
+  PERMISSIONS_POLICY_UNRECOGNIZED,
   STANDARD_SECURITY_HEADERS,
   applyHeaderSet,
   buildSecurityHeaders,
   hostCookie,
+  permissionsAllowingSelf,
   readCookie,
 } from "../headers.mjs";
 
@@ -200,4 +202,14 @@ test("a path-scoped cookie is __Secure-, and readCookie reads only the prefixed 
   assert.equal(readCookie(jar("sid=forged"), "sid"), null);
   assert.equal(readCookie(jar("sid=forged; __Secure-sid=b; __Host-sid=a"), "sid"), "a");
   assert.equal(readCookie(jar("__Secure-sid=b"), "sid"), "b");
+});
+
+test("the standard Permissions-Policy leaves out the features browsers warn about, and allowing-self does not bring one back", () => {
+  const policy = STANDARD_SECURITY_HEADERS["Permissions-Policy"] ?? "";
+  for (const feature of PERMISSIONS_POLICY_UNRECOGNIZED) {
+    assert.doesNotMatch(policy, new RegExp(`(^|, )${feature}=`));
+    assert.doesNotMatch(permissionsAllowingSelf("autoplay"), new RegExp(`${feature}=`));
+  }
+  assert.match(policy, /camera=\(\)/);
+  assert.match(permissionsAllowingSelf("autoplay"), /autoplay=\(self\)/);
 });
