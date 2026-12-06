@@ -1,5 +1,17 @@
 # @dustinedwards/site-runtime
 
+## 0.193.0
+
+### Minor Changes
+
+- `site-runtime-access-drift --roster-gated` for an application the site's own roster guards (Carrel's Desk, the lab). Access only proves who is asking and is meant to admit everyone with a login, so no list of addresses is compared; the check fails on a Bypass policy, a rule that is neither a list nor `everyone`, or an application with no `everyone` Allow policy. `rosterGatedFindings` is exported for the same check.
+
+### Patch Changes
+
+- `pageTagsHtml({ token, origin })` (`./page-tags`, `./csp`): the Search for Agents lines and the pinned Web Analytics beacon as the HTML a static site's build writes into each page's head.
+- `noticeDetail` (`./sign-in-notice`) throws a TypeError naming a kind it does not know, instead of a destructure error. `./sign-in-form` reads the code path from `./sign-in-limits`, one constant. The docs: the AI page's stub section is folded into the prose and Anthropic caller sections, the small modules under `./worker-and-data` have their own heading ahead of CSV, `hostCookie` documents its `path` option in both places, and the README names `@better-auth/core` with the other peers a site installs. Tests: the Access tests mock the console per test (and carry a `sub`), the ask-box test runs in a third of a second, the admin MCP "keys off" test asserts its 401.
+- Review fixes. `parseMoneyInput` shifts the decimal point on the digits (`"1.005"` is 101, not 100) and answers null past the safe integers. `ipBucket` unmaps an IPv4-mapped address written in hex pairs (`::ffff:c000:201`). `installationToken` refuses an `installationId` that is not digits, and `parsePrUrl` a number over 15 digits. The signed-in crawl treats a redirect, 401 or 403 on any page as a lost session (not only the first), and reads a `<link>` whole, so a `rel` after the `href` is seen. `exportAuditLog` creates each R2 copy only if absent, so a run that died before marking rows copied no longer overwrites a locked object on the next run. `renewNonce` drops Content-Length when it rewrites the body. `r2ObjectResponse` answers a HEAD with a matching If-None-Match as 304. `withBase` (`./print-pdf`) finds a `<head>` that carries attributes. `buildSecurityHeaders` names an override whose value is neither a string nor null, and `sendEmail` refuses a mail with no string subject instead of throwing. The session check also sees `api["getSession"](` and `api?.getSession(`.
+
 ## 0.192.0
 
 ### Minor Changes
