@@ -24,10 +24,11 @@ import {
   accessDriftHashed,
   fetchAdminList,
   parseAdminList,
+  rosterGatedFindings,
 } from "../access-drift.mjs";
 
 const usage =
-  'usage: CLOUDFLARE_API_TOKEN=... site-runtime-access-drift --account <id> --app "<name>" (--admins-url <url> with ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET | ADMIN_EMAIL=... [CO_OWNER_EMAILS=...] | --admins-file <path>) [--show-addresses]';
+  'usage: CLOUDFLARE_API_TOKEN=... site-runtime-access-drift --account <id> --app "<name>" (--admins-url <url> with ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET | ADMIN_EMAIL=... [CO_OWNER_EMAILS=...] | --admins-file <path>) [--show-addresses] | --roster-gated (the roster decides, no list is compared)';
 /** @param {string} message @returns {never} */
 const fail = (message) => {
   console.error(`site-runtime-access-drift: ${message}\n${usage}`);
@@ -43,6 +44,7 @@ try {
       "admins-url": { type: "string" },
       "admins-file": { type: "string" },
       "show-addresses": { type: "boolean" },
+      "roster-gated": { type: "boolean" },
     },
   }));
 } catch (error) {
@@ -54,9 +56,30 @@ const token = process.env.CLOUDFLARE_API_TOKEN;
 if (!accountId || !appName) fail("--account and --app are required");
 if (!token) fail("CLOUDFLARE_API_TOKEN is not set");
 
+const say = (/** @type {string} */ text) => console.log(`::error title=I2 access drift::${text}`);
+
+// An application the site's own roster guards: Access admits everyone with a login, so there is no list to compare.
+if (values?.["roster-gated"]) {
+  let found;
+  try {
+    found = await accessAllowed({
+      accountId: String(accountId),
+      appName: String(appName),
+      token: String(token),
+    });
+  } catch (error) {
+    fail(/** @type {Error} */ (error).message);
+  }
+  const findings = rosterGatedFindings(found);
+  for (const finding of findings) say(finding);
+  console.log(
+    `site-runtime-access-drift: "${appName}": the roster decides; ${findings.length ? `${findings.length} differences` : "Access admits everyone with a login"}.`,
+  );
+  process.exit(findings.length ? 1 : 0);
+}
+
 /** @param {string} email */
 const shown = (email) => (values?.["show-addresses"] ? email : email.replace(/^(.)[^@]*/, "$1***"));
-const say = (/** @type {string} */ text) => console.log(`::error title=I2 access drift::${text}`);
 
 let site;
 let admins = 0;

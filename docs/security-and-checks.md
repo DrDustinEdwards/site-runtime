@@ -501,6 +501,8 @@ jobs:
       }
 ```
 
+**An application the site's roster guards** (Carrel's Desk, the lab) is the other way to run it, `--roster-gated`. Access there only proves who is asking: the application admits everyone with a login (an Allow policy with an `everyone` include rule and the one-time PIN), and the site refuses anyone its own roster does not hold, so adding or removing a person is one change, in the site, with no Access list to keep equal. No admin list is read and no addresses are compared. The check fails on a Bypass policy, on a rule that is neither a list nor `everyone` (an email domain, a country), and on an application with no `everyone` Allow policy, since a person added to the roster could not sign in. The site must check its roster on every request after Access (`findViewer`), and a test must show that a valid Access token for a person not on the roster is refused.
+
 A failed run is the alert. `test/access-drift.test.mjs` runs it against a fake API: direct addresses, a group with its
 own exclude, an email list, a reusable policy, a domain rule and a Bypass policy; and the site's hashed list, served to
 a service token only and compared by hash.

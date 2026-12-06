@@ -183,6 +183,26 @@ function describe(rule) {
 }
 
 /**
+ * The findings for an application whose own roster decides who is in (`--roster-gated`): Access only proves who is
+ * asking, so it is meant to admit everyone with a login (an Allow policy with an `everyone` include rule, and the
+ * one-time PIN as its login), and the site refuses anyone its roster does not hold. So no list of addresses is compared.
+ * What is wrong is a Bypass policy or a rule that is neither a list nor `everyone` (an email domain, a country), which
+ * lets people in without a login or a roster, and an application with no `everyone` Allow policy, where a person added
+ * to the roster still cannot sign in. Pure.
+ * @param {Allowed} allowed
+ * @returns {string[]}
+ */
+export function rosterGatedFindings(allowed) {
+  const everyone = (/** @type {string} */ rule) => rule.endsWith(": everyone");
+  const out = allowed.open.filter((rule) => !everyone(rule));
+  if (!allowed.open.some(everyone))
+    out.push(
+      "no Allow policy admits everyone with a login, so a person added to the roster cannot sign in",
+    );
+  return out;
+}
+
+/**
  * The differences between who Access lets in and the site's admins: in Access and not the app, in the app and not
  * Access, and Access's open rules.
  * @param {Allowed} allowed
