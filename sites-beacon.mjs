@@ -11,8 +11,10 @@ export const beaconManual = (/** @type {string} */ where) => ({
   value: /** @type {const} */ ("manual"),
   reason: `Cloudflare Web Analytics is on in manual setup: the site is not proxied (workers.dev), so the page carries the beacon tag itself and it reports to cloudflareinsights.com (${where}).`,
 });
+// The automatic-setup policy is the right one here too: its script source covers the pinned release's path, and the tag's
+// `r: 1` sends each report to the site's own /cdn-cgi/rum, which connect-src 'self' allows.
 export const beaconPinned = (/** @type {string} */ where) => ({
-  value: /** @type {const} */ ("manual"),
+  value: true,
   reason: `Cloudflare Web Analytics is on, and the page carries the pinned beacon tag itself (${where}): every HTML page leaves with no-transform (./worker untransformedPages), because the edge's injection of the beacon, like Search for Agents' meta lines, drops the page's ETag and a repeat visit then downloads the page again.`,
 });
 // A site that writes the pinned beacon itself could give it the page's nonce; the move to 'strict-dynamic' has not been made.

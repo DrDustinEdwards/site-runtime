@@ -116,7 +116,8 @@ export function cloudflareBeaconAttributes(token) {
  * The beacon tag for a proxied site that sends its pages `no-transform` (./worker `untransformedPages`), where the edge
  * injects nothing: the pinned release with its integrity, as React props, and the settings the edge's own tag carries.
  * `r: 1` sends each report to the site's own /cdn-cgi/rum; cloudflareinsights.com answers 404 for a zone whose beacon
- * Cloudflare manages, so a tag with the token alone counts nothing. Give the script the page's nonce as well.
+ * Cloudflare manages, so a tag with the token alone counts nothing. Give the script the page's nonce as well. The
+ * policy is `cloudflareWebAnalytics: true`: its script source covers this path, and connect-src 'self' the report.
  * @param {string} token the Web Analytics site token
  * @returns {{ type: "module", src: string, integrity: string, crossOrigin: "anonymous", "data-cf-beacon": string }}
  */
