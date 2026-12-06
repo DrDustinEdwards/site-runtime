@@ -218,8 +218,21 @@ export function vapidJwt(vapid, audience, subject, now) {
 export async function sendPush(vapid, subject, sub, payload, now, fetcher = timedFetch) {
   const problem = subscriptionProblem(sub);
   if (problem) return { status: 0, gone: true };
-  const body = await encryptPayload(sub, utf8(JSON.stringify(payload)));
-  const jwt = await vapidJwt(vapid, new URL(sub.endpoint).origin, subject, now);
+  /** @type {Uint8Array} */
+  let body;
+  try {
+    body = await encryptPayload(sub, utf8(JSON.stringify(payload)));
+  } catch {
+    // A key that is the right length but not a point on the curve: no push to this subscription can ever work.
+    return { status: 0, gone: true };
+  }
+  /** @type {string} */
+  let jwt;
+  try {
+    jwt = await vapidJwt(vapid, new URL(sub.endpoint).origin, subject, now);
+  } catch {
+    return { status: 0, gone: false };
+  }
   try {
     const res = await fetcher(sub.endpoint, {
       method: "POST",

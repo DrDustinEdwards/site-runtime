@@ -135,7 +135,14 @@ function localFile(url, pagePath, base, root) {
   if (resolved.origin !== "https://site.invalid") return null;
   const prefix = base.replace(/\/?$/, "/");
   if (!resolved.pathname.startsWith(prefix)) return null;
-  const file = resolve(root, decodeURIComponent(resolved.pathname.slice(prefix.length)));
+  /** @type {string} */
+  let path;
+  try {
+    path = decodeURIComponent(resolved.pathname.slice(prefix.length));
+  } catch {
+    return null;
+  }
+  const file = resolve(root, path);
   return file.startsWith(root + sep) ? file : null;
 }
 

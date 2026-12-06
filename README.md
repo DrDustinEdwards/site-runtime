@@ -10,7 +10,7 @@ offers (`./sign-in`, `./sign-in-client`, `./apple-secret`), INP attribution in t
 resource routes (`./origin`), the trailing-slash redirect, the gone list and the slug-rename redirect (`./url`), one structured log line and its scrubbers (`./log`, with the `handleError` that leaves a route 404 unlogged), the 404 counter, the redirect table
 (`./not-found`), scheduled jobs with their record, their run-now tool, `run_job`, and the Worker's `scheduled` body (`./cron`), the Worker glue for a site's security headers (`./page-headers`: set, nonce, policy, Report-Only companion, report endpoint, edge-cache nonce renewal) and the per-request bindings and nonce on React Router's context (`./context`). `./body` also reads a form or JSON to a ceiling and throws the 413.
 
-One dependency, Google's `web-vitals` (pinned, no dependencies of its own), which only `./vitals-client` imports, so a Worker bundle never carries it (`./sign-in` uses the site's own `better-auth` and
+Few dependencies (`@sentry/cloudflare`, `@takumi-rs/wasm`, `isbot`, `takumi-js` and Google's `web-vitals`, all pinned); `web-vitals` is imported only by `./vitals-client`, so a Worker bundle never carries it (`./sign-in` uses the site's own `better-auth` and
 `@better-auth/passkey`, 1.7.17 or later (the security fixes of 2026-11-03 and 04), which a site that imports it installs itself; they are not declared as peers,
 because npm checks an optional peer's version even in a site that never imports `./sign-in`), plain ES modules with JSDoc types, Web Crypto only: it runs unchanged in a Worker and in Node 24. Installed by
 tag (merging a version bump to `main` is the release, made on its own with `npx changeset version` (`.changeset/README.md`): `.github/workflows/release.yml` tags it and starts the consumer bumps): `"@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#<newest tag>"`. `npm test` runs every test in `test/`. `npm run typecheck` checks the modules and bins (strict, `checkJs`, Workers and Node
@@ -3068,8 +3068,8 @@ clientRegistrationCallback: ({ clientMetadata }) => {
 - `registrationRefusal` allows a dynamic client registration only when it names one to five redirect URIs, each in the
   list exactly; the list is separated by commas or spaces and keeps only https callbacks, and an empty one refuses all. `DCR_CALLBACKS` holds the callbacks that are the same for every user (Grok, Grok
   Bot's Cursor-hosted one, ChatGPT's fixed one, Gemini Enterprise), for a server that registers them: pass
-  `[...DCR_CALLBACKS, env.DCR_REDIRECT_URIS].join(",")`. `registrationLimited(request, env.OAUTH_KV)` counts each
-  `/register` in KV (five an hour per address, thirty a day in all) and answers the 429; call it before the provider.
+  `[...DCR_CALLBACKS, env.DCR_REDIRECT_URIS].join(",")`. `registrationLimited(request, env.OAUTH_KV, configured)` (`configured` is the same callback list the provider checks)
+  counts each allowed `/register` in KV (five an hour per address, thirty a day in all) and answers the 429; call it before the provider.
 - `./audit-log` is the append-only tool-call log: export `ToolCallLog` as the Durable Object bound to `TOOL_CALL_LOG`,
   then `appendAudit(env, row)` before (`started`) and after (`finished`) each call, or once for a `refused` one, with
   `loggedArgs` and `loggedResult`. A string argument over 200 characters, or a structure over 1,000 characters of JSON, is stored as its length and a SHA-256 prefix, and credentials (Stripe, Anthropic, GitHub, JWT, Bearer) are cut from the arguments and the result (ASVS 5 v16.2.5).

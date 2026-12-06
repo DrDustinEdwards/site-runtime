@@ -115,21 +115,21 @@ export function hydrateNow() {
   const holder = document.getElementById(HOLDER_ID);
   if (!holder || isHydrated()) return Promise.resolve();
   forgetSavedScroll();
-  const boot = /** @type {Boot} */ (JSON.parse(holder.textContent ?? "{}"));
-  const nonce = /** @type {HTMLScriptElement} */ (holder).nonce;
-  for (const { href, integrity } of boot.preloads) {
-    const link = document.createElement("link");
-    link.rel = "modulepreload";
-    link.href = href;
-    if (integrity) link.integrity = integrity;
-    if (nonce) link.nonce = nonce;
-    document.head.appendChild(link);
-  }
-  if (boot.context) startContext(boot.context);
-  const w = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (window));
-  if (boot.manifest) w.__reactRouterManifest = boot.manifest;
-  const load = (/** @type {string} */ url) => import(/* @vite-ignore */ url);
   running = (async () => {
+    const boot = /** @type {Boot} */ (JSON.parse(holder.textContent ?? "{}"));
+    const nonce = /** @type {HTMLScriptElement} */ (holder).nonce;
+    for (const { href, integrity } of boot.preloads) {
+      const link = document.createElement("link");
+      link.rel = "modulepreload";
+      link.href = href;
+      if (integrity) link.integrity = integrity;
+      if (nonce) link.nonce = nonce;
+      document.head.appendChild(link);
+    }
+    if (boot.context) startContext(boot.context);
+    const w = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (window));
+    if (boot.manifest) w.__reactRouterManifest = boot.manifest;
+    const load = (/** @type {string} */ url) => import(/* @vite-ignore */ url);
     // In the order React Router's module script imports them: the HMR runtime, the manifest, then the routes.
     if (boot.hmr) await load(boot.hmr);
     if (boot.manifestUrl) await load(boot.manifestUrl);

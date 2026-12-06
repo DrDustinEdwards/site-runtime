@@ -201,3 +201,18 @@ test("sendPush posts the encrypted body with the VAPID header, and a 410 says th
     gone: false,
   });
 });
+
+test("sendPush answers a subscription whose key is not a point on the curve as gone, without throwing", async () => {
+  const key = readVapidKey(JSON.stringify(jwkOf(AS_PRIVATE, AS_PUBLIC)));
+  assert.ok(typeof key !== "string");
+  const offCurve = base64url(new Uint8Array([4, ...new Uint8Array(64).fill(1)]));
+  const sent = await sendPush(
+    key,
+    "mailto:a@example.com",
+    { endpoint: ENDPOINT, p256dh: offCurve, auth: AUTH },
+    {},
+    new Date(),
+    async () => new Response(null, { status: 201 }),
+  );
+  assert.deepEqual(sent, { status: 0, gone: true });
+});

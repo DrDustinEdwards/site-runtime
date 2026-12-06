@@ -320,3 +320,7 @@ test("defineTitles refuses reserved, misplaced and unknown-permission titles", (
     /unknown permission/,
   );
 });
+
+test("an end date that is not a real day is refused, not read as the next month", () => {
+  assert.throws(() => isExpired({ end_date: "2026-02-31" }, Date.now()), TypeError);
+});

@@ -205,7 +205,7 @@ export async function callOperator(url, token, tool, options = {}) {
     ok: false,
     status,
     data: null,
-    error: error.split(token).join("[token]").slice(0, CALL_ERROR_MAX),
+    error: (token ? error.split(token).join("[token]") : error).slice(0, CALL_ERROR_MAX),
   });
   let response;
   /** @type {unknown} */

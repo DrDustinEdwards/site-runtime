@@ -156,3 +156,12 @@ test("withRequestLog names the route and a refused input also writes input_valid
   assert.equal(/** @type {any} */ (console.warn).mock.callCount(), warned + 1);
   assert.equal(databaseDownStatus(media, 500, new Headers()), 503);
 });
+
+test("a value nested deeper than the scrubber goes is cut, never passed on with its email and token", () => {
+  const deep = {
+    a: { b: { c: { d: { e: { f: { email: "x@y.com", token: "sk_live_abcdefghijklmnop" } } } } } },
+  };
+  const out = JSON.stringify(scrubFields(deep));
+  assert.ok(!out.includes("x@y.com"));
+  assert.ok(!out.includes("sk_live_abcdefghijklmnop"));
+});
