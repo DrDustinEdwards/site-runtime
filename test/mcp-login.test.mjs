@@ -308,14 +308,15 @@ describe("registrationRefusal", () => {
 });
 
 describe("registrationLimited", () => {
-  test("PLANT: the sixth registration from one address in an hour is refused; junk never closes the day for others", async () => {
+  const ALLOWED = "https://client.example.com/cb";
+  /** A KV in a map, and a registration from `ip` naming `redirect`, at time 0. */
+  function door() {
     const store = new Map();
     const kv = {
       get: async (/** @type {string} */ k) => store.get(k) ?? null,
       put: async (/** @type {string} */ k, /** @type {string} */ v) => void store.set(k, v),
     };
-    const ALLOWED = "https://client.example.com/cb";
-    const register = (/** @type {string} */ ip, /** @type {string} */ redirect) =>
+    return (/** @type {string} */ ip, /** @type {string} */ redirect = ALLOWED) =>
       registrationLimited(
         new Request(`${ORIGIN}/register`, {
           method: "POST",
@@ -326,6 +327,9 @@ describe("registrationLimited", () => {
         ALLOWED,
         0,
       );
+  }
+  test("PLANT: the sixth registration from one address in an hour is refused; junk never closes the day for others", async () => {
+    const register = door();
     for (let i = 0; i < 5; i++) assert.equal(await register("192.0.2.1", ALLOWED), null);
     assert.equal((await register("192.0.2.1", ALLOWED))?.status, 429);
     // 40 junk registrations from eight addresses spend nothing of the daily 30.
@@ -333,6 +337,21 @@ describe("registrationLimited", () => {
       for (let i = 0; i < 5; i++)
         assert.equal(await register(`198.51.100.${n}`, "https://evil.example.com/cb"), null);
     assert.equal(await register("203.0.113.1", ALLOWED), null);
+  });
+
+  test("a refusal is logged as one scrubbed event that names the counter and carries no address", async (t) => {
+    const lines = /** @type {string[]} */ ([]);
+    t.mock.method(console, "warn", (/** @type {string} */ line) => void lines.push(line));
+    const register = door();
+    for (let i = 0; i < 5; i++) await register("192.0.2.77");
+    assert.equal((await register("192.0.2.77"))?.status, 429);
+    assert.equal(lines.length, 1);
+    assert.deepEqual(JSON.parse(lines[0]), {
+      event: "registration_limited",
+      door: "registration-limited",
+      limit: "address",
+    });
+    assert.doesNotMatch(lines[0], /192\.0\.2|77/);
   });
 });
 

@@ -10,7 +10,6 @@
  * them.
  */
 
-import { CAPSID_ORIGIN } from "./access-sync.mjs";
 import { timedFetch } from "./http.mjs";
 import { errorMessage, logEvent } from "./log.mjs";
 
@@ -34,6 +33,8 @@ export const MAX_REPORT_ITEMS = 20;
 export const MAX_REPORT_TITLE = 200;
 const MAX_REPORT_LINK = 500;
 export const MAX_INBOX_REPORT_BYTES = 16384;
+/** Where Capsid answers unless a site names another origin (a preview Capsid). */
+const CAPSID_ORIGIN = "https://mcp.dustinedwards.info";
 /** How long Capsid keeps a report: an app that stops reporting stops being counted. */
 export const REPORT_TTL_SECONDS = 6 * 3600;
 

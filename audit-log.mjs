@@ -19,7 +19,12 @@
  * is refused if that write fails, so no tool runs unlogged), `finished` carries the result (its failure goes to the
  * Worker log). A row carries the caller's audit name (never a credential), the tool, arguments, result, the server's
  * name and version, the OAuth client id and a correlation id (the `_meta.traceparent` trace id, else fresh). A long
- * string argument is stored as its length and a SHA-256 prefix. Every value is a bound parameter, so a CR or LF is
+ * string argument is stored as its length and a SHA-256 prefix.
+ *
+ * NO EMAIL IS KEPT. The log is copied to an object-locked bucket and from there off the account, add-only, so a stored
+ * address could never be deleted. A person's caller name holds their principal id (`access:p_<id>`, a keyed hash,
+ * ./audit-principal), and an address in an argument or a result is stored as `[email]`. The operator maps an id to a
+ * person by computing `principalId(env, email)` for the people it knows; the owner page does it for the admins. Every value is a bound parameter, so a CR or LF is
  * data, never a new row.
  *
  * Tamper evidence: each row's `hash` is SHA-256 over the previous row's hash and its values, and `sig` is an Ed25519
@@ -36,25 +41,29 @@
  */
 
 import { sha256Hex, toHex } from "./encoding.mjs";
-import { CREDENTIAL_PATTERN, STRIPE_KEY_PATTERN } from "./log.mjs";
+import { CREDENTIAL_PATTERN, STRIPE_KEY_PATTERN, scrubText } from "./log.mjs";
+import { scrubEmails } from "./audit-principal.mjs";
 import { auditChainKey, trust, verifyAuditChain } from "./audit-chain.mjs";
 import { AUDIT_KEEP_DAYS, EXPORT_BATCH, ORPHAN_MINUTES } from "./audit-store.mjs";
 
 export { auditChainKey, verifyAuditChain } from "./audit-chain.mjs";
 export { AUDIT_KEEP_DAYS, ToolCallLog } from "./audit-store.mjs";
+export { principalId, withoutEmails } from "./audit-principal.mjs";
 
 /**
  * The MCP servers' append-only tool-call log, hash-chained (audit-log.mjs).
  * @typedef {object} AuditEnv
  * @property {{ idFromName(name: string): DurableObjectId; get(id: DurableObjectId): { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>; }; }} TOOL_CALL_LOG Untyped or typed as wrangler generates it (`DurableObjectNamespace<ToolCallLog>`): the log reads it through fetch.
  * @property {string} AUDIT_SIGNING_KEY The Worker secret the chain's Ed25519 signing key is derived from, at least 32 characters; required (devkit worker-deploy `generated-secrets`).
+ * @property {string} [AUDIT_PRINCIPAL_KEY] The secret the principal ids are keyed by; unset, `AUDIT_SIGNING_KEY` is used, so rotating it changes every id from then on.
  */
 
 /**
  * @typedef {object} AuditRow
  * @property {string} callId One tool call's id, shared by its rows; a fresh one for each other event.
  * @property {| "started" | "finished" | "refused" | "sign-in" | "scope-challenge" | "rate-limited" | "revoked"} phase The event: a tool call's three, or one of the door's own.
- * @property {string} caller A signed-in email or an agent principal, never a credential.
+ * @property {string} caller The caller's audit name (`access:<email>`, `agent:<name>`), never a credential. The log
+ *   stores an email in it as the person's principal id (`access:p_<id>`, ./audit-principal), so no address is kept.
  * @property {string} [tool] The tool, for a tool call or a scope challenge; empty otherwise.
  * @property {Record<string, unknown>} [args]
  * @property {{ isError: boolean; text: string; canceled?: boolean }} [result] `canceled` when the client closed the call (./mcp-server `invokeTool`'s signal).
@@ -81,9 +90,13 @@ export function correlationId(meta) {
   return toHex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
-/** `text` with the credentials `./log` recognizes cut out (Stripe, Anthropic, GitHub, JWT, Bearer): ASVS 5 v16.2.5. */
+/**
+ * `text` with the credentials `./log` recognizes cut out (Stripe, Anthropic, GitHub, JWT, Bearer: ASVS 5 v16.2.5) and
+ * every email address cut to `[email]`: the log and its object-locked copies keep no address (a person is the
+ * caller's principal id, ./audit-principal).
+ */
 const withoutCredentials = (/** @type {string} */ text) =>
-  text.replace(STRIPE_KEY_PATTERN, "[key]").replace(CREDENTIAL_PATTERN, "[key]");
+  scrubEmails(text.replace(STRIPE_KEY_PATTERN, "[key]").replace(CREDENTIAL_PATTERN, "[key]"));
 
 /**
  * The arguments as the log stores them: credentials cut out, and a long string, or a structure whose JSON is long,
@@ -277,7 +290,7 @@ export async function recordAudit(env, row) {
         audit: "tool-call-log-write-failed",
         phase: row.phase,
         callId: row.callId,
-        caller: row.caller,
+        caller: scrubText(row.caller),
         tool: row.tool,
         error: String(cause),
       }),

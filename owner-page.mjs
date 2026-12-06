@@ -21,6 +21,7 @@
 import { accessSaas, authorizationUrl, finishSignIn, newSignIn } from "./access-login.mjs";
 import { AGENT_KEY_PREFIX, agentKeyNames, PROBE_KEY_SECRET } from "./agent-keys.mjs";
 import { correlationId, recordAudit } from "./audit-log.mjs";
+import { callerCell, knownPeople } from "./audit-principal.mjs";
 import { readCapped } from "./body.mjs";
 import { safeEqual } from "./compare.mjs";
 import { sha256Hex, toHex } from "./encoding.mjs";
@@ -191,9 +192,10 @@ function resultLine(json) {
 
 /**
  * The page. Everything a client or a caller chose (a client name, a tool's result) is escaped.
- * @param {{ name: string, email: string, csrf: string, grants: GrantSummary[], keys: string[], probe: boolean, log: AuditLogRow[] | null | "owner", before: number | null, notice: string }} view
+ * @param {{ name: string, email: string, csrf: string, grants: GrantSummary[], keys: string[], probe: boolean, log: AuditLogRow[] | null | "owner", before: number | null, notice: string, people: Map<string, string> }} view
+ * `people` maps a principal id to the address it stands for, for the admins this page can name; the log keeps only the id.
  */
-function page({ name, email, csrf, grants, keys, probe, log, before, notice }) {
+function page({ name, email, csrf, grants, keys, probe, log, before, notice, people }) {
   const server = escape(name);
   const token = `<input type="hidden" name="csrf" value="${escape(csrf)}">`;
   const grantRows = grants
@@ -213,7 +215,7 @@ function page({ name, email, csrf, grants, keys, probe, log, before, notice }) {
   const logRows = rows
     .map(
       (r) =>
-        `<tr><td>${escape(String(r.at).replace("T", " ").slice(0, 19))}</td><td>${escape(r.phase)}</td><td>${escape(r.caller)}</td><td>${escape(r.tool)}</td><td>${escape(resultLine(r.result))}</td></tr>`,
+        `<tr><td>${escape(String(r.at).replace("T", " ").slice(0, 19))}</td><td>${escape(r.phase)}</td><td>${callerCell(r.caller, people)}</td><td>${escape(r.tool)}</td><td>${escape(resultLine(r.result))}</td></tr>`,
     )
     .join("\n");
   const oldest = rows.at(-1)?.seq;
@@ -438,6 +440,8 @@ export function ownerPage({ name, admit, server, readsLog = () => true }) {
           log,
           before,
           notice,
+          people:
+            log === null || log === "owner" ? new Map() : await knownPeople(env, signedIn.email),
         });
         return compressUntransformed(respond(html, 200, "text/html; charset=utf-8"), request);
       }
