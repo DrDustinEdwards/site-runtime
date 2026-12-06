@@ -8,6 +8,7 @@ import {
   adminListResponse,
   fetchAdminList,
   parseAdminList,
+  rosterGatedFindings,
 } from "../access-drift.mjs";
 import { keys, sign } from "./jwt.mjs";
 
@@ -168,4 +169,27 @@ test("the site serves its list hashed to an Access service token only, and the j
     admins: 3,
     open: [],
   });
+});
+
+test("an application its roster guards is meant to admit everyone with a login; a bypass, a domain or no such policy is the finding", () => {
+  const open = { emails: new Set(), open: ['policy "People": everyone'] };
+  assert.deepEqual(rosterGatedFindings(open), []);
+  assert.deepEqual(
+    rosterGatedFindings({
+      emails: new Set(["a@example.com"]),
+      open: ['policy "People": everyone', 'policy "Old": every address at example.org'],
+    }),
+    ['policy "Old": every address at example.org'],
+  );
+  assert.deepEqual(
+    rosterGatedFindings({ emails: new Set(), open: ['policy "Health": Bypass lets anyone in'] }),
+    [
+      'policy "Health": Bypass lets anyone in',
+      "no Allow policy admits everyone with a login, so a person added to the roster cannot sign in",
+    ],
+  );
+  // An application that still holds an allow list of addresses only: a new person cannot get in.
+  assert.deepEqual(rosterGatedFindings({ emails: new Set(["a@example.com"]), open: [] }), [
+    "no Allow policy admits everyone with a login, so a person added to the roster cannot sign in",
+  ]);
 });
