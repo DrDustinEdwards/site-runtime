@@ -22,7 +22,7 @@ import {
   reportingEndpoints,
 } from "./csp.mjs";
 import { rateLimitAllow, receiveCspReport } from "./csp-report.mjs";
-import { UNCACHED } from "./edge-cache.mjs";
+import { compressUntransformed, UNCACHED, untransformedPage } from "./edge-cache.mjs";
 import { applyHeaderSet, buildSecurityHeaders, headersFile } from "./headers.mjs";
 import { healthResponse } from "./health.mjs";
 import { deployedSha } from "./deploy.mjs";
@@ -50,6 +50,7 @@ import { canonicalRedirect } from "./url.mjs";
  * @property {string} [notFound] The 404 page's path. Default /404.
  * @property {string} [siteName] The site's name on the maintenance page.
  * @property {string | false} [health] Where the /health response (./health, with `sha` from DEPLOY_SHA) is served, or false for none. Default /health.
+ * @property {boolean} [untransformedPages] Every HTML page leaves with `no-transform`, compressed by the Worker, as ./worker's option of the same name: the edge's Web Analytics and Search for Agents edits drop a page's ETag. The site's build then writes the beacon and the search lines into its pages (./csp cloudflareBeaconPinned, searchForAgentsMeta).
  */
 
 /**
@@ -146,6 +147,7 @@ export function staticHeaders(entry, { headers = {} } = {}) {
  *   notFound?: string,
  *   siteName?: string,
  *   health?: string | false,
+ *   untransformedPages?: boolean,
  * }} [options]
  */
 export function staticSite({
@@ -158,6 +160,7 @@ export function staticSite({
   notFound = "/404",
   siteName,
   health = "/health",
+  untransformedPages = false,
 } = {}) {
   const headers = site ? staticHeaders(site, { headers: extra }).set : extra;
   return {
@@ -214,7 +217,22 @@ export function staticSite({
         statusText: response.statusText,
         headers: out,
       });
-      return response.status === 200 ? withPreloadHeader(page, preload) : page;
+      const sent = response.status === 200 ? withPreloadHeader(page, preload) : page;
+      return untransformedPages ? untransformed(sent, request) : sent;
     },
   };
+}
+
+/**
+ * A page with `no-transform`, compressed here. The asset server's ETag is strong and names the stored bytes, so once
+ * the body is encoded it is sent weak: the same page, other bytes.
+ * @param {Response} page
+ * @param {Request} request
+ */
+function untransformed(page, request) {
+  const sent = compressUntransformed(untransformedPage(page), request);
+  const etag = sent.headers.get("ETag");
+  if (etag && !etag.startsWith("W/") && sent.headers.has("Content-Encoding"))
+    sent.headers.set("ETag", `W/${etag}`);
+  return sent;
 }
