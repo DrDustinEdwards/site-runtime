@@ -1,5 +1,21 @@
 # @dustinedwards/site-runtime
 
+## 0.192.0
+
+### Minor Changes
+
+- Breaking: `./access-sync` (`postAccessSync`) is removed. Capsid dropped `POST /ops/access-sync` and its Cloudflare token on 2026-10-31 and nothing replaced it, so every call could only be refused; an app that imports it (Carrel, dustinedwards.info) must drop the call before it bumps. The tool-call log keeps no email now: a signed-in caller is stored as a stable principal id (`access:p_<id>`, an HMAC of the address under `AUDIT_PRINCIPAL_KEY` or `AUDIT_SIGNING_KEY`; `principalId(env, email)` maps an address to its id, and the owner page names the admins), and an address in arguments or a result is stored as `[email]`, so none reaches the object-locked copies. Rows already written are unchanged (README, The MCP login and the tool-call log). The registration limit's log line no longer carries the client address: it is one scrubbed `registration_limited` event naming the counter that stopped it. `engines.node` is `>=24` and `.nvmrc` is 26.13.1, and `@types/node` is 26.6.11.
+- `staticSite` takes `untransformedPages`, as the gateway does: every HTML page leaves with `no-transform` and is compressed by the Worker, so the edge's Web Analytics and Search for Agents edits no longer drop its ETag. The asset server's strong ETag is sent weak once the body is encoded. The beacon and search-line helpers also live in the new `./page-tags`, which a page component can import without bringing the policy builder into the browser's bundle; `./csp` still exports them.
+
+### Patch Changes
+
+- `cloudflareBeaconPinned` writes the settings Cloudflare's own tag carries (`version`, `r: 1`, `spa: 2`), so the beacon reports to the site's own `/cdn-cgi/rum`. With the token alone it reported to cloudflareinsights.com, which answers 404 for a zone whose beacon Cloudflare manages, and nothing was counted.
+- The README is now an index and the reference is split by topic into `docs/`; one comment in `./audit-log` points at the new file.
+- `respondImage` builds its edge-cache key from the validated inputs only (`w`, `f`, `r`, `fp`, `still`, plus the server's own quality, etag and Cache-Control). Before, any other query name or a repeated `w` made a new key for the same transform, so a caller could fill the cache and run the Images binding once per value.
+- Licensed under MIT, like every other public repository in the network: a LICENSE file and `"license": "MIT"` in place of `UNLICENSED`. Public repositories that depend on this package (capsid among them) were MIT on top of an unlicensed dependency.
+- The registry moves dustinedwards.info, foxhoundapp.com, foxing.app and julieedwards.info to the pinned Web Analytics beacon as germomics.com: each sends its pages `no-transform` and writes the beacon and the Search for Agents lines itself, so a page keeps its ETag. The registry value for a pinned site is `true`, not `"manual"`: the automatic-setup policy already names the pinned release's path, and the report goes to the site itself.
+- Fixes from a full review. A suggester's update that waits on history the room has not received is refused, so it cannot land later as accepted text. A value nested deeper than the log scrubber goes is cut instead of passed on unscrubbed. A push to a subscription with an off-curve key answers "gone" instead of throwing, which stopped every later push. The sign-in limit's `EMAIL_RATE_LIMITED` code now reads as a rate limit. `hydrateNow` no longer leaves a held press dead on a malformed boot holder. A member end date that is not a real day is refused. An inbox report cut to nothing is a failure, not an empty report. `@better-auth/core` is declared beside `better-auth`.
+
 ## 0.191.0
 
 ### Minor Changes
