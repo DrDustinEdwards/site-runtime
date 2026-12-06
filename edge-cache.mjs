@@ -73,6 +73,29 @@ export function compressUntransformed(response, request) {
   });
 }
 
+/**
+ * An HTML page with `no-transform` added to its Cache-Control, so the edge rewrites nothing in it and its ETag reaches
+ * the reader. Run at the gateway's exit, after the cache has answered: a stored page keeps SHARED_CACHE_CONTROL exactly.
+ * Anything but HTML, a page with no Cache-Control and one already marked come back as they were.
+ * @param {Response} response
+ */
+export function untransformedPage(response) {
+  const cacheControl = response.headers.get("Cache-Control");
+  if (
+    !cacheControl ||
+    NO_TRANSFORM.test(cacheControl) ||
+    mediaType(response.headers.get("Content-Type")) !== "text/html"
+  )
+    return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", `${cacheControl}, no-transform`);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 /** Outranks Cache-Control at Cloudflare's edge, so it goes only on a response marked shared. */
 export const EDGE_CACHE_HEADER = "Cloudflare-CDN-Cache-Control";
 

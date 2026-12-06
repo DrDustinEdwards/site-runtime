@@ -8,6 +8,8 @@ import {
   buildContentSecurityPolicy,
   buildStagedPolicy,
   cloudflareBeaconAttributes,
+  cloudflareBeaconPinned,
+  searchForAgentsMeta,
   generateNonce,
   renewNonce,
   reportingEndpoints,
@@ -312,6 +314,19 @@ test("cloudflareWebAnalytics lets the beacon run and report", () => {
   assert.equal(tag.type, "module");
   assert.equal(tag["data-cf-beacon"], '{"token":"82f973a0cfb6496f92a3919629cbfbd2"}');
   assert.throws(() => cloudflareBeaconAttributes("not a token"), /32 lowercase hex/);
+  // A proxied site that sends no-transform pages writes the pinned release, which the manual policy names exactly.
+  const pinned = cloudflareBeaconPinned("82f973a0cfb6496f92a3919629cbfbd2");
+  assert.match(pinned.src, /\/beacon\.min\.js\/v[a-f0-9]+$/);
+  assert.match(pinned.integrity, /^sha512-/);
+  assert.equal(pinned.crossOrigin, "anonymous");
+  assert.equal(pinned["data-cf-beacon"], tag["data-cf-beacon"]);
+  assert.ok(manual.get("script-src").includes(pinned.src));
+  const lines = searchForAgentsMeta("https://example.com");
+  assert.deepEqual(
+    lines.map((line) => line.name),
+    ["agent:instructions", "agent:endpoint", "agent:method", "agent:documentation"],
+  );
+  assert.equal(lines[1].content, "https://example.com/.well-known/search?q={query}");
 });
 
 test("styleAttributesInline allows style attributes only, and only when asked", () => {

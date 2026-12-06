@@ -29,6 +29,7 @@
  */
 
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
+import { beacon, beaconManual, beaconPinned, pinnedNotStrict } from "./sites-beacon.mjs";
 import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } from "./headers.mjs";
 
 /**
@@ -48,14 +49,6 @@ import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } fro
 
 export { PASSKEY_OVERRIDES, permissionsAllowingSelf };
 
-const beacon = (/** @type {string} */ where) => ({
-  value: true,
-  reason: `Cloudflare Web Analytics is on; the edge injects the beacon (${where}).`,
-});
-const beaconManual = (/** @type {string} */ where) => ({
-  value: /** @type {const} */ ("manual"),
-  reason: `Cloudflare Web Analytics is on in manual setup: the site is not proxied (workers.dev), so the page carries the beacon tag itself and it reports to cloudflareinsights.com (${where}).`,
-});
 const passkey = { value: true, reason: "The family sign-in offers a passkey (./sign-in)." };
 const STRICT_ORIGIN = "strict-origin-when-cross-origin";
 
@@ -362,7 +355,7 @@ export const germomics = {
     },
   },
   optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beacon("app/lib/security-headers.ts"),
+    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
     inlineStyles: {
       value: true,
       reason:
@@ -376,7 +369,7 @@ export const germomics = {
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
   },
-  deviations: { C3: beaconNotStrict },
+  deviations: { C3: pinnedNotStrict },
   assets: {
     paths: {
       .../* @__PURE__ */ hashed("/assets/*", "/islands/*", "/site-*"),

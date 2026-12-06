@@ -33,6 +33,7 @@ import { ensureTickerArmed, TICKER_NAME } from "./cron-lock/index.mjs";
 import {
   cacheKey,
   compressUntransformed,
+  untransformedPage,
   forReader,
   forRenderer,
   purgeAfterWrite,
@@ -126,6 +127,7 @@ export { SECURITY_TXT_PATH };
  * @property {(env: E) => Parameters<typeof import("./edge-cache.mjs").recordPurge>[0]} [purgeKv] The KV that keeps the last failed purge, for purgeCheck.
  * @property {(response: Response, request: Request, env: E) => Response | Promise<Response>} [onNotFound] A 404's last word: site-api's tombstoned, a 410 for a path Carrel removed.
  * @property {( env: E, ) => Parameters<typeof import("./not-found.mjs").countNotFound>[0] | undefined} [notFoundDb] Where 404s are counted; default env.DB.
+ * @property {boolean} [untransformedPages] Every HTML page leaves with `no-transform`, compressed by the Worker. Cloudflare's Web Analytics and Search for Agents each rewrite a page at the edge and drop its ETag, so a repeat visit downloads it again; `no-transform` stops both. The site then writes the beacon (./csp cloudflareBeaconPinned, `cloudflareWebAnalytics: "manual"`) and the search lines (searchForAgentsMeta) itself.
  * @property {(handler: FetchHandler<E>) => FetchHandler<E>} [wrap] Wraps the gateway inside the request log: Prelum's markdownCopies.
  * @property {{ prefixes?: string[]; cookieName?: string; secret: (env: E) => string }[]} [adminIdle] Admin idle sign-outs (./access withAdminIdle), outermost first.
  * @property {( env: E, scheduledTime: Date, ctx: ExecutionContext, ) => Record<string, CronJob[] | undefined> | Promise<Record<string, CronJob[] | undefined>>} [cron] The job lists by cron expression, for the firing at `scheduledTime`.
@@ -312,7 +314,11 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
     }
     if (response.status === 404 && options.onNotFound)
       response = await options.onNotFound(response, request, env);
-    return compressUntransformed(withSpeculationRules(response), request);
+    response = withSpeculationRules(response);
+    return compressUntransformed(
+      options.untransformedPages ? untransformedPage(response) : response,
+      request,
+    );
   }
 
   /**
