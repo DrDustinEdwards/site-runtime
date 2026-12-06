@@ -41,6 +41,18 @@ function harness(options = {}) {
   return { worker, stored, fetch: (/** @type {Request} */ r) => worker.fetch(r, env, ctx), env };
 }
 
+/** A D1 stand-in that keeps the arguments of every write (the 404 counter's). */
+function countingDb() {
+  /** @type {unknown[][]} */
+  const counted = [];
+  const db = {
+    prepare: () => ({
+      bind: (/** @type {unknown[]} */ ...args) => ({ run: async () => void counted.push(args) }),
+    }),
+  };
+  return { counted, db };
+}
+
 test("a cookieless or theme-only read goes to the Renderer, keyed on host and theme; a 304 has no policy", async () => {
   const { fetch, stored } = harness();
   const page = await fetch(new Request("https://example.com/about"));
@@ -124,13 +136,7 @@ test("a cross-site write is refused before a site step sees it; a bearer caller 
 test("a site step answers first with the set, private unless it says otherwise; a 404 is counted as the visitor got it; a cron's lists may be a promise", async () => {
   /** @type {unknown[]} */
   const crons = [];
-  /** @type {unknown[][]} */
-  const counted = [];
-  const db = {
-    prepare: () => ({
-      bind: (/** @type {unknown[]} */ ...args) => ({ run: async () => void counted.push(args) }),
-    }),
-  };
+  const { counted, db } = countingDb();
   const { fetch, worker, env } = harness({
     steps: [
       (r) =>
@@ -205,6 +211,21 @@ test("a CSP report and the request log cut a token route's token, the preview li
   assert.match(all, /\/u\/\[token\]/);
   assert.match(all, /\/e\/c\/\[token\]/);
   assert.match(all, /\/preview\/\[token\]/);
+});
+
+test("a 404 under /api/ or /preview/ is not counted in the 404 report; a page's 404 is", async () => {
+  const { counted, db } = countingDb();
+  const { fetch } = harness({
+    steps: [() => new Response("Not found", { status: 404 })],
+    notFoundDb: () => db,
+  });
+  for (const path of ["/api/carrel/meta", "/api/carrel/v2/meta", "/preview/token", "/gone"])
+    assert.equal((await fetch(new Request(`https://example.com${path}`))).status, 404);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(
+    counted.map((args) => args[2]),
+    ["/gone"],
+  );
 });
 
 test("a resource route that fails on D1 down answers 503 with Retry-After, not React Router's 500", async () => {
