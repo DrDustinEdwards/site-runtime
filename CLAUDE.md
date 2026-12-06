@@ -1,6 +1,6 @@
 # CLAUDE.md - site-runtime
 
-The portfolio's shared runtime (`@dustinedwards/site-runtime`). `README.md` is the reference.
+The portfolio's shared runtime (`@dustinedwards/site-runtime`). `README.md` is the index and `docs/` is the reference.
 
 ## Rules for this repo
 
