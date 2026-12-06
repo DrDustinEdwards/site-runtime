@@ -107,7 +107,8 @@ export function signInErrorWords(code, { siteName, settings }) {
   // a way forward.
   if (code === "account_not_linked")
     return `That email already has a ${siteName} account. Sign in with an email link, then connect Google or Apple in ${settings}.`;
-  if (code === "rate_limited" || code === "too_many_requests") return SIGN_IN_WORDS.link.limited;
+  if (code === "rate_limited" || code === "too_many_requests" || code === "EMAIL_RATE_LIMITED")
+    return SIGN_IN_WORDS.link.limited;
   return "That sign-in did not complete. Try again, or use another way.";
 }
 

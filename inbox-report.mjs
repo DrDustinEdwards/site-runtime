@@ -32,6 +32,7 @@ export const INBOX_REPORT_PATH = "/ops/inbox/report";
 /** The receiver's limits: items per report, characters per title, bytes per body. */
 export const MAX_REPORT_ITEMS = 20;
 export const MAX_REPORT_TITLE = 200;
+const MAX_REPORT_LINK = 500;
 export const MAX_INBOX_REPORT_BYTES = 16384;
 /** How long Capsid keeps a report: an app that stops reporting stops being counted. */
 export const REPORT_TTL_SECONDS = 6 * 3600;
@@ -66,13 +67,16 @@ export async function reportInbox({
     namespace,
     items: items.slice(0, MAX_REPORT_ITEMS).map(({ title, link, since }) => ({
       title: title.slice(0, MAX_REPORT_TITLE),
-      ...(link ? { link } : {}),
-      ...(since ? { since } : {}),
+      ...(link ? { link: link.slice(0, MAX_REPORT_LINK) } : {}),
+      ...(since ? { since: since.slice(0, MAX_REPORT_LINK) } : {}),
     })),
   };
   // The receiver answers 413 for a body over its byte limit, so the last items go first (a title is cut by characters).
   const bytes = () => new TextEncoder().encode(JSON.stringify(body)).length;
   while (body.items.length > 0 && bytes() > MAX_INBOX_REPORT_BYTES) body.items.pop();
+  // An empty report clears the badge, so a list cut to nothing is a failure, never a report of nothing.
+  if (items.length > 0 && body.items.length === 0)
+    return { state: "failed", detail: "The items are too large to report." };
   try {
     const response = await fetcher(`${origin.replace(/\/+$/, "")}${INBOX_REPORT_PATH}`, {
       method: "POST",

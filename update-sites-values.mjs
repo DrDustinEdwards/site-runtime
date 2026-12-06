@@ -8,7 +8,7 @@
  * - sites-deviations.mjs: each entry's deviations by id, and FAMILY_DEVIATIONS: the only reasons anything prints, which
  *   only the check imports and joins to the values (check.mjs registryEntry).
  *
- *   node-sites-values.mjs
+ *   node update-sites-values.mjs
  *
  * Run it after every change to sites.mjs; test/sites.test.mjs fails while they disagree.
  */

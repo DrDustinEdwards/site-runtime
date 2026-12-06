@@ -197,3 +197,30 @@ test("the room trusts only a well-formed viewer the door set", () => {
       null,
     );
 });
+
+test("PLANT: a suggester's update that waits on structs the room lacks is refused, so it cannot land later as accepted text", () => {
+  const textModel = {
+    metaKey: "meta",
+    /** @param {Y.Doc} doc */
+    json: (doc) => doc.getText("t").toString(),
+    /** @param {any} json */
+    settle: (json) => json,
+    suggestions: () => new Map(),
+  };
+  const room = new Y.Doc();
+  room.clientID = 111;
+  room.getText("t").insert(0, "ab");
+  // The editor's later typing, which the room has not received yet.
+  const editor = new Y.Doc();
+  editor.clientID = 111;
+  Y.applyUpdate(editor, Y.encodeStateAsUpdate(room));
+  editor.getText("t").insert(2, "cdef");
+  // The attacker builds on that history and sends only their own struct.
+  const attacker = new Y.Doc();
+  attacker.clientID = 999;
+  Y.applyUpdate(attacker, Y.encodeStateAsUpdate(editor));
+  attacker.getText("t").insert(6, "EVIL");
+  const update = Y.encodeStateAsUpdate(attacker, Y.encodeStateVector(editor));
+
+  assert.equal(suggestOnly(textModel, room, update, 999), false);
+});

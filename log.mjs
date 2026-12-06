@@ -110,7 +110,9 @@ function scrubValue(key, value, options, depth) {
   if (typeof value === "string")
     return /url|path/i.test(key) ? scrubUrl(value, options) : scrubText(value, options);
   if (value instanceof Error) return scrubText(`${value.name}: ${value.message}`, options);
-  if (depth > 4 || value === null || typeof value !== "object") return value;
+  if (value === null || typeof value !== "object") return value;
+  // Past the depth that is scrubbed, nothing unscrubbed is passed on.
+  if (depth > 4) return "[truncated]";
   if (Array.isArray(value)) return value.map((item) => scrubValue(key, item, options, depth + 1));
   /** @type {Record<string, unknown>} */
   const out = {};

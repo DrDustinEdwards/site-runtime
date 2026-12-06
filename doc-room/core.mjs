@@ -175,6 +175,15 @@ export function withinLimit(size, access) {
 }
 
 /**
+ * What a document holds back for want of structs it has not received, as one comparable string.
+ * @param {Y.Doc} doc
+ */
+function pendingOf(doc) {
+  const { pendingStructs, pendingDs } = doc.store;
+  return `${pendingStructs ? Array.from(pendingStructs.update).join(",") : ""}|${pendingDs ? Array.from(pendingDs).join(",") : ""}`;
+}
+
+/**
  * Whether `update` changes only suggestions, and only the suggester's own: with every suggestion rejected the
  * document reads the same before and after, the room's own map is untouched, and everyone else's suggestions are as
  * they were. Tried on a copy, so a refused update never reaches the room.
@@ -192,6 +201,9 @@ export function suggestOnly(model, doc, update, by) {
   } catch {
     return false;
   }
+  // An update whose dependencies this room has not seen is held back, unseen by every comparison below, and lands as
+  // accepted text once a later edit supplies them: refuse any that does not integrate in full.
+  if (pendingOf(probe) !== pendingOf(doc)) return false;
   const after = model.json(probe);
   // The rest of the room's state (the version, the saved text) is never a suggester's to change.
   if (

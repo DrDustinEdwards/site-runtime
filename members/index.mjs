@@ -106,9 +106,11 @@ export function defineTitles({ permissions, titles }) {
 
 /** @param {string} date */
 function dayStart(date) {
-  if (typeof date !== "string" || !DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)))
+  const ms = typeof date === "string" && DATE.test(date) ? Date.parse(`${date}T00:00:00Z`) : NaN;
+  // 2026-02-31 parses (as 3 March), so the date has to come back the same.
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== date)
     throw new TypeError(`not a YYYY-MM-DD date: ${date}`);
-  return Date.parse(`${date}T00:00:00Z`);
+  return ms;
 }
 
 /** Whether a row's end date has passed at `nowMs`. A null end date never passes. @param {MemberRow} row @param {number} nowMs */
