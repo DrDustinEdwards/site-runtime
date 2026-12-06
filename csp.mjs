@@ -114,13 +114,16 @@ export function cloudflareBeaconAttributes(token) {
 
 /**
  * The beacon tag for a proxied site that sends its pages `no-transform` (./worker `untransformedPages`), where the edge
- * injects nothing: the pinned release with its integrity, as React props. Give the script the page's nonce as well.
+ * injects nothing: the pinned release with its integrity, as React props, and the settings the edge's own tag carries.
+ * `r: 1` sends each report to the site's own /cdn-cgi/rum; cloudflareinsights.com answers 404 for a zone whose beacon
+ * Cloudflare manages, so a tag with the token alone counts nothing. Give the script the page's nonce as well.
  * @param {string} token the Web Analytics site token
  * @returns {{ type: "module", src: string, integrity: string, crossOrigin: "anonymous", "data-cf-beacon": string }}
  */
 export function cloudflareBeaconPinned(token) {
-  const { "data-cf-beacon": beacon } = cloudflareBeaconAttributes(token);
+  cloudflareBeaconAttributes(token);
   const { src, integrity } = CLOUDFLARE_WEB_ANALYTICS.manual.pinned;
+  const beacon = JSON.stringify({ version: "2024.11.0", token, r: 1, spa: 2 });
   return { type: "module", src, integrity, crossOrigin: "anonymous", "data-cf-beacon": beacon };
 }
 
