@@ -48,12 +48,7 @@ const PURPOSE = "subscribe";
 /**
  * A double opt-in list over the site's store.
  * @param {{
- *   store: {
- *     find(email: string): Promise<SubscriberRow | null>,
- *     upsertPending(email: string, confirmSentAt: string | null): Promise<void>,
- *     confirm(email: string, confirmSentAt: string, at: string): Promise<boolean>,
- *     unsubscribe(token: string, at: string): Promise<boolean>,
- *   },
+ *   store: SubscriberStore,
  *   keys: readonly (string | null | undefined)[],
  *   send: (mail: { email: string, url: string, token: string, expiresIn: string }) => Promise<boolean>,
  *   origin: string,

@@ -35,7 +35,7 @@ const CONTACT = (/** @type {string} */ site) => `If this was not you, contact ${
 
 /**
  * The words of a notice, for the site's mail (Capsomer's `securityNotice` takes them as they are).
- * @param {string} kind one of SECURITY_NOTICE_KINDS
+ * @param {SecurityNoticeKind} kind one of SECURITY_NOTICE_KINDS; any other throws a TypeError naming it
  * @param {{ siteName: string, at?: Date, userAgent?: string | null, request?: Request | null, scope?: string,
  *   passkeyName?: string, provider?: string, oldEmail?: string, newEmail?: string, toOldAddress?: boolean }} facts
  * @returns {NoticeDetail}
@@ -79,6 +79,7 @@ export function noticeDetail(
       IF_NOT_YOU,
     ],
   };
+  if (!Object.hasOwn(words, kind)) throw new TypeError(`not a security notice kind: ${kind}`);
   const [title, what, secure] = words[kind];
   return {
     title,

@@ -175,7 +175,7 @@ difference unless the Drizzle table of the same name has the same columns, types
 default as its JSON text), primary key, AUTOINCREMENT and indexes. Node only (`node:sqlite`), so it is a test-time
 entry of its own and never reaches a Worker bundle.
 
-## CSV
+## Small modules
 
 `./deploy`: `deployedSha(env, { fallback? })` is the deployed commit from the DEPLOY_SHA var devkit's worker-deploy
 sets (trimmed, lowercased, 7 to 40 hex, else `fallback`, undefined by default), and `deployedAt(env)` is when this
@@ -239,6 +239,8 @@ Worker relays from outside (a CI log handed to an agent). It over-redacts on pur
 `./log`'s scrubText, whose credential pattern now also covers private key blocks, Slack tokens and AWS key ids.
 
 `./confirm`: `confirmationSatisfied(form, word?)` and `confirmationRequired()`, the server half of a destructive action's confirmation. The page asks (Capsomer's confirm dialog or confirm page) and posts `confirmed=1`, plus the typed word as `confirm` where it asks for one; the action refuses what is not confirmed with a 400. devkit-destructive finds the call by name inside each destructive intent's branch.
+
+## CSV
 
 `./csv`: `toCsv(header, rows)`, `recordsCsv(records, columns?)`, `csvRow(cells)` and `csvCell(value)` write RFC 4180
 (CRLF after every record, a field quoted when it holds a comma, quote or line break; a list joined with "; "). A text cell

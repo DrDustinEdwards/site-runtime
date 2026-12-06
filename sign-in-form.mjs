@@ -18,6 +18,7 @@ import {
   postToHandler,
   setCookies,
 } from "./sign-in-handler.mjs";
+import { SIGN_IN_CODE_PATH } from "./sign-in-limits.mjs";
 import { UNDELIVERABLE_EMAIL } from "./sign-in-link.mjs";
 import { DISPOSABLE_EMAIL, SIGN_IN_WORDS } from "./sign-in-words.mjs";
 import { isSameOriginPath } from "./url.mjs";
@@ -33,8 +34,6 @@ export {
   securityHistoryWords,
   signInErrorWords,
 } from "./sign-in-words.mjs";
-
-const CODE_PATH = "/sign-in/email-otp";
 
 export { isDisposableEmail, refuseDisposable } from "./sign-in-disposable.mjs";
 export { SIGN_IN_INTENT } from "./sign-in-handler.mjs";
@@ -146,7 +145,10 @@ export async function requestSignInLink(auth, request, link) {
 export async function signInWithCode(auth, request, { email, code }) {
   try {
     const headers = forwardedHeaders(request, { codeCookie: true });
-    const res = await postToHandler(auth, request, CODE_PATH, headers, { email, otp: code });
+    const res = await postToHandler(auth, request, SIGN_IN_CODE_PATH, headers, {
+      email,
+      otp: code,
+    });
     if (res.ok) return { status: "signed-in", headers: setCookies(res) };
     const reason = await errorCode(res);
     // The status and Better Auth's code only: the body can carry the address.

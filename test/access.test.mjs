@@ -2,7 +2,7 @@
 // key fetch against a fake certs endpoint, with a key pair made here. PLANT tests are the ones that fail if the guard
 // they name is removed.
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 
 import {
   ACCESS_COOKIE,
@@ -30,6 +30,13 @@ const TEAM = "sample.cloudflareaccess.com";
 const ISSUER = `https://${TEAM}`;
 const AUD = "aud-tag-1";
 
+// The expected refusals log a line each; node's mock puts console back after every test, a failed assertion included.
+beforeEach(() => {
+  mock.method(console, "log", () => {});
+  mock.method(console, "error", () => {});
+});
+afterEach(() => mock.restoreAll());
+
 const now = Math.floor(Date.now() / 1000);
 /** Access's request token: aud is an array of application tags; a person has an email, a service token a common_name. */
 /** @param {Record<string, unknown>} [over] */
@@ -38,6 +45,8 @@ const claims = (over = {}) => ({
   aud: [AUD],
   exp: now + 300,
   iat: now,
+  // A person's token has a sub: the seen cookie's MAC covers it (access.mjs, `${sub}.${iat}.${time}`).
+  sub: "user-1",
   email: "admin@example.com",
   ...over,
 });
@@ -301,15 +310,12 @@ describe("accessAdmin", () => {
       await accessAdmin(new Request("https://example.com/admin"), bypass, { keys }),
       null,
     );
-    const logged = console.error;
-    console.error = () => {};
     const down = async () => {
       throw new Error("certs unreachable");
     };
     const verdict = await accessAdmin(request({ [ACCESS_JWT_HEADER]: await sign(claims()) }), env, {
       keys: down,
     });
-    console.error = logged;
     assert.equal(verdict, null);
   });
 });
@@ -327,10 +333,7 @@ test("PLANT: an admin idle past the hour is sent to Access's logout; the seen co
     adminIdle(at(`${ACCESS_COOKIE}=${token}`), { now: now * 1000, secret: "short" }),
     TypeError,
   );
-  const log = console.log;
-  console.log = () => {};
   const stale = await adminIdle(at(`${ACCESS_COOKIE}=${token}`), { now: now * 1000, secret });
-  console.log = log;
   assert.equal(stale.idle && stale.response.headers.get("location"), ACCESS_LOGOUT_PATH);
   // A request 30 minutes ago, recorded for this token, keeps the session; its cookie does nothing for another token.
   const earlier = await adminIdle(
@@ -346,27 +349,40 @@ test("PLANT: an admin idle past the hour is sent to Access's logout; the seen co
     (await adminIdle(at(`${ACCESS_COOKIE}=${token}; ${seen}`), { now: now * 1000, secret })).idle,
     false,
   );
-  console.log = () => {};
   const copied = await adminIdle(
     at(
       `${ACCESS_COOKIE}=${token}; ${/** @type {{ cookie: string }} */ (earlier).cookie.split(";")[0]}`,
     ),
     { now: now * 1000, secret },
   );
-  console.log = log;
   assert.equal(copied.idle, true);
+  // The same iat under another sub is another session: the first one's seen cookie is no good for it.
+  const otherPerson = await sign(claims({ sub: "user-2", iat: now - 5400 }));
+  const recorded = await adminIdle(at(`${ACCESS_COOKIE}=${token}`), {
+    now: (now - 1800) * 1000,
+    secret,
+  });
+  assert.equal(
+    (
+      await adminIdle(
+        at(
+          `${ACCESS_COOKIE}=${otherPerson}; ${/** @type {{ cookie: string }} */ (recorded).cookie.split(";")[0]}`,
+        ),
+        { now: now * 1000, secret },
+      )
+    ).idle,
+    true,
+  );
   // The token's holder signs "now" with what the token shows (sub and iat): without the server's secret it is ignored.
   const raw = new TextEncoder().encode(`${claims().sub}.${now - 5400}`);
   const key = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, [
     "sign",
   ]);
   const forged = `${ADMIN_SEEN_COOKIE}=${now}.${base64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(String(now)))))}`;
-  console.log = () => {};
   assert.equal(
     (await adminIdle(at(`${ACCESS_COOKIE}=${token}; ${forged}`), { now: now * 1000, secret })).idle,
     true,
   );
-  console.log = log;
   assert.ok(seen.startsWith(`${ADMIN_SEEN_COOKIE}=`));
 });
 
@@ -387,14 +403,11 @@ test("PLANT: a background request is timed but does not keep the admin awake; a 
   const fresh = await adminIdle(bare(), { session, now: (now - 1800) * 1000, secret });
   const seen = /** @type {{ cookie: string }} */ (fresh).cookie.split(";")[0];
   assert.equal((await adminIdle(bare(seen), { session, now: now * 1000, secret })).idle, false);
-  const log = console.log;
-  console.log = () => {};
   const other = await adminIdle(bare(seen), {
     session: { ...session, id: "opaque-2" },
     now: now * 1000,
     secret,
   });
-  console.log = log;
   assert.equal(other.idle, true);
   // A second Access app's check keeps its own cookie, so this one's is left alone.
   const lab = await adminIdle(bare(), {
