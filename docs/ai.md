@@ -1,6 +1,6 @@
 # AI
 
-_Part of the [site-runtime reference](../README.md). Where a site's model calls go, the Anthropic caller, routines, subscription or API, caps, the ask box, and the check on AI-written prose._
+_Part of the [site-runtime reference](../README.md). The Anthropic caller, routines, subscription or API, caps, the ask box, and the check on AI-written prose._
 
 ## AI-written prose and the author's voice
 
@@ -75,10 +75,6 @@ the author's and one a short one, the rest the newest. The excerpts nearest the 
 
 Nothing here scores text against an AI detector or aims to pass one.
 
-## Where a site's model calls go
-
-Claude calls go straight to Anthropic (`./anthropic`), paid from the Anthropic account's credits.
-
 `model` is the id of the model that wrote the text (default Claude). `TELLS` and `OUT_OF_PLACE` were seen in Claude's
 output only, so for any other model (a Llama on Workers AI, as the suggester's alt text) they are left out and only what
 is wrong in any text is flagged: `PATTERNS`, the caller's phrases, and the general signs (the "not X, it's Y"
@@ -88,7 +84,7 @@ fresh output.
 ## The Anthropic caller
 
 `./anthropic` is the family's one Messages caller, raw fetch to Anthropic, so a site writes its prompt and
-nothing else.
+nothing else. Claude calls go straight to Anthropic, paid from the Anthropic account's credits.
 
 ```js
 import { messages, stream, structured, untrusted, UNTRUSTED_DATA_RULE } from "@dustinedwards/site-runtime/anthropic";

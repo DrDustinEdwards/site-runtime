@@ -128,15 +128,10 @@ export async function signInFindings({ origin, from, probes }) {
       );
   };
 
+  // The sign-in page's address after redirects, where the confirm page is looked for beside it.
   const pages = new Set();
-  for (const path of [SIGN_IN_PATH]) {
-    const page = await follow(`${base}${path}`);
-    if (
-      page.status !== 200 ||
-      !/text\/html/.test(page.headers.get("content-type") ?? "") ||
-      pages.has(page.url)
-    )
-      continue;
+  const page = await follow(`${base}${SIGN_IN_PATH}`);
+  if (page.status === 200 && /text\/html/.test(page.headers.get("content-type") ?? "")) {
     pages.add(page.url);
     found.push(`sign-in page ${new URL(page.url).pathname}`);
     privatePage(page, "the sign-in page");

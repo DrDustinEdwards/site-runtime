@@ -16,6 +16,8 @@
 
 import { SECRET_SHAPES } from "./redact.mjs";
 
+// Global, for `.replace` and `.match`: `.test` or `.exec` on a global regex keeps `lastIndex` between calls, so a caller
+// that tests uses `new RegExp(EMAIL_PATTERN.source)`.
 export const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 /** Stripe secret, restricted and webhook-signing keys (redact.mjs SECRET_SHAPES.stripeKey). */
 export const STRIPE_KEY_PATTERN = SECRET_SHAPES.stripeKey;

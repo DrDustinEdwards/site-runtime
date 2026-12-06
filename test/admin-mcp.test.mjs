@@ -142,7 +142,9 @@ test("PLANT agent keys: only a server that turns them on serves one, under the s
   token = {};
   const off = setup();
   off.env.AGENT_KEY_GROK = KEY;
-  await off.call("/mcp", { headers: { Authorization: `Bearer ${KEY}` } }).catch(() => null);
+  const answer = await off.call("/mcp", { headers: { Authorization: `Bearer ${KEY}` } });
+  // Refused as unauthenticated, not a crash that happens to serve nothing.
+  assert.equal(answer.status, 401);
   assert.equal(
     off.served.length,
     0,

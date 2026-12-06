@@ -47,9 +47,9 @@ const SECURITY_HEADERS = buildSecurityHeaders({
 `buildSecurityHeaders` refuses an override with no reason, an empty value, one that restates the standard, and the removal of
 a header the standard does not send, so the list stays the list of real deviations.
 
-**Cookies.** `hostCookie(name, value, { maxAge, sameSite, httpOnly })` writes a `__Host-` cookie: `Path=/`, `Secure`,
+**Cookies.** `hostCookie(name, value, { maxAge, sameSite, httpOnly, path })` writes a `__Host-` cookie: `Path=/`, `Secure`,
 `HttpOnly` unless `httpOnly: false`, and `SameSite=Lax` or `Strict`. It refuses a name that already has a prefix, a name or
-value a cookie cannot carry, and `SameSite=None`. The check fails a cookie without a prefix unless the entry declares it
+value a cookie cannot carry, and `SameSite=None`. A `path` other than `/` cannot be `__Host-`, so the cookie is `__Secure-<name>` with the same attributes and no Domain. The check fails a cookie without a prefix unless the entry declares it
 (`deviations: { K1: { reason, value: [names] } }`), and a response that sets one must be `no-store` or `private` (X1).
 
 **Uploads.** `UPLOAD_HEADERS` is the pair every uploaded file carries: `nosniff` and a policy with `sandbox` and
