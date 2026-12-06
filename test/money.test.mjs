@@ -31,6 +31,14 @@ test("moneyInputValue and parseMoneyInput round-trip, and refuse what is not a p
   assert.equal(parseMoneyInput("5000", "jpy"), 5000);
   assert.equal(parseMoneyInput("0.1", "usd"), 10);
   assert.equal(parseMoneyInput("12.5", "usd", { scale: 6 }), 12_500_000);
+  // The shift is on the digits: no float error, half up, and nothing past the safe integers.
+  assert.equal(parseMoneyInput("1.005", "usd"), 101);
+  assert.equal(parseMoneyInput("19.999", "usd"), 2000);
+  assert.equal(parseMoneyInput("1.004", "usd"), 100);
+  assert.equal(parseMoneyInput("5.", "usd"), 500);
+  assert.equal(parseMoneyInput("9007199254740993", "jpy"), null);
+  assert.equal(parseMoneyInput("99999999999999999999", "usd"), null);
+  assert.equal(parseMoneyInput("9007199254740991", "jpy"), 9_007_199_254_740_991);
   for (const bad of [
     "12,50",
     "1,2",

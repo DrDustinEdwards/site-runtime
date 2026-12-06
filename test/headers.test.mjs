@@ -91,6 +91,16 @@ test("an override with no reason, one under 12 characters or an empty value is r
   }
 });
 
+test("an override whose value is neither a string nor null is refused with its name, not a TypeError on trim", () => {
+  assert.throws(
+    () =>
+      buildSecurityHeaders({
+        overrides: { "X-Frame-Options": { value: /** @type {any} */ (undefined), reason: REASON } },
+      }),
+    /X-Frame-Options is neither a value nor null/,
+  );
+});
+
 test("applyHeaderSet stamps the standard set over what a route set, or fills only the gaps with overwrite false", () => {
   const headers = new Headers({ "X-Frame-Options": "allowall", "Content-Type": "text/html" });
   applyHeaderSet(headers);

@@ -64,3 +64,31 @@ test("PLANT: a sign-in redirect is an error; an action that is not 415 to a form
     "POST application/x-www-form-urlencoded",
   ]);
 });
+
+test("PLANT: a later page that lost the session fails the crawl, and a stylesheet with rel after href is a cross-origin load", async () => {
+  const lost = await crawlApp({
+    origin: ORIGIN,
+    fetch: async (request) =>
+      new URL(request.url).pathname === "/second"
+        ? new Response(null, { status: 302, headers: { Location: "/sign-in" } })
+        : page("<p>ok</p>"),
+    headers: {},
+    pages: ["/", "/second"],
+  });
+  assert.equal(lost.status, "error");
+  assert.deepEqual(
+    lost.findings.map((f) => f.check),
+    ["session"],
+  );
+  assert.match(lost.findings[0]?.detail ?? "", /\/second answered 302/);
+
+  const sheet = await crawlApp({
+    origin: ORIGIN,
+    fetch: async () => page('<link href="https://fonts.example.com/a.css" rel="stylesheet">'),
+    headers: {},
+    pages: ["/"],
+  });
+  assert.ok(
+    sheet.findings.some((f) => f.check === "I3" && f.detail.includes("https://fonts.example.com")),
+  );
+});

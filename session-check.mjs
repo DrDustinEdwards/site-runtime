@@ -15,7 +15,9 @@ const SKIP_DIRS = new Set([
   "coverage",
 ]);
 const TEST_FILE = /\.(?:test|spec)\.[^.]+$/;
-const CALL = /\bapi\s*\.\s*getSession\s*\(\s*/g;
+// `api.getSession(`, `api?.getSession(` and `api["getSession"](`. A destructured `getSession` is not seen: this is a
+// line scan, not a parser, and sessionLookup's own doc says which call to use.
+const CALL = /\bapi\s*(?:\??\.\s*getSession|\[\s*["'`]getSession["'`]\s*\])\s*\(\s*/g;
 
 /**
  * The source with its comments blanked to spaces, so line numbers hold. It skips string and template literals, so a

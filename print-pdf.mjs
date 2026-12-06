@@ -116,6 +116,15 @@ function baseHref(origin) {
 }
 
 /**
+ * `html` with a <base> for the site's origin as the first thing in its <head>, which may carry attributes.
+ * @param {string} html
+ * @param {string} origin
+ */
+export function withBase(html, origin) {
+  return html.replace(/<head(\s[^>]*)?>/i, (tag) => `${tag}\n<base href="${baseHref(origin)}" />`);
+}
+
+/**
  * A PDF of a Paged.js page through a full browser. `origin` becomes the page's <base>, since the page names its
  * scripts and fonts by path. Waits for the network, the fonts and Paged.js's completion mark, then prints with the
  * page's own @page size; the whole render is bounded by `timeoutMs`.
@@ -140,7 +149,7 @@ export async function pagedPdf(
 ) {
   const browser = await puppeteer.launch(/** @type {never} */ (browserBinding));
   try {
-    const based = html.replace(/<head>/i, `<head>\n<base href="${baseHref(origin)}" />`);
+    const based = withBase(html, origin);
     const render = async () => {
       const page = await browser.newPage();
       await page.setContent(based, { waitUntil: "networkidle0", timeout: loadTimeoutMs });

@@ -165,6 +165,8 @@ test("ipKey shares one anon bucket only without the header, and says so; an IPv6
   assert.equal(key("2001:0DB8:0000:0001:ffff:1:2:3"), "ask:2001-db8-0-1/64");
   assert.equal(key("2001:db8::1"), "ask:2001-db8-0-0/64");
   assert.equal(key("::ffff:192.0.2.1"), "ask:192.0.2.1");
+  assert.equal(key("::ffff:c000:201"), "ask:192.0.2.1");
+  assert.equal(key("::FFFF:C000:0201"), "ask:192.0.2.1");
   assert.deepEqual(ipKey("ask", new Request("https://x.test/")), {
     key: "ask:anon",
     anonymous: true,

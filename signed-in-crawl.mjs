@@ -79,15 +79,16 @@ function gradeResponse(origin, url, response) {
 /** @param {string} origin @param {string} url @param {string} html @returns {CrawlFinding[]} */
 function crossOriginLoads(origin, url, html) {
   const out = new Set();
-  for (const m of html.matchAll(
-    /<(script|link|img|iframe|source|video|audio|embed)\b[^<>]*?\s(?:src|href)\s*=\s*["']?([^"'\s>]+)/gi,
-  )) {
+  for (const m of html.matchAll(/<(script|link|img|iframe|source|video|audio|embed)\b[^<>]*>/gi)) {
     const tag = (m[1] ?? "").toLowerCase();
+    // The whole tag is read, so a `rel` written after the `href` still counts.
     if (tag === "link" && !/\brel\s*=\s*["']?(?:stylesheet|preload|modulepreload|icon)/i.test(m[0]))
       continue;
+    const attribute = /\s(?:src|href)\s*=\s*["']?([^"'\s>]+)/i.exec(m[0]);
+    if (!attribute) continue;
     let target;
     try {
-      target = new URL(m[2] ?? "", url);
+      target = new URL(attribute[1] ?? "", url);
     } catch {
       continue;
     }
@@ -129,9 +130,13 @@ export async function crawlApp(opts) {
   let script = null;
   for (const path of opts.pages) {
     const { url, response } = await get(path, NAV_HEADERS);
+    // A page that redirects or is refused means the session is gone, so the crawl did not reach it (nor the pages
+    // after it): a pass would claim pages it never saw. The first page failing any way is a failed crawl; a later
+    // page that is merely missing or broken is graded as a response.
     if (
-      path === opts.pages[0] &&
-      (response.status >= 300 || response.status === 401 || response.status === 403)
+      (response.status >= 300 && (path === opts.pages[0] || response.status < 400)) ||
+      response.status === 401 ||
+      response.status === 403
     ) {
       await response.body?.cancel();
       const location = response.headers.get("Location");

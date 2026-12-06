@@ -19,3 +19,12 @@ test("directSessionReads flags a getSession call written by hand and passes sess
   ].join("\n");
   assert.deepEqual(directSessionReads(source), [2, 4, 10]);
 });
+
+test("directSessionReads also flags the bracket and optional-chain spellings", () => {
+  const source = [
+    'await auth.api["getSession"]({ headers });', // 1
+    "await auth?.api?.getSession({ headers });", // 2
+    'await auth.api["getSession"](sessionLookup(request));', // 3
+  ].join("\n");
+  assert.deepEqual(directSessionReads(source), [1, 2]);
+});

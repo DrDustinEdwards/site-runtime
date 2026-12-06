@@ -59,6 +59,8 @@ export async function installationToken(options) {
   const jwt = await githubAppJwt(appId, privateKey, options.now);
   const headers = githubHeaders(jwt, userAgent);
   let id = options.installationId == null ? null : String(options.installationId);
+  if (id !== null && !/^\d{1,15}$/.test(id))
+    throw new TypeError("installationToken: installationId is not a number");
   if (id === null) {
     if (!owner || !repo)
       throw new TypeError("installationToken needs installationId or owner and repo");
@@ -200,7 +202,7 @@ function repoSegment(segment) {
 /**
  * A pull request URL as GitHub writes it; groups 1 to 3 are the owner, repo and number. Unanchored, to find one in text.
  */
-export const PR_URL_SOURCE = String.raw`https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/pull\/(\d+)`;
+export const PR_URL_SOURCE = String.raw`https:\/\/github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)\/pull\/(\d{1,15})`;
 const PR_URL_EXACT = new RegExp(`^${PR_URL_SOURCE}(?:[/?#].*)?$`);
 
 /**

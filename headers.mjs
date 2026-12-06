@@ -145,6 +145,8 @@ export function buildSecurityHeaders({ site, overrides, coep } = {}) {
       throw new Error(`the override of ${name} gives no reason`);
     if (value === (STANDARD_SECURITY_HEADERS[name] ?? undefined))
       throw new Error(`the override of ${name} says what the standard already says`);
+    if (value !== null && typeof value !== "string")
+      throw new Error(`the override of ${name} is neither a value nor null`);
     if (value === null) {
       if (!(name in set))
         throw new Error(`the override of ${name} removes a header the standard does not send`);

@@ -80,6 +80,12 @@ test("installationToken narrows the token to what was asked for", async () => {
     installationToken({ appId: "1", privateKey, userAgent: "test", owner: "o", repo: ".." }),
     /not a GitHub owner or repo/,
   );
+  // An installation id goes into a path, so it is digits and nothing else.
+  for (const installationId of ["7/../../x", "7?x=1", "", "1".repeat(16)])
+    await assert.rejects(
+      installationToken({ appId: "1", privateKey, userAgent: "test", installationId }),
+      /installationId is not a number/,
+    );
 });
 
 test("parsePrUrl takes a pull request URL and nothing that merely mentions one", () => {
@@ -91,4 +97,5 @@ test("parsePrUrl takes a pull request URL and nothing that merely mentions one",
   assert.equal(parsePrUrl("see https://github.com/o/r/pull/12"), null);
   assert.equal(parsePrUrl("https://github.com/o/r/issues/12"), null);
   assert.equal(parsePrUrl("https://github.com/../r/pull/1"), null);
+  assert.equal(parsePrUrl(`https://github.com/o/r/pull/${"9".repeat(20)}`), null);
 });

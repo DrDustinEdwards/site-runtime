@@ -166,6 +166,7 @@ export async function sendEmail(binding, mail, options = {}) {
   if (!from) return refused("not_configured", "no sender address");
   if (recipients.length === 0 || recipients.some((r) => !r))
     return refused("not_configured", "no recipient address");
+  if (typeof mail.subject !== "string") return refused("not_configured", "no subject");
   const names = [mail.from, ...to, ...(mail.replyTo ? [mail.replyTo] : [])].map((a) =>
     typeof a === "string" ? a : a.email,
   );

@@ -60,6 +60,14 @@ test("a missing binding, sender or recipient is not_configured", async () => {
   }
 });
 
+test("a mail with no string subject is refused, never thrown", async () => {
+  const outcome = await sendEmail(
+    binding(null),
+    /** @type {any} */ ({ ...mail, subject: undefined }),
+  );
+  assert.equal(outcome.sent ? "" : outcome.code, "not_configured");
+});
+
 test("a refusal keeps the binding's code and cuts each secret and the recipient out of its message", async () => {
   const link = "https://example.com/sign-in?token=abc123";
   const err = Object.assign(
