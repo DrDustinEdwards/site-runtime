@@ -1,5 +1,0 @@
----
-"@dustinedwards/site-runtime": patch
----
-
-Review fixes. `parseMoneyInput` shifts the decimal point on the digits (`"1.005"` is 101, not 100) and answers null past the safe integers. `ipBucket` unmaps an IPv4-mapped address written in hex pairs (`::ffff:c000:201`). `installationToken` refuses an `installationId` that is not digits, and `parsePrUrl` a number over 15 digits. The signed-in crawl treats a redirect, 401 or 403 on any page as a lost session (not only the first), and reads a `<link>` whole, so a `rel` after the `href` is seen. `exportAuditLog` creates each R2 copy only if absent, so a run that died before marking rows copied no longer overwrites a locked object on the next run. `renewNonce` drops Content-Length when it rewrites the body. `r2ObjectResponse` answers a HEAD with a matching If-None-Match as 304. `withBase` (`./print-pdf`) finds a `<head>` that carries attributes. `buildSecurityHeaders` names an override whose value is neither a string nor null, and `sendEmail` refuses a mail with no string subject instead of throwing. The session check also sees `api["getSession"](` and `api?.getSession(`.
