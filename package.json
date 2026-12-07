@@ -92,6 +92,7 @@
     "sign-in-client.mjs",
     "vitals-client.mjs",
     "trusted-types.mjs",
+    "trusted-types-names.mjs",
     "page-client.mjs",
     "zod-jitless.mjs",
     "apple-secret.mjs",
@@ -99,6 +100,7 @@
     "compare.mjs",
     "money.mjs",
     "business.mjs",
+    "site-kit.mjs",
     "anthropic.mjs",
     "anthropic-models.mjs",
     "anthropic-result.mjs",
@@ -368,6 +370,10 @@
     "./business": {
       "types": "./dist/business.d.mts",
       "default": "./business.mjs"
+    },
+    "./site-kit": {
+      "types": "./dist/site-kit.d.mts",
+      "default": "./site-kit.mjs"
     },
     "./money": {
       "types": "./dist/money.d.mts",

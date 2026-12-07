@@ -55,11 +55,7 @@ export function allowDocumentParsing() {
   };
 }
 
-/**
- * The policy names every site allows: this module's default, Capsomer's, Enarratio's and Turnstile's loader. A site
- * that uses DOMPurify's RETURN_TRUSTED_TYPE adds "dompurify".
- */
-export const TRUSTED_TYPES_NAMES = Object.freeze(["default", "capsomer", "enarratio", "turnstile"]);
+export { TRUSTED_TYPES_NAMES } from "./trusted-types-names.mjs";
 
 /**
  * The script position that called the sink: the stack's frames past the first `skip` (the reporter and createHTML,
