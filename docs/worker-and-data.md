@@ -636,7 +636,7 @@ if (!(await safeEqual(presentedToken, env.OPERATOR_TOKEN)))
 
 ## The Carrel site kit
 
-`./site-kit` is what julieedwards.info and indgamers.com repeated, so a site writes only what differs. `standardCron({ db, backup, maintenance, nightly?, files? })` returns `cronJobs` (the Worker's `cron`: site-api's maintenance every minute; the D1 dump, the files dump and the 404 prune at 03:37 UTC, then the site's own `nightly(env)` jobs), `allCronJobs` (for /health) and `operator` (the operator API's job tools). `standardHealth(env, { backup, jobs })` answers /health with the media bucket (warn), the Images binding and the rate limiter beside the cron check. `themedPageSecurity({ set, themeScript })` is `pageSecurity` for a site whose one inline script is the theme script, trusted by hash; `await` it at the top of `workers/security-headers`. `mediaStep(serve)` is the gateway step that serves `/media/` through the edge cache.
+`./site-kit` is what julieedwards.info and indgamers.com repeated, so a site writes only what differs. `standardCron({ db, backup, maintenance, nightly?, files? })` returns `cronJobs` (the Worker's `cron`: site-api's maintenance every minute; the D1 dump, the files dump and the 404 prune at 03:37 UTC, then the site's own `nightly(env)` jobs), `allCronJobs` (for /health) and `operator` (the operator API's job tools). `themedPageSecurity({ set, themeScript })` is `pageSecurity` for a site whose one inline script is the theme script, trusted by hash; `await` it at the top of `workers/security-headers`. `mediaStep(serve)` is the gateway step that serves `/media/` through the edge cache.
 
 ## Money
 

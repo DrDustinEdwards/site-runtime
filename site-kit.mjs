@@ -4,13 +4,11 @@
  * - `standardCron`: the minute job that runs site-api's maintenance, the nightly D1 dump, the nightly files dump and
  *   the nightly 404 prune, with `cronJobs` (the Worker's `cron`), `allCronJobs` (for /health, which never calls `run`)
  *   and `operator` (the operator API's job tools, reading and running the backup).
- * - `standardHealth`: /health with the media bucket (warn), the Images binding and the rate limiter beside the cron check.
  * - `themedPageSecurity`: `pageSecurity` for a site whose one inline script is its theme script, trusted by hash.
  * - `mediaStep`: the gateway step that serves `/media/<key>`.
  */
 import { backupJob, operatorJobTools, siteApiMaintenanceJob } from "./cron.mjs";
 import { scriptHash } from "./csp.mjs";
-import { durableObjectCheck, imagesCheck, r2Check, siteHealthResponse } from "./health.mjs";
 import { pruneNotFoundJob } from "./not-found.mjs";
 import { pageSecurity } from "./page-headers.mjs";
 import { TRUSTED_TYPES_NAMES } from "./trusted-types-names.mjs";
@@ -64,24 +62,6 @@ export function standardCron({ db, backup, maintenance, nightly = () => [], file
       files,
     });
   return { cronJobs, allCronJobs, operator };
-}
-
-/**
- * /health: 503 only when D1 does not answer, since no page renders without it; everything else warns. Not probed:
- * BACKUPS (a dead bucket shows as a stale backup) and CSP_REPORT_RATE_LIMIT (every read spends a request's count).
- * @param {{ DB: any, MEDIA: any, IMAGES: any, RATE_LIMITER: any }} env
- * @param {{ backup: () => Promise<unknown>, jobs: import("./cron.mjs").CronJob[] }} site
- */
-export function standardHealth(env, { backup, jobs }) {
-  return siteHealthResponse(env, {
-    backup,
-    jobs,
-    checks: [
-      { ...r2Check("media", env.MEDIA), level: "warn" },
-      imagesCheck("images", env.IMAGES),
-      durableObjectCheck("rate_limiter", env.RATE_LIMITER),
-    ],
-  });
 }
 
 /**

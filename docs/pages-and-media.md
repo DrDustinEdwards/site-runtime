@@ -9,6 +9,8 @@ _Part of the [site-runtime reference](../README.md). What a page is served with:
 field optional, with `{ status, ok, alerts, db, backup, sha, time, checks: [{ name, status, detail, alert }] }`,
 `no-store` and `noindex`.
 
+`standardHealth(env, { backup, jobs })` is the whole /health of a Carrel-edited Worker site (`env` holds `DB`, `MEDIA`, `IMAGES` and `RATE_LIMITER`): `siteHealthResponse` with the media bucket (warn), the Images binding and the rate limiter beside the cron check.
+
 ```js
 import { deployedSha, healthResponse, r2Check } from "@dustinedwards/site-runtime/health";
 import { cronCheck } from "@dustinedwards/site-runtime/cron";

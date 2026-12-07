@@ -167,6 +167,24 @@ export function siteHealthResponse(env, { backup, checks = [], jobs }) {
 }
 
 /**
+ * /health: 503 only when D1 does not answer, since no page renders without it; everything else warns. Not probed:
+ * BACKUPS (a dead bucket shows as a stale backup) and CSP_REPORT_RATE_LIMIT (every read spends a request's count).
+ * @param {{ DB: any, MEDIA: any, IMAGES: any, RATE_LIMITER: any }} env
+ * @param {{ backup: () => Promise<unknown>, jobs: import("./cron.mjs").CronJob[] }} site
+ */
+export function standardHealth(env, { backup, jobs }) {
+  return siteHealthResponse(env, {
+    backup,
+    jobs,
+    checks: [
+      { ...r2Check("media", env.MEDIA), level: "warn" },
+      imagesCheck("images", env.IMAGES),
+      durableObjectCheck("rate_limiter", env.RATE_LIMITER),
+    ],
+  });
+}
+
+/**
  * Runs one check against the timeout. It fails when `run` throws, rejects, times out, resolves `false` or resolves
  * `{ ok: false, detail? }`. An alert check raises its alert only when it measured a failure; one that threw or timed
  * out is a warning, `health_check_unavailable`.
