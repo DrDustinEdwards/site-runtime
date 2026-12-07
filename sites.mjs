@@ -408,6 +408,34 @@ export const julieedwardsInfo = {
   },
 };
 
+// workers/security-headers.ts, workers/header-set.ts
+/** @type {SiteEntry} */
+export const indgamers = {
+  id: "indgamers",
+  origin: "https://indgamers.com",
+  optIns: {
+    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
+    denyUnlisted: {
+      value: true,
+      reason:
+        "Server-rendered pages that load their own files, their library pictures and the beacon; the manifest is named.",
+    },
+    coep: coepCredentialless,
+    integrityPolicy: integrityEnforced,
+    trustedTypes: typesEnforced,
+  },
+  deviations: { C3: pinnedNotStrict },
+  assets: {
+    paths: {
+      "/assets/*": {
+        ...IMMUTABLE,
+        "Cross-Origin-Resource-Policy": /* @__PURE__ */ corpFor("text/css"),
+      },
+      .../* @__PURE__ */ hashed("/site-*"),
+    },
+  },
+};
+
 // workers/security-headers.ts
 /** @type {SiteEntry} */
 export const bsw = {
@@ -747,6 +775,7 @@ export const SITES = /* @__PURE__ */ Object.freeze([
   foxing,
   germomics,
   julieedwardsInfo,
+  indgamers,
   bsw,
   txasm,
   carrel,
