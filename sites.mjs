@@ -30,6 +30,23 @@
 
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
 import { beacon, beaconManual, beaconPinned, pinnedNotStrict } from "./sites-beacon.mjs";
+import {
+  coepCredentialless,
+  coepEmbeds,
+  coepStaged,
+  doorCoep,
+  embeds,
+  integrityEnforced,
+  integrityNoScript,
+  integrityStaged,
+  integrityStagedStatic,
+  integrityTurnstile,
+  nothingUnlisted,
+  typesEnforced,
+  typesEnforcedStatic,
+  typesNoScript,
+  unlistedStaged,
+} from "./sites-optins.mjs";
 import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } from "./headers.mjs";
 
 /**
@@ -108,82 +125,6 @@ export const FAMILY_DEVIATIONS = /* @__PURE__ */ Object.freeze({
   D3: "OpenPGP signing of security.txt: it needs a family signing key that Dustin holds and rotates, and none exists; RFC 9116 section 2.3 recommends a signature, it does not require one. A signed file is graded when one appears.",
   R4: "JSON routes refusing text/plain and form bodies (requireJson, ./body): the live check has no session, and every JSON route a stranger can reach answers 401 before it reads a body, so only the site's own code can show it.",
 });
-
-// S2, C3, C7, C9 and I3, staged or declined with the reason the site's code gives.
-const coepCredentialless = {
-  value: /** @type {const} */ ("credentialless"),
-  reason:
-    "The pages embed no frame and load nothing from another origin that needs a cookie (the beacon included).",
-};
-const coepStaged = (/** @type {string} */ why) => ({
-  value: /** @type {const} */ ("credentialless"),
-  reportOnly: true,
-  reason: `Report-Only first: ${why}; the coep reports (./csp-report) show what enforcing would refuse.`,
-});
-/** A site whose posts embed players (./embeds): none sends COEP, so enforcing it would refuse every one. */
-const coepEmbeds = (/** @type {string} */ why) =>
-  coepStaged(
-    `${why}; and a post's players (./embeds) send no Cross-Origin-Embedder-Policy, so enforcing it would refuse them`,
-  );
-const embeds = (/** @type {string} */ where) => ({
-  value: true,
-  reason: `Posts embed the players Dustin uses through Prelum's ::embed (${where}), loaded only on the reader's click.`,
-});
-const doorCoep = {
-  value: /** @type {const} */ ("credentialless"),
-  reason:
-    "The door's pages load nothing from another origin (default-src 'none'). Its COOP stays off for the popup sign-in, so this isolates nothing; it refuses what nothing loads.",
-};
-
-const integrityStaged = {
-  value: /** @type {const} */ ("report-only"),
-  reason:
-    "React Router writes integrity for every chunk into the import map and the modulepreloads (subResourceIntegrity: true, react-router.config.ts), and the edge injects the beacon with its own; Report-Only until the integrity-violation reports show none missing.",
-};
-const integrityEnforced = {
-  value: /** @type {const} */ ("enforce"),
-  reason:
-    "devkit's siteScript writes integrity and crossorigin on /site.js and preloads every island chunk, including those import()ed, with its integrity (devkit 0.55.3), and a Playwright run with the enforced header on the live site loaded every page script with none blocked.",
-};
-const integrityTurnstile = {
-  value: /** @type {const} */ ("report-only"),
-  reason:
-    "Cloudflare's Turnstile script (challenges.cloudflare.com/turnstile/v0/api.js) is loaded from another origin and cannot carry an integrity attribute (Cloudflare ships it unpinned), so an enforced Integrity-Policy blocks it and the sign-in or sign-up form fails closed; the site's own scripts all carry integrity.",
-};
-const integrityStagedStatic = {
-  value: /** @type {const} */ ("report-only"),
-  reason:
-    "The build writes its own <script> tags; Report-Only until each carries integrity (integrityHash, ./csp) and crossorigin, which Integrity-Policy needs of a classic script, and the reports show none missing.",
-};
-const integrityNoScript = {
-  value: /** @type {const} */ ("enforce"),
-  reason: "The door's pages run no script (default-src 'none'), so none lacks integrity.",
-};
-
-const typesEnforced = {
-  value: /** @type {const} */ (true),
-  reason:
-    "Enforced: every sink the site's code reaches goes through a named policy (Capsomer's markup() and trustedHtml(), Enarratio's parser, ./turnstile) or is built as DOM, and the default policy (./trusted-types, installed by startPage) passes React DOM 19's script element and text-only strings and escapes the rest. The Report-Only policy's reports (buildStagedPolicy) showed no sink left before this was enforced (2026-11-11).",
-};
-const typesEnforcedStatic = {
-  value: /** @type {const} */ (true),
-  reason:
-    "Enforced: the site's own scripts hand no sink a plain string (markup goes through Capsomer's trusted-html or is built as DOM), and the Report-Only policy's reports showed none before this was enforced (2026-11-11).",
-};
-const typesNoScript = {
-  value: /** @type {const} */ (true),
-  reason: "The door's pages run no script, so no string reaches a sink.",
-};
-
-const unlistedStaged = {
-  value: /** @type {const} */ ("report-only"),
-  reason:
-    "default-src 'self' still lets in every kind the policy does not name (the web manifest among them); denyUnlisted in the Report-Only policy (buildStagedPolicy) names each kind a page needs before default-src 'none' is enforced.",
-};
-const nothingUnlisted = {
-  value: true,
-  reason: "A static site that loads nothing beyond what its policy names: default-src 'none'.",
-};
 
 const beaconNotStrict = {
   reason:
@@ -379,18 +320,19 @@ export const germomics = {
   },
 };
 
-// workers/security-headers.ts, workers/header-set.ts
-/** @type {SiteEntry} */
-export const julieedwardsInfo = {
-  id: "julieedwards-info",
-  origin: "https://julieedwards.info",
+/**
+ * A server-rendered site whose pages load only their own files and the pinned beacon (workers/security-headers.ts,
+ * workers/header-set.ts): `loads` says what a page loads, `paths` adds headers for more of its files.
+ * @param {string} id @param {string} origin @param {string} loads
+ * @param {Record<string, Record<string, string>>} [paths]
+ * @returns {SiteEntry}
+ */
+const ownFilesSite = (id, origin, loads, paths) => ({
+  id,
+  origin,
   optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
-    denyUnlisted: {
-      value: true,
-      reason:
-        "One page that loads its own files, its photos' two hosts and the beacon; the manifest is named.",
-    },
+    cloudflareWebAnalytics: beaconPinned("app/root.tsx"),
+    denyUnlisted: { value: true, reason: `${loads} and the beacon; the manifest is named.` },
     coep: coepCredentialless,
     integrityPolicy: integrityEnforced,
     trustedTypes: typesEnforced,
@@ -398,43 +340,26 @@ export const julieedwardsInfo = {
   deviations: { C3: pinnedNotStrict },
   assets: {
     paths: {
-      "/assets/*": {
-        ...IMMUTABLE,
-        "Cross-Origin-Resource-Policy": /* @__PURE__ */ corpFor("text/css"),
-      },
-      .../* @__PURE__ */ hashed("/site-*"),
-      "/opengraph-image.png": sharedImage,
+      "/assets/*": { ...IMMUTABLE, "Cross-Origin-Resource-Policy": corpFor("text/css") },
+      ...hashed("/site-*"),
+      ...paths,
     },
   },
-};
+});
 
-// workers/security-headers.ts, workers/header-set.ts
-/** @type {SiteEntry} */
-export const indgamers = {
-  id: "indgamers",
-  origin: "https://indgamers.com",
-  optIns: {
-    cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
-    denyUnlisted: {
-      value: true,
-      reason:
-        "Server-rendered pages that load their own files, their library pictures and the beacon; the manifest is named.",
-    },
-    coep: coepCredentialless,
-    integrityPolicy: integrityEnforced,
-    trustedTypes: typesEnforced,
-  },
-  deviations: { C3: pinnedNotStrict },
-  assets: {
-    paths: {
-      "/assets/*": {
-        ...IMMUTABLE,
-        "Cross-Origin-Resource-Policy": /* @__PURE__ */ corpFor("text/css"),
-      },
-      .../* @__PURE__ */ hashed("/site-*"),
-    },
-  },
-};
+export const julieedwardsInfo = /* @__PURE__ */ ownFilesSite(
+  "julieedwards-info",
+  "https://julieedwards.info",
+  "One page that loads its own files, its photos' two hosts",
+  { "/opengraph-image.png": sharedImage },
+);
+
+export const indgamers = /* @__PURE__ */ ownFilesSite(
+  "indgamers",
+  "https://indgamers.com",
+  "Server-rendered pages that load their own files, their library pictures",
+  { "/opengraph-image.png": sharedImage },
+);
 
 // workers/security-headers.ts
 /** @type {SiteEntry} */

@@ -32,6 +32,8 @@ const s20 = /** @type {const} */ ({"/assets/*":s6,"/islands/*":s6,"/site-*":s6})
 const s21 = /** @type {const} */ ({"paths":s20});
 const s22 = /** @type {const} */ ({"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s4,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true}});
 const s23 = /** @type {const} */ ({"Cache-Control":s0,"Cross-Origin-Resource-Policy":"cross-origin"});
+const s24 = /** @type {const} */ ({"/assets/*":s23,"/site-*":s6,"/opengraph-image.png":s7});
+const s25 = /** @type {const} */ ({"paths":s24});
 
 /** @type {ServedSiteEntry} */
 export const bsw = {"id":"bsw","origin":"https://bsw.dustin-edwards.workers.dev","oldSite":{"value":"https://biosciencewriters.com"},"optIns":{"cloudflareWebAnalytics":{"value":"manual"},"denyUnlisted":{"value":true},"coep":s4,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/brand/*":s6,"/team/*":s6,"/services/*":s6,"/og-image.png":s7,"/og/*":s7}}};
@@ -66,9 +68,9 @@ export const foxingMcp = {"id":"foxing-mcp","origin":"https://admin-mcp.foxing.a
 /** @type {ServedSiteEntry} */
 export const germomics = {"id":"germomics","origin":"https://germomics.com","headers":{"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"inlineStyles":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/fonts/*":{"Cache-Control":"public, max-age=86400"}}}};
 /** @type {ServedSiteEntry} */
-export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":s22,"assets":{"paths":{"/assets/*":s23,"/site-*":s6}}};
+export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":s22,"assets":s25};
 /** @type {ServedSiteEntry} */
-export const julieedwardsInfo = {"id":"julieedwards-info","origin":"https://julieedwards.info","optIns":s22,"assets":{"paths":{"/assets/*":s23,"/site-*":s6,"/opengraph-image.png":s7}}};
+export const julieedwardsInfo = {"id":"julieedwards-info","origin":"https://julieedwards.info","optIns":s22,"assets":s25};
 /** @type {ServedSiteEntry} */
 export const prelum = {"id":"prelum","origin":"https://prelum.dustinedwards.info","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":{"skipWorker":{"value":["/fonts/*","/katex/*","/images/*","/diagrams/*"]},"policy":{"noForms":true,"sources":{"img":["data:"],"media":["'self'"]},"styleAttributesInline":true,"extraDirectives":s17},"paths":{"/*":s9,"/elements.json":{"Access-Control-Allow-Origin":"*"},"/diagrams/*":{"Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; report-uri /csp-report; report-to csp-endpoint"}}}};
 /** @type {ServedSiteEntry} */
