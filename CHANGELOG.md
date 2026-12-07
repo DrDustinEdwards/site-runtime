@@ -1,5 +1,18 @@
 # @dustinedwards/site-runtime
 
+## 0.194.0
+
+### Minor Changes
+
+- The site registry gains `indgamers` (https://indgamers.com, the Ind[ie] Gamers studio site): `./sites` exports it, and `site-runtime-headers --site indgamers` writes its `_headers`. Its header set is julieedwards.info's: the pinned Web Analytics beacon, unlisted fetches denied, COEP credentialless, the integrity policy and Trusted Types enforced.
+
+### Patch Changes
+
+- indgamers sends `Referrer-Policy: strict-origin-when-cross-origin`, so its mailing list form posts with the site's origin and React Router accepts it.
+- The packages only some subpaths import are now declared as optional peer dependencies (`peerDependencies` with `peerDependenciesMeta` `optional: true`): `better-auth`, `@better-auth/core` and `@better-auth/passkey` (1.7.17 or later), `react`, `react-dom` and `react-router`, `drizzle-orm`, `@cloudflare/workers-oauth-provider`, `yjs`, `lib0`, `partyserver` and `y-partyserver`. A site that uses a subpath keeps installing what it needs, as before, and now gets npm's version check and a stated range; a site that does not is asked for nothing. A test fails when a published module imports a package that is neither a dependency nor a declared optional peer.
+- The standard Permissions-Policy no longer lists `web-share`, which Chromium answers with an "Unrecognized feature" console warning on every page where it does not ship the feature (`PERMISSIONS_POLICY_UNRECOGNIZED` in `./headers` names what is left out; `permissionsAllowingSelf` leaves it out too, so Germomics' list loses its `web-share=(self)`). `web-share` already defaults to the page's own origin. A test now also pins that a 404 under `/api/` or `/preview/` is not counted in the 404 report.
+- `site-runtime-speed` no longer reads a deploy as a caching defect: it measures the pages between two readings of `/health`'s commit, measures once more when the commit moved or a validator was refused, and reports B1 and B7 as not measured when the site was still deploying.
+
 ## 0.193.0
 
 ### Minor Changes
