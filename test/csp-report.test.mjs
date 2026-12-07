@@ -8,6 +8,7 @@ import {
   summarizeVital,
   trimReportUrl,
 } from "../csp-report.mjs";
+import { cloudflareBeaconPinned } from "../page-tags.mjs";
 import {
   allowDocumentParsing,
   callerScript,
@@ -266,6 +267,9 @@ test("PLANT: the Trusted Types default policy passes only React's script stub an
   );
   assert.equal(rules.createScriptURL("https://evil.example/a.js"), null);
   assert.equal(rules.createScriptURL("//evil.example/a.js"), null);
+  const beacon = cloudflareBeaconPinned("82f973a0cfb6496f92a3919629cbfbd2").src;
+  assert.equal(rules.createScriptURL(beacon), beacon);
+  assert.equal(rules.createScriptURL(`${beacon}?x=1`), null);
   assert.equal(rules.createScript(), null);
 
   const chapter = '<?xml version="1.0"?><html><body><p onclick="x()">Hi</p></body></html>';

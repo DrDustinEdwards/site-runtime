@@ -11,7 +11,9 @@
  *   navigation, whose "<" is escaped). Anything else is escaped, so it shows as text and runs nothing, and is reported
  *   to the site's own receiver (./csp-report) once per sink and script. Escaping rather than refusing keeps a page that
  *   missed one sink readable.
- * - Script URLs: same-origin only. Any other origin is refused, and the browser reports it.
+ * - Script URLs: same-origin only, and the one pinned Web Analytics beacon (./page-tags cloudflareBeaconPinned), which the
+ *   page policy already allows and a page can render on a client navigation (React then sets its src). Any other
+ *   origin is refused, and the browser reports it.
  * - Script text (eval, new Function, a script's text): always refused, and the browser reports it.
  * - Parsing a whole document (DOMParser's parseFromString): escaped like any HTML, except while a page holds
  *   `allowDocumentParsing()`. A parsed document is inert (no browsing context: its scripts never run), so only code
@@ -25,6 +27,7 @@
 
 import { CSP_REPORT_PATH } from "./csp.mjs";
 import { escapeHtml } from "./html.mjs";
+import { CLOUDFLARE_WEB_ANALYTICS } from "./page-tags.mjs";
 
 /** The string React 19 assigns to make a script element on the client. */
 export const REACT_SCRIPT_STUB = "<script></script>";
@@ -116,6 +119,7 @@ export function defaultRules(report, origin, allowHtml) {
     /** @param {string} url */
     createScriptURL(url) {
       try {
+        if (url === CLOUDFLARE_WEB_ANALYTICS.manual.pinned.src) return url;
         return new URL(url, origin).origin === origin ? url : null;
       } catch {
         return null;
