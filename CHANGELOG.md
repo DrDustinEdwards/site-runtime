@@ -1,5 +1,17 @@
 # @dustinedwards/site-runtime
 
+## 0.195.0
+
+### Minor Changes
+
+- New `./newsletter-drizzle`: `drizzleSubscriberStore(db, subscribers, { confirmed })`, the `SubscriberStore` over a Drizzle `subscribers` table, and `unsubscribeFlow(db, subscribers, store)`, the unsubscribe page's read and POST. germomics.com and indgamers.com each wrote them.
+- New `./site-kit`: the cron jobs, page security and media step that julieedwards.info and indgamers.com each repeated. `standardCron` returns `cronJobs`, `allCronJobs` and the operator's job tools; `themedPageSecurity` is `pageSecurity` for a site whose one inline script is its theme script; `mediaStep` serves `/media/` through the edge cache.
+- `standardHealth(env, { backup, jobs })` in `./health`: /health with the media bucket, Images and rate limiter checks beside the cron check, for the Carrel-edited Worker sites. A site that imports `./health` is what the network's features check looks for.
+
+### Patch Changes
+
+- `./newsletter-drizzle` is now in `exports`; it was added to the published files without its export, so no site could import it.
+
 ## 0.194.0
 
 ### Minor Changes
