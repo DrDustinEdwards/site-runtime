@@ -78,3 +78,11 @@ test("the unsubscribe page reads first, then the POST unsubscribes and repeating
   assert.equal((await flow.check("nope")).status, "invalid");
   assert.equal((await flow.check(null)).status, "invalid");
 });
+
+test("the subpath a site imports is exported", async () => {
+  const pkg = await import("../package.json", { with: { type: "json" } });
+  assert.deepEqual(pkg.default.exports["./newsletter-drizzle"], {
+    types: "./dist/newsletter-drizzle.d.mts",
+    default: "./newsletter-drizzle.mjs",
+  });
+});

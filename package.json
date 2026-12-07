@@ -623,6 +623,10 @@
     "./newsletter": {
       "types": "./dist/newsletter.d.mts",
       "default": "./newsletter.mjs"
+    },
+    "./newsletter-drizzle": {
+      "types": "./dist/newsletter-drizzle.d.mts",
+      "default": "./newsletter-drizzle.mjs"
     }
   },
   "scripts": {
