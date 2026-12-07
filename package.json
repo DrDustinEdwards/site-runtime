@@ -179,6 +179,7 @@
     "ai-ask.mjs",
     "cron-alert.mjs",
     "newsletter.mjs",
+    "newsletter-drizzle.mjs",
     "dist"
   ],
   "type": "module",

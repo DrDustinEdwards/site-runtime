@@ -611,6 +611,8 @@ works once, a newer link voids an older, and a used link cannot undo a later uns
 unsubscribed address without the confirmation. The site writes the four store functions over `SUBSCRIBERS_SQL`'s table and
 renders the mail in its own words.
 
+Over a Drizzle `subscribers` table, `./newsletter-drizzle` has `drizzleSubscriberStore(db, subscribers, { confirmed })`, the store `newsletter` takes (`confirmed` names the columns a confirmation sets to the time; the first is read as confirmed, both `confirmedAt` and `consentedAt` by default), and `unsubscribeFlow(db, subscribers, store)`, the unsubscribe page's `check` (a read: `confirm`, `already` or `invalid`) and `unsubscribe` (the POST, repeatable).
+
 ## A constant-time secret compare
 
 `./compare` is the one comparison of a presented secret with the expected one.
