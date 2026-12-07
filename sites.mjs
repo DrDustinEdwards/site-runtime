@@ -31,6 +31,8 @@
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
 import { beacon, beaconManual, beaconPinned, pinnedNotStrict } from "./sites-beacon.mjs";
 import {
+  beaconNotStrict,
+  bswNotStrict,
   coepCredentialless,
   coepEmbeds,
   coepStaged,
@@ -125,18 +127,6 @@ export const FAMILY_DEVIATIONS = /* @__PURE__ */ Object.freeze({
   D3: "OpenPGP signing of security.txt: it needs a family signing key that Dustin holds and rotates, and none exists; RFC 9116 section 2.3 recommends a signature, it does not require one. A signed file is graded when one appears.",
   R4: "JSON routes refusing text/plain and form bodies (requireJson, ./body): the live check has no session, and every JSON route a stranger can reach answers 401 before it reads a body, so only the site's own code can show it.",
 });
-
-const beaconNotStrict = {
-  reason:
-    "buildContentSecurityPolicy refuses strictDynamic beside cloudflareWebAnalytics: 'strict-dynamic' makes a browser ignore host sources, and the edge injects the Web Analytics beacon with no nonce, and with an integrity that changes at each Cloudflare release, so neither a nonce nor a hash can let it run.",
-};
-
-// bsw's beacon is the manual one (workers.dev is not proxied), so the automatic beacon's reason does not apply;
-// 'strict-dynamic' fits neither a shared edge-cached page (no nonce) nor an unpinned beacon (no hash).
-const bswNotStrict = {
-  reason:
-    "Pages are edge-cached and shared, so a per-request nonce cannot cover them, and a hash admits an external script only with an integrity attribute, which Cloudflare's manual Web Analytics beacon cannot carry (unpinned by design). The policy names /site.js ('self') and the one beacon file exactly, with no wildcard host.",
-};
 
 /** The doors' set: no script, nothing loaded, met by the policy withMcpHeaders (./mcp-server) writes. */
 const doorOptIns = {
@@ -354,12 +344,22 @@ export const julieedwardsInfo = /* @__PURE__ */ ownFilesSite(
   { "/opengraph-image.png": sharedImage },
 );
 
-export const indgamers = /* @__PURE__ */ ownFilesSite(
-  "indgamers",
-  "https://indgamers.com",
-  "Server-rendered pages that load their own files, their library pictures",
-  { "/opengraph-image.png": sharedImage },
-);
+/** @type {SiteEntry} */
+export const indgamers = {
+  .../* @__PURE__ */ ownFilesSite(
+    "indgamers",
+    "https://indgamers.com",
+    "Server-rendered pages that load their own files, their library pictures",
+    { "/opengraph-image.png": sharedImage },
+  ),
+  headers: {
+    "Referrer-Policy": {
+      value: STRICT_ORIGIN,
+      reason:
+        "no-referrer makes a browser post the mailing list form with `Origin: null`, and React Router refuses an action whose origin is not the site's.",
+    },
+  },
+};
 
 // workers/security-headers.ts
 /** @type {SiteEntry} */

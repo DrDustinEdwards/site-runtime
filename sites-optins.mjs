@@ -76,3 +76,15 @@ export const nothingUnlisted = {
   value: true,
   reason: "A static site that loads nothing beyond what its policy names: default-src 'none'.",
 };
+
+export const beaconNotStrict = {
+  reason:
+    "buildContentSecurityPolicy refuses strictDynamic beside cloudflareWebAnalytics: 'strict-dynamic' makes a browser ignore host sources, and the edge injects the Web Analytics beacon with no nonce, and with an integrity that changes at each Cloudflare release, so neither a nonce nor a hash can let it run.",
+};
+
+// bsw's beacon is the manual one (workers.dev is not proxied), so the automatic beacon's reason does not apply;
+// 'strict-dynamic' fits neither a shared edge-cached page (no nonce) nor an unpinned beacon (no hash).
+export const bswNotStrict = {
+  reason:
+    "Pages are edge-cached and shared, so a per-request nonce cannot cover them, and a hash admits an external script only with an integrity attribute, which Cloudflare's manual Web Analytics beacon cannot carry (unpinned by design). The policy names /site.js ('self') and the one beacon file exactly, with no wildcard host.",
+};

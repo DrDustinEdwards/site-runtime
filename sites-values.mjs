@@ -68,7 +68,7 @@ export const foxingMcp = {"id":"foxing-mcp","origin":"https://admin-mcp.foxing.a
 /** @type {ServedSiteEntry} */
 export const germomics = {"id":"germomics","origin":"https://germomics.com","headers":{"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"inlineStyles":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/fonts/*":{"Cache-Control":"public, max-age=86400"}}}};
 /** @type {ServedSiteEntry} */
-export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":s22,"assets":s25};
+export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":s22,"assets":s25,"headers":s19};
 /** @type {ServedSiteEntry} */
 export const julieedwardsInfo = {"id":"julieedwards-info","origin":"https://julieedwards.info","optIns":s22,"assets":s25};
 /** @type {ServedSiteEntry} */
