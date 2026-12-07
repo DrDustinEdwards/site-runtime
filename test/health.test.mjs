@@ -189,3 +189,31 @@ test("siteHealthResponse reads the cron jobs from a function, so a job the site 
   assert.equal(missing.status, "warn");
   assert.equal(missing.detail, "backup never ran");
 });
+
+test("standardHealth answers 200 with the media, images, rate limiter and cron checks", async () => {
+  const { standardHealth } = await import("../health.mjs");
+  const ok = { head: async () => null };
+  const response = await standardHealth(
+    {
+      DB: {
+        prepare: () => ({
+          first: async () => 1,
+          bind: () => ({
+            first: async () => null,
+            all: async () => ({ results: [] }),
+            run: async () => ({}),
+          }),
+        }),
+      },
+      MEDIA: ok,
+      IMAGES: undefined,
+      RATE_LIMITER: undefined,
+    },
+    { backup: async () => ({ ok: true }), jobs: [] },
+  );
+  const body = await response.json();
+  assert.deepEqual(
+    body.checks.map((check) => check.name),
+    ["db", "backup", "media", "images", "rate_limiter", "cron"],
+  );
+});
