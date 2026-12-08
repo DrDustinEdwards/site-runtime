@@ -5,10 +5,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { test } from "node:test";
 
 import { logEvent, tokenPattern, withRequestLog } from "../log.mjs";
-import { withSiteSentry } from "../sentry.mjs";
+import { withSentryRequest, withSiteSentry } from "../sentry.mjs";
 
 /** Runs `fetch` under withSiteSentry with `env`, and returns the bodies the SDK sent. */
-async function sentBy(env, fetch) {
+async function sentBy(env, fetch, perRequest = false) {
   const g = /** @type {any} */ (globalThis);
   const had = { als: g.AsyncLocalStorage, fetch: g.fetch, error: console.error };
   g.AsyncLocalStorage = AsyncLocalStorage; // the Workers runtime's, under nodejs_compat or nodejs_als
@@ -32,7 +32,13 @@ async function sentBy(env, fetch) {
   };
   try {
     const tokenPath = tokenPattern(["u"]);
-    const worker = withSiteSentry({ fetch: withRequestLog(fetch, { tokenPath }) }, { tokenPath });
+    const logged = withRequestLog(fetch, { tokenPath });
+    const worker = perRequest
+      ? {
+          fetch: (/** @type {Request} */ req, /** @type {any} */ e, /** @type {any} */ c) =>
+            withSentryRequest(req, e, c, { tokenPath }, () => logged(req, e, c)),
+        }
+      : withSiteSentry({ fetch: logged }, { tokenPath });
     const request = new Request(
       "https://example.com/u/tok_SECRET123?token=QTOKEN&email=jane@example.com",
       {
@@ -80,6 +86,16 @@ test("an error line and a throw are reported, with nothing personal in them", as
     "Jane Doe",
   ])
     assert.ok(!text.includes(needle), needle);
+});
+
+test("the Renderer's per-request wrap reports a throw with the same scrub", async () => {
+  // The error line itself was reported by the case above and repeats stay quiet for an hour, so the throw is the proof.
+  const text = await sentBy({ SENTRY_DSN: "https://key@o1.ingest.example.com/1" }, failing, true);
+  assert.match(text, /boom for \[email\]/);
+  assert.doesNotMatch(text, /"type":"transaction"/);
+  for (const needle of ["tok_SECRET123", "QTOKEN", "COOKIEVALUE", "jane@example.com"])
+    assert.ok(!text.includes(needle), needle);
+  assert.equal(await sentBy({}, failing, true), "");
 });
 
 test("with no SENTRY_DSN nothing leaves the Worker", async () => {
