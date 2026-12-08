@@ -119,3 +119,17 @@ export function olderThan(atColumn, idColumn, at, id) {
     or(lt(atColumn, at), and(eq(atColumn, at), lt(idColumn, id)))
   );
 }
+
+/**
+ * Whether a failed write lost to a unique index: D1 puts "UNIQUE constraint failed" in the error's message or, under
+ * Drizzle, in its cause. A caller that checked for the row first turns it into the "already exists" answer the check
+ * would have given.
+ * @param {unknown} error
+ */
+export function isUniqueViolation(error) {
+  for (let e = error, hops = 0; e && hops < 4; hops += 1) {
+    if (e instanceof Error && /UNIQUE constraint failed/i.test(e.message)) return true;
+    e = /** @type {{ cause?: unknown }} */ (e).cause;
+  }
+  return false;
+}

@@ -156,7 +156,7 @@ so an IN list or a multi-row insert built from data goes through here. `inList(c
 or DELETE stays atomic; an empty list matches nothing (inList) or everything (notInList). For inserts and loops: `chunked(items, size = IN_LIST_CHUNK)` (90,
 room for the statement's other parameters), and `rowsPerInsert(columns)`. A LIKE pattern from what someone typed goes through
 `likeContains(column, text)` or `likeStartsWith(column, text)` (Drizzle SQL ending `ESCAPE '\'`), or `escapeLike(text)`
-for hand-written SQL, so `%` and `_` match themselves. A newest-first page goes by `encodeCursor(at, id)`, `decodeCursor(text)` and
+for hand-written SQL, so `%` and `_` match themselves. A write that may lose a race to a unique index is caught with `isUniqueViolation(error)`, which reads D1's message from the error or its cause. A newest-first page goes by `encodeCursor(at, id)`, `decodeCursor(text)` and
 `olderThan(atColumn, idColumn, at, id)` (order by both, descending): a time alone skips the rows that share the last
 row's millisecond. Sites with Drizzle only: it imports `drizzle-orm`.
 

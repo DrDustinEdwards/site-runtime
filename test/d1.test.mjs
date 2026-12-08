@@ -7,9 +7,11 @@ import {
   encodeCursor,
   escapeLike,
   inList,
+  isUniqueViolation,
   likeContains,
   rowsPerInsert,
 } from "../d1.mjs";
+import { signInHref } from "../sign-in-path.mjs";
 
 test("chunked keeps D1 under 100 bound parameters", () => {
   assert.deepEqual(chunked([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
@@ -44,4 +46,17 @@ test("a cursor keeps its id, so rows of one millisecond are not skipped; a bad o
   assert.equal(decodeCursor("1731300000123"), null);
   assert.equal(decodeCursor("x.y"), null);
   assert.equal(decodeCursor(null), null);
+});
+
+test("isUniqueViolation reads D1's message on the error or its cause, and nothing else", () => {
+  const d1 = new Error("D1_ERROR: UNIQUE constraint failed: user.email: SQLITE_CONSTRAINT");
+  assert.equal(isUniqueViolation(d1), true);
+  assert.equal(isUniqueViolation(new Error("Failed query", { cause: d1 })), true);
+  assert.equal(isUniqueViolation(new Error("FOREIGN KEY constraint failed")), false);
+  assert.equal(isUniqueViolation("UNIQUE constraint failed"), false);
+});
+
+test("signInHref names the sign-in page and the page to come back to", () => {
+  assert.equal(signInHref(), "/login");
+  assert.equal(signInHref("/my/abstracts?page=2"), "/login?next=%2Fmy%2Fabstracts%3Fpage%3D2");
 });
