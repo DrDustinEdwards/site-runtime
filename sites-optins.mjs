@@ -1,5 +1,5 @@
 /**
- * The registry's S2, C3, C7, C9 and I3 opt-ins (./sites), staged or declined with the reason the site's code gives.
+ * The registry's S2, C3, C7, C8, C9 and I3 opt-ins (./sites), staged or declined with the reason the site's code gives.
  */
 
 export const coepCredentialless = {
@@ -87,4 +87,15 @@ export const beaconNotStrict = {
 export const bswNotStrict = {
   reason:
     "Pages are edge-cached and shared, so a per-request nonce cannot cover them, and a hash admits an external script only with an integrity attribute, which Cloudflare's manual Web Analytics beacon cannot carry (unpinned by design). The policy names /site.js ('self') and the one beacon file exactly, with no wildcard host.",
+};
+
+/** C8's form targets: a site's own POST that redirects to a payment provider's checkout. */
+export const stripeForms = {
+  value: ["https://checkout.stripe.com", "https://connect.stripe.com"],
+  reason: "Stripe Checkout, and Connect OAuth, which /connect's POST redirects to.",
+};
+export const paypalForms = {
+  value: ["https://www.paypal.com", "https://www.sandbox.paypal.com"],
+  reason:
+    "PayPal checkout, which the registration page's Pay form redirects to (app/lib/payments); the sandbox before live keys.",
 };
