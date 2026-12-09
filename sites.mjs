@@ -416,6 +416,11 @@ export const txasm = {
     integrityPolicy: integrityTurnstile,
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
+    formTargets: {
+      value: ["https://www.paypal.com", "https://www.sandbox.paypal.com"],
+      reason:
+        "PayPal checkout, which the registration page's Pay form redirects to (app/lib/payments); the sandbox before live keys.",
+    },
   },
   deviations: { C3: beaconNotStrict },
   assets: { paths: /* @__PURE__ */ hashed("/assets/*", "/islands/*", "/site-*") },
