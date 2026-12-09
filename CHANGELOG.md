@@ -1,5 +1,16 @@
 # @dustinedwards/site-runtime
 
+## 0.196.0
+
+### Minor Changes
+
+- `./sign-in-path` exports `signInHref(next)`, the sign-in address that comes back to a page, and `./d1` exports `isUniqueViolation(error)`, which reads D1's unique-index failure from an error or its cause. Foxing and txasm each had their own copy of both.
+
+### Patch Changes
+
+- Sentry 11 again, now that the Worker size limit is gone. The reports carry the same fields as before: `dataCollection` turns off user info, cookies, headers, bodies and query strings, `traceLifecycle: "static"` keeps the transaction scrub running, and the Renderer's per-request wrap goes through `withSentry`.
+- A test covers the Renderer's per-request Sentry wrap: its reports carry the same scrubbed fields as `withSiteSentry`'s.
+
 ## 0.195.1
 
 ### Patch Changes
