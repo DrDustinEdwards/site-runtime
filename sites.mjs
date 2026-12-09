@@ -44,6 +44,8 @@ import {
   integrityStagedStatic,
   integrityTurnstile,
   nothingUnlisted,
+  paypalForms,
+  stripeForms,
   typesEnforced,
   typesEnforcedStatic,
   typesNoScript,
@@ -218,10 +220,7 @@ export const foxhound = {
   },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
-    formTargets: {
-      value: ["https://checkout.stripe.com", "https://connect.stripe.com"],
-      reason: "Stripe Checkout, and Connect OAuth, which /connect's POST redirects to.",
-    },
+    formTargets: stripeForms,
     passkey,
     embeds: /* @__PURE__ */ embeds("the blog"),
     coep: /* @__PURE__ */ coepEmbeds(
@@ -416,11 +415,7 @@ export const txasm = {
     integrityPolicy: integrityTurnstile,
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
-    formTargets: {
-      value: ["https://www.paypal.com", "https://www.sandbox.paypal.com"],
-      reason:
-        "PayPal checkout, which the registration page's Pay form redirects to (app/lib/payments); the sandbox before live keys.",
-    },
+    formTargets: paypalForms,
   },
   deviations: { C3: beaconNotStrict },
   assets: { paths: /* @__PURE__ */ hashed("/assets/*", "/islands/*", "/site-*") },
