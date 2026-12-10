@@ -398,13 +398,13 @@ export const bsw = {
   },
 };
 
-// app/lib/security-headers.ts; SITE_ORIGIN is txasm.org (app/lib/site-meta.ts), served from workers.dev until cutover
-// (txasm.org serves no live site, so the workers.dev host stays indexed: no oldSite).
+// app/lib/security-headers.ts; SITE_ORIGIN is txasm.org (app/lib/site-meta.ts), where the Worker serves the site since
+// the cutover of 2026-12-10. www.txasm.org is the same Worker and redirects to the bare name.
 /** @type {SiteEntry} */
 export const txasm = {
   id: "txasm",
-  origin: "https://txasm.dustin-edwards.workers.dev",
-  aliases: ["https://txasm.org"],
+  origin: "https://txasm.org",
+  aliases: ["https://www.txasm.org"],
   headers: { "Referrer-Policy": signInReferrer },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beacon("app/lib/security-headers.ts"),
