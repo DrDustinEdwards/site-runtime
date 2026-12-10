@@ -75,6 +75,7 @@ test("an undeclared deviation fails: an opt-in another site declared, or a gap l
     /not in the site registry/,
   );
   assert.equal(values.siteForOrigin("https://txasm.org/path")?.id, "txasm");
+  assert.equal(values.siteForOrigin("https://www.txasm.org/")?.id, "txasm");
   assert.equal(values.siteForOrigin("https://example.com"), undefined);
   // @ts-expect-error an id is refused: the Worker imports its entry, so the registry stays out of its bundle
   assert.throws(() => buildSecurityHeaders({ site: "bsw" }), /not its id/);
