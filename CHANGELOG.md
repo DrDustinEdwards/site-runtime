@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 0.196.1
+
+### Patch Changes
+
+- The txasm entry declares PayPal's checkout as its `formTargets` (the registration page's Pay form redirects there), so check C8 accepts its form-action.
+
 ## 0.196.0
 
 ### Minor Changes
