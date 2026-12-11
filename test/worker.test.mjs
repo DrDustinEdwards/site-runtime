@@ -273,3 +273,34 @@ test("a resource route that fails on D1 down answers 503 with Retry-After, not R
     [503, "60", "no-store"],
   );
 });
+
+test("a page the gateway cannot answer because D1 is down is 503 with Retry-After and a warning, not a 500 error", async () => {
+  const lines = [];
+  const warn = console.warn;
+  const error = console.error;
+  console.warn = (/** @type {string} */ line) => void lines.push(["warn", line]);
+  console.error = (/** @type {string} */ line) => void lines.push(["error", line]);
+  try {
+    const { fetch } = harness({
+      serverBuild: async () => {
+        throw new Error("Failed query: select 1", {
+          cause: new Error("D1_ERROR: Network connection lost."),
+        });
+      },
+    });
+    const down = await fetch(
+      new Request("https://example.com/about", { headers: { Cookie: "session=x" } }),
+    );
+    assert.equal(down.status, 503);
+    assert.equal(down.headers.get("Retry-After"), "60");
+    assert.equal(down.headers.get("Cache-Control"), "no-store");
+    const gateway = lines.filter(([, line]) => String(line).includes("gateway_error"));
+    assert.deepEqual(
+      gateway.map(([level]) => level),
+      ["warn"],
+    );
+  } finally {
+    console.warn = warn;
+    console.error = error;
+  }
+});
