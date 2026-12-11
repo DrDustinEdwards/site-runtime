@@ -54,6 +54,32 @@ test("withLease skips a held job without running it, and releases after a throw"
   assert.equal(lock.held(), false);
 });
 
+test("two overlapping runs of one job: one runs, the other skips, and the lease frees after", async () => {
+  const { lock, ns } = lockStub();
+  const store = d1(CRON_SQL);
+  /** @type {() => void} */
+  let finish = () => {};
+  const gate = new Promise((resolve) => (finish = () => resolve(undefined)));
+  let ran = 0;
+  const job = {
+    name: "job",
+    everyMinutes: 5,
+    run: async () => {
+      ran++;
+      await gate;
+    },
+  };
+  const options = { lock: /** @type {any} */ (ns) };
+  const first = runJobs(store, [job], options);
+  const second = await runJobs(store, [job], options);
+  assert.equal(second[0]?.status, "skipped");
+  finish();
+  const [outcome] = await first;
+  assert.equal(outcome?.status, "ok");
+  assert.equal(ran, 1);
+  assert.equal(lock.held(), false);
+});
+
 test("the ticker re-arms before it runs, so a throwing run leaves the chain alive", async () => {
   /** @type {number[]} */
   const alarms = [];
