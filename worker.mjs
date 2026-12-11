@@ -39,7 +39,15 @@ import {
   purgeAfterWrite,
 } from "./edge-cache.mjs";
 import { clientIp, isWrite, textResponse } from "./http.mjs";
-import { errorMessage, logEvent, scrubFields, tokenPattern, withRequestLog } from "./log.mjs";
+import {
+  DATABASE_DOWN_RETRY_AFTER,
+  errorMessage,
+  isDatabaseDown,
+  logEvent,
+  scrubFields,
+  tokenPattern,
+  withRequestLog,
+} from "./log.mjs";
 import { maintenanceOn, maintenanceResponse } from "./maintenance.mjs";
 import { countNotFound } from "./not-found.mjs";
 import { operatorResponse } from "./operator.mjs";
@@ -300,17 +308,24 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
     try {
       response = await gateway(request, env, ctx);
     } catch (error) {
+      // D1 or R2 down for a moment is a warning and a 503 the reader or crawler retries (log.mjs databaseDownStatus), not a 500.
+      const down = isDatabaseDown(error);
       logEvent(
         "gateway_error",
         { path, error: errorMessage(error) },
-        { level: "error", tokenPath },
+        { level: down ? "warn" : "error", tokenPath },
       );
-      return secure(
-        textResponse("Something went wrong on our side. Please try again.", 500),
+      const answer = secure(
+        textResponse("Something went wrong on our side. Please try again.", down ? 503 : 500),
         request,
         undefined,
         env,
       );
+      if (down) {
+        answer.headers.set("Retry-After", String(DATABASE_DOWN_RETRY_AFTER));
+        answer.headers.set("Cache-Control", "no-store");
+      }
+      return answer;
     }
     if (response.status === 404 && options.onNotFound)
       response = await options.onNotFound(response, request, env);
