@@ -178,7 +178,7 @@ export function newsletter({
  * @template Env
  * @param {{
  *   list: (env: Env) => ReturnType<typeof newsletter>,
- *   unsubscribing: (env: Env) => { check(token: string | null): Promise<any>, unsubscribe(token: string | null, now?: Date): Promise<any> },
+ *   unsubscribing: (env: Env) => { check(token: string | null): Promise<import("./newsletter-drizzle.mjs").Unsubscribe>, unsubscribe(token: string | null, now?: Date): Promise<import("./newsletter-drizzle.mjs").Unsubscribe> },
  *   formBytes: number,
  * }} options `list` and `unsubscribing` build the site's list and unsubscribe flow for a request's env; `formBytes` is
  *   the ceiling a public form post is read to.
@@ -194,21 +194,25 @@ export function newsletterPages({ list, unsubscribing, formBytes }) {
 
   return {
     /** The confirm page's GET: read only, and the token goes back to the page for its button. */
-    async confirmLoader(/** @type {Env} */ env, /** @type {Request} */ request) {
+    async confirmLoader(/** @type {Env} */ env, /** @type {Request} */ request, now = new Date()) {
       const token = queryToken(request);
-      const result = await list(env).check(token);
+      const result = await list(env).check(token, now);
       return result.status === "confirm" && token ? { ...result, token } : result;
     },
     /** The confirm button's POST. */
-    async confirmAction(/** @type {Env} */ env, /** @type {Request} */ request) {
-      return list(env).confirm(await formToken(request));
+    async confirmAction(/** @type {Env} */ env, /** @type {Request} */ request, now = new Date()) {
+      return list(env).confirm(await formToken(request), now);
     },
     /** The unsubscribe page's GET: read only. */
     unsubscribeLoader: (/** @type {Env} */ env, /** @type {Request} */ request) =>
       unsubscribing(env).check(queryToken(request)),
     /** The unsubscribe button's POST, or a one-click request: repeating it changes nothing more. */
-    async unsubscribeAction(/** @type {Env} */ env, /** @type {Request} */ request) {
-      return unsubscribing(env).unsubscribe(queryToken(request) || (await formToken(request)));
+    async unsubscribeAction(
+      /** @type {Env} */ env,
+      /** @type {Request} */ request,
+      now = new Date(),
+    ) {
+      return unsubscribing(env).unsubscribe(queryToken(request) || (await formToken(request)), now);
     },
   };
 }

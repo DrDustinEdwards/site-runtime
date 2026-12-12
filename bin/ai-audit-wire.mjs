@@ -60,7 +60,7 @@ export async function rpcOf(/** @type {Response} */ res) {
 }
 
 /** The body as a JSON object, or null when it is not one. */
-export async function jsonOf(/** @type {Response} */ res) {
+export async function objectBody(/** @type {Response} */ res) {
   try {
     const body = await res.json();
     return body && typeof body === "object" && !Array.isArray(body) ? body : null;

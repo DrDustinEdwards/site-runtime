@@ -48,7 +48,7 @@ import {
 } from "./ai-audit-conformance.mjs";
 import { auditModels, auditProse } from "./ai-audit-prose.mjs";
 import { auditTools, burst, declaredCapabilities } from "./ai-audit-tools.mjs";
-import { DISCOVER, MCP_HEADERS, TIMEOUT_MS, VERSION, jsonOf } from "./ai-audit-wire.mjs";
+import { DISCOVER, MCP_HEADERS, TIMEOUT_MS, VERSION, objectBody } from "./ai-audit-wire.mjs";
 import { finish as finishRun } from "./findings.mjs";
 import { probeFetch } from "../http.mjs";
 
@@ -136,7 +136,7 @@ const prms = [];
 for (const probe of prmProbes) {
   const prm =
     probe.res?.ok && /json/i.test(probe.res.headers.get("content-type") ?? "")
-      ? await jsonOf(probe.res)
+      ? await objectBody(probe.res)
       : null;
   // A site may answer anything here (an SPA fallback's 200 page); only a worker, or an origin of unknown kind, must not.
   const mayBeAnything = values.kind === "site" || values.kind === "static";
@@ -281,7 +281,7 @@ async function auditMcp() {
   if (!health.res) report("error", "S8", health.url, health.why);
   else if (health.res.status !== 200)
     report("error", "S8", health.url, `answered ${health.res.status}, not 200`);
-  const checks = health.res?.ok ? (await jsonOf(health.res))?.checks : null;
+  const checks = health.res?.ok ? (await objectBody(health.res))?.checks : null;
   const logCheck = Array.isArray(checks)
     ? checks.find((c) => c?.name === "tool-call-log")
     : undefined;
