@@ -311,7 +311,7 @@ the site's own as arguments: the API's name, its token label, its zod and its MC
 - `toolResults()` gives `ok` (people's text wrapped as outside data when a label is passed), `said`, `inputError`, `refusal(result, api)` (the API's
   message, code and details verbatim) and `wrapperFailure(cause, api)` (the client sees only the kind; the detail goes to the log).
 - `adminConfirm({ label, prefix })` gives `confirmationFor` and `isConfirmed`: a write tool without `confirm` changes nothing and answers with a
-  preview and a ten-minute token bound to the tool and its arguments (keyed from `ADMIN_OPERATOR_TOKEN`, spent in `OAUTH_KV`). `confirmLine(tool)`
+  preview and a ten-minute token bound to the tool and its arguments (keyed from `ADMIN_OPERATOR_TOKEN`, spent in `OAUTH_KV`, which every admin Worker binds; with no KV a token confirms again until it expires). `confirmLine(tool)`
   and `STALE_CONFIRM` are the words that go with it.
 - `adminSchemas(z)` gives the confirm token, the preview fields and the paging cursor schemas; `encodeOffsetCursor`, `decodeOffsetCursor`,
   `offsetOf` and `pageOf` page a list held in memory.

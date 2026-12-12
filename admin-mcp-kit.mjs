@@ -196,8 +196,8 @@ export function adminSchemas(z) {
 /**
  * The confirmation step for tools that change the site. Without `confirm` a write tool changes nothing: it answers with a preview and a
  * token from ./confirm-token (signed claims naming the tool and a fingerprint of its arguments, keyed from ADMIN_OPERATOR_TOKEN, so
- * nothing is stored). The same call with that token, within ten minutes, runs once (spent in OAUTH_KV when there is one); any other
- * argument, tool or an old token is refused.
+ * nothing is stored). The same call with that token, within ten minutes, runs (spent in OAUTH_KV, so once, where it is bound, as it is on every
+ * admin Worker; with no KV the token confirms again until it expires); any other argument, tool or an old token is refused.
  *
  * @param {{ label: string, prefix: string }} options `label` keys the token to this server; `prefix` names its spent-token keys
  */

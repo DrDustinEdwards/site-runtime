@@ -66,7 +66,7 @@ test("offset cursors round-trip and refuse what the module did not issue", () =>
   assert.equal(pageOf([1, 2, 3], 2, 2).next_cursor, null);
 });
 
-test("a confirm token is for one tool, these arguments and this server, and runs once", async () => {
+test("a confirm token is for one tool, these arguments and this server, and runs once where OAUTH_KV is bound", async () => {
   const env = { ADMIN_OPERATOR_TOKEN: "t".repeat(40) };
   const spent = new Map();
   const kv = {
@@ -100,6 +100,9 @@ test("a confirm token is for one tool, these arguments and this server, and runs
     true,
   );
   assert.equal(await sample.isConfirmed(withKv, "sample_edit", args, second.token), false);
+  // Without a KV nothing records a spend, so the same token confirms again until it expires (every admin Worker binds OAUTH_KV for its OAuth provider).
+  assert.equal(await sample.isConfirmed(env, "sample_edit", args, issued.token), true);
+  assert.equal(await sample.isConfirmed(env, "sample_edit", args, issued.token), true);
   assert.equal(
     await sample.isConfirmed(env, "sample_edit", args, issued.token, Date.now() + 11 * 60_000),
     false,
