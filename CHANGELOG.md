@@ -1,5 +1,20 @@
 # @dustinedwards/site-runtime
 
+## 1.0.0
+
+### Major Changes
+
+- First stable release, 1.0.0. The public API is now stable: breaking changes from here on need a new major version. No code, token or class changes in this release.
+
+### Minor Changes
+
+- The admin MCP servers' tool kit is one module (`./admin-mcp-kit`). Foxing Admin and TXASM Admin each held a copy of the same result shapes (`toolResults`: ok, said, inputError, refusal, wrapperFailure), the confirm step (`adminConfirm`, `confirmLine`, `STALE_CONFIRM`), the shared schemas (`adminSchemas`: the confirm token, the preview fields, the paging cursor), offset paging (`encodeOffsetCursor`, `decodeOffsetCursor`, `offsetOf`, `pageOf`), the tool-definition types and the server builder (`adminMcpHandler`: a stateless server per request, its tools registered by grant, the era router in front). A site passes in what is its own: the API's name, its token label, its zod and its MCP SDK.
+- The newsletter's two link pages share their loaders and actions (`newsletterPages` in `./newsletter`: `confirmLoader`, `confirmAction`, `unsubscribeLoader`, `unsubscribeAction`). Germomics and Ind[ie] Gamers each held a copy of the same wrappers, the token read from a form and the RFC 8058 one-click rule; a site now writes only its list, its unsubscribe flow and the pages' look.
+
+### Patch Changes
+
+- The AI audit's response reader is `objectBody` (was `jsonOf`), so it no longer shares a name with devkit's `jsonOf`, which reads the first JSON value in a command's output. They do different jobs.
+
 ## 0.197.0
 
 ### Minor Changes
