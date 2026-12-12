@@ -663,3 +663,22 @@ test("checkSecurityTxt: served as text/plain with a charset, one Expires within 
     ["D1 answers 404"],
   );
 });
+
+test("PLANT: Foxhound's form-action, Stripe Checkout, Connect, the app install link and the Dashboard, passes C8", () => {
+  // What foxhoundapp.com serves since foxhound #1085 (app/lib/http/content-security-policy.ts formTargets).
+  const served =
+    "form-action 'self' https://checkout.stripe.com https://connect.stripe.com https://marketplace.stripe.com https://dashboard.stripe.com";
+  const foxhound = response({
+    "Content-Security-Policy": GOOD_POLICY.replace("form-action 'self'", served),
+  });
+  const c8 = (/** @type {import("../check.mjs").CheckResult[]} */ results) =>
+    failures(results).filter((r) => r.id === "C8");
+  assert.deepEqual(c8(checkSecurityHeaders(foxhound, { site: "foxhound" })), []);
+  const other = response({
+    "Content-Security-Policy": GOOD_POLICY.replace(
+      "form-action 'self'",
+      `${served} https://evil.example`,
+    ),
+  });
+  assert.equal(c8(checkSecurityHeaders(other, { site: "foxhound" })).length, 1);
+});
