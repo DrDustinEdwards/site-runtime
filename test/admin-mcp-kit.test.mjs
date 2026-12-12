@@ -68,10 +68,12 @@ test("offset cursors round-trip and refuse what the module did not issue", () =>
 
 test("a confirm token is for one tool, these arguments and this server, and runs once", async () => {
   const env = { ADMIN_OPERATOR_TOKEN: "t".repeat(40) };
-  const store = new Map();
+  const spent = new Map();
   const kv = {
-    get: async (/** @type {string} */ k) => store.get(k) ?? null,
-    put: async (/** @type {string} */ k, /** @type {string} */ v) => void store.set(k, v),
+    get: async (/** @type {string} */ key) => spent.get(key) ?? null,
+    put: async (/** @type {string} */ key, /** @type {string} */ value) => {
+      spent.set(key, value);
+    },
   };
   const sample = adminConfirm({ label: "sample confirm v1", prefix: "sample-confirm:" });
   const other = adminConfirm({ label: "other confirm v1", prefix: "other-confirm:" });
@@ -86,13 +88,18 @@ test("a confirm token is for one tool, these arguments and this server, and runs
   assert.equal(await other.isConfirmed(env, "sample_edit", args, issued.token), false);
   // The confirm argument itself is not part of what the token binds.
   const withKv = { ...env, OAUTH_KV: kv };
-  const spent = await sample.confirmationFor(withKv, "sample_edit", args);
-  assert.ok(spent);
+  const second = await sample.confirmationFor(withKv, "sample_edit", args);
+  assert.ok(second);
   assert.equal(
-    await sample.isConfirmed(withKv, "sample_edit", { ...args, confirm: spent.token }, spent.token),
+    await sample.isConfirmed(
+      withKv,
+      "sample_edit",
+      { ...args, confirm: second.token },
+      second.token,
+    ),
     true,
   );
-  assert.equal(await sample.isConfirmed(withKv, "sample_edit", args, spent.token), false);
+  assert.equal(await sample.isConfirmed(withKv, "sample_edit", args, second.token), false);
   assert.equal(
     await sample.isConfirmed(env, "sample_edit", args, issued.token, Date.now() + 11 * 60_000),
     false,
