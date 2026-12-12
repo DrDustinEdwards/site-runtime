@@ -303,6 +303,23 @@ export default adminMcpWorker({
 **Tests.** `test/admin-mcp.test.mjs` runs the door against a fake provider. The Host check, the scope-list check, the
 second `admit` and the `agentKeys` switch were each removed once and seen to fail it.
 
+## The admin MCP kit
+
+`./admin-mcp-kit` is what an admin MCP server's tools and handler are built from, so a site holds none of it. It takes what is
+the site's own as arguments: the API's name, its token label, its zod and its MCP SDK (a Worker carries one copy of each).
+
+- `toolResults()` gives `ok` (people's text wrapped as outside data when a label is passed), `said`, `inputError`, `refusal(result, api)` (the API's
+  message, code and details verbatim) and `wrapperFailure(cause, api)` (the client sees only the kind; the detail goes to the log).
+- `adminConfirm({ label, prefix })` gives `confirmationFor` and `isConfirmed`: a write tool without `confirm` changes nothing and answers with a
+  preview and a ten-minute token bound to the tool and its arguments (keyed from `ADMIN_OPERATOR_TOKEN`, spent in `OAUTH_KV`). `confirmLine(tool)`
+  and `STALE_CONFIRM` are the words that go with it.
+- `adminSchemas(z)` gives the confirm token, the preview fields and the paging cursor schemas; `encodeOffsetCursor`, `decodeOffsetCursor`,
+  `offsetOf` and `pageOf` page a list held in memory.
+- `adminMcpHandler({ serverInfo, server, instructions, tools, sdk })` is the site's `handleMcp`: a stateless server per request (input element cap,
+  private cache hints), its tools registered by grant, the era router in front.
+
+**Tests.** `test/admin-mcp-kit.test.mjs`.
+
 ## Named agent keys
 
 `./agent-keys` is the one door for an AI agent that cannot finish OAuth (Carrel's and dustinedwards-info's copies go

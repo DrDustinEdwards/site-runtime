@@ -54,6 +54,7 @@
     "mcp-probe.mjs",
     "mcp-tool-list.mjs",
     "admin-mcp.mjs",
+    "admin-mcp-kit.mjs",
     "agent-keys.mjs",
     "owner-page.mjs",
     "body.mjs",
@@ -424,6 +425,10 @@
     "./admin-mcp": {
       "types": "./dist/admin-mcp.d.mts",
       "default": "./admin-mcp.mjs"
+    },
+    "./admin-mcp-kit": {
+      "types": "./dist/admin-mcp-kit.d.mts",
+      "default": "./admin-mcp-kit.mjs"
     },
     "./agent-keys": {
       "types": "./dist/agent-keys.d.mts",
