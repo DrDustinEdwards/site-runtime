@@ -645,6 +645,16 @@ if (!(await safeEqual(presentedToken, env.OPERATOR_TOKEN)))
 
 `./business` exports `BUSINESS_NAME`, the legal name, and `BUSINESS_ADDRESS`, the mailing address: public pages and the footer of every email read them from here, so one edit reaches every site.
 
+## The privacy page
+
+`./privacy` is the one privacy page every site shows, so a person finds the same headings and the same wording everywhere and only each site's own facts change. `privacyPolicy({ site, host, email, updated, traces, ... })` returns `{ title, updated, sections }`; each section is `{ id, title, blocks, html }`, and a site renders them with Capsomer's `LegalDoc` (`body` is `<RichText html={section.html} />`).
+
+- Written once from the code that does it, on by default: Workers Logs at Cloudflare for 7 days (`traces` is the share of requests the site's wrangler config traces: 0, 1 or one in two to ten), Cloudflare Web Analytics (`analytics: false` for a site without it, `analytics: { except }` to name pages it is off on), Sentry's scrubbed error reports (`errorReports: false` to turn off), the 404 count (`missingPages: { days }`, 90 by default, the site's prune window; `false` for none) and the browser's CSP and slow-click reports (`browserReports: false`). A site that turns one off says so by the option, never by editing the wording.
+- The site's own facts: `features` (a section each: mailing list, accounts, payments, contact form), `storage` (each cookie and local-storage value, with what it is for and how long it lasts), `recipients` (everyone besides Cloudflare and Sentry, with their own privacy policy), `retention` and `choices` (one line each).
+- `operator` and `address` are optional: a site that does not say who runs it leaves them out. `BUSINESS_NAME` and `BUSINESS_ADDRESS` (`PRIVACY_BUSINESS`) are for the sites that Foxing LLC runs.
+- A string is a paragraph and an array of strings a list. The only markup is a link, `[words](https://...)`, `[words](/path)` or `[words](mailto:...)`; everything else is escaped.
+- The sections follow what the law and real privacy pages ask for: who runs the site and how to ask, what is collected and why, who receives it, how long it is kept, the person's choices, how Do Not Track is answered and how a change is announced (Tex. Bus. & Com. Code 541.102, GDPR art. 13, Cal. Bus. & Prof. Code 22575). Say only what the site does: the FTC treats a privacy promise the site does not keep as deception, so a fact goes in `features` only when the code does it.
+
 ## The Carrel site kit
 
 `./site-kit` is what julieedwards.info and indgamers.com repeated, so a site writes only what differs. `standardCron({ db, backup, maintenance, nightly?, files? })` returns `cronJobs` (the Worker's `cron`: site-api's maintenance every minute; the D1 dump, the files dump and the 404 prune at 03:37 UTC, then the site's own `nightly(env)` jobs), `allCronJobs` (for /health) and `operator` (the operator API's job tools). `themedPageSecurity({ set, themeScript })` is `pageSecurity` for a site whose one inline script is the theme script, trusted by hash; `await` it at the top of `workers/security-headers`. `mediaStep(serve)` is the gateway step that serves `/media/` through the edge cache.
