@@ -29,6 +29,7 @@ import { withAdminIdle } from "./access.mjs";
 import { CSP_REPORT_PATH, generateNonce, renewNonce } from "./csp.mjs";
 import { receiveCspReport } from "./csp-report.mjs";
 import { runJobs } from "./cron.mjs";
+import { withNearestReads } from "./d1-session.mjs";
 import { ensureTickerArmed, TICKER_NAME } from "./cron-lock/index.mjs";
 import {
   cacheKey,
@@ -390,10 +391,13 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
       fetch,
       /**
        * @param {ScheduledController} controller
-       * @param {E} env
+       * @param {E} workerEnv
        * @param {ExecutionContext} ctx
        */
-      async scheduled(controller, env, ctx) {
+      async scheduled(controller, workerEnv, ctx) {
+        // A cron runs wherever Cloudflare has room, often an ocean from D1: its reads go to the nearest copy when
+        // read replication is on (./d1-session).
+        const env = withNearestReads(workerEnv);
         const bound = /** @type {any} */ (env);
         if (bound.CRON_TICKER) await ensureTickerArmed(bound.CRON_TICKER, TICKER_NAME);
         const lists = await options.cron?.(env, new Date(controller.scheduledTime), ctx);

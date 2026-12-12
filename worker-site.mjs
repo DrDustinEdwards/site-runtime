@@ -11,6 +11,7 @@ import {
   stampValidator,
   withPurgePages,
 } from "./edge-cache.mjs";
+import { withNearestReads } from "./d1-session.mjs";
 import { databaseDownStatus, errorMessage, logEvent, routeNamer, tokenPattern } from "./log.mjs";
 import { SPECULATION_RULES_PATH } from "./prefetch.mjs";
 import { pageStylesheets, preloads, withPreloadHeader } from "./preload.mjs";
@@ -128,9 +129,12 @@ export function siteRenderer(Base, site) {
     fetch(request) {
       return withSentryRequest(request, this.env, this.ctx, { tokenPath }, async () => {
         const nonce = generateNonce();
-        const shared = options.publicPages?.(new URL(request.url), this.env);
+        // The Renderer runs in the reader's city, not where placement puts the gateway: its reads go to the nearest
+        // copy of D1 when read replication is on (./d1-session).
+        const env = withNearestReads(this.env);
+        const shared = options.publicPages?.(new URL(request.url), env);
         shared?.catch(() => {}); // awaited only for a cacheable 200: a failing lookup must not go unhandled
-        const rendered = await site.render(request, this.env, this.ctx, { nonce });
+        const rendered = await site.render(request, env, this.ctx, { nonce });
         if (shared && rendered.status === 200 && !rendered.headers.has("Cache-Control"))
           for (const [name, value] of Object.entries(publicPageHeaders(await shared)))
             rendered.headers.set(name, value);
@@ -141,7 +145,7 @@ export function siteRenderer(Base, site) {
         )
           rendered.headers.set(EDGE_CACHE_HEADER, DEFAULT_EDGE_LIFETIME);
         const secured = await site.earlyHints(
-          options.withSecurityHeaders(rendered, request, pageNonce(rendered, nonce), this.env),
+          options.withSecurityHeaders(rendered, request, pageNonce(rendered, nonce), env),
         );
         return settleCacheHeaders(await stampValidator(secured), request, {
           publicCookies: options.publicCookies ?? [],
