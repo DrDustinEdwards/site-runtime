@@ -150,7 +150,7 @@ proxy that adds the grant, so the suite never sees it, and last a burst of 35 co
 (S1: a minute of refusals for the test grant only). Each conformance scenario and the burst wait 61 s first, so none
 runs into the last one's window. The suite runs with `--verbose`, and two kinds of failure are left out of the count with
 a warning naming them, since they say nothing about the server: a check the suite marks untestable (it needs the suite's
-own diagnostic tools, such as `test_logging_tool`, which a production server does not ship), and a caching check on a
+own diagnostic tools, such as `test_logging_tool`, which a production server does not ship, or a diagnostic-tool check that saw no frame at all inside the suite's own 500 ms read window, which a slow round trip from a distant runner looks like), and a caching check on a
 prompts or resources list the server answers -32601 for while its `server/discover` declares no such capability. A
 scenario must pass every other check unless `--conformance-baseline scenario=passed/total` records its known count
 (fewer is an error, more a warning to tighten it). The suite is

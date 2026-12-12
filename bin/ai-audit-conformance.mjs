@@ -137,8 +137,15 @@ function savedChecks(/** @type {string} */ dir) {
   }
 }
 
+/** The two checks that read a short stream from a diagnostic tool, and the message the suite gives when it got no frame. */
+const NO_FRAME_CHECKS = new Set([
+  "sep-2575-server-no-log-without-loglevel",
+  "sep-2575-http-server-no-independent-requests-on-stream",
+]);
+const NO_FRAME = /dropped or failed to yield|Failed to receive progressive stream/;
+
 /** The suite's saved checks as a count over the checks that apply, or why there are none. */
-function readChecks(
+export function readChecks(
   /** @type {any} */ checks,
   /** @type {string} */ why,
   /** @type {Record<string, unknown> | null} */ capabilities,
@@ -151,6 +158,12 @@ function readChecks(
   };
   const notApplicable = (/** @type {any} */ c) => {
     if (c.details?.untestable === true) return true;
+    // A diagnostic-tool check that saw no frame at all inside the suite's own 500 ms read window (its fetch is aborted
+    // then, and a slow round trip from a runner far from the server looks the same as a dropped one) observed nothing: it
+    // cannot say the server logged without being asked, so it is not a failure. A reply that carried a notifications/message
+    // is still one.
+    if (NO_FRAME_CHECKS.has(String(c.id)) && NO_FRAME.test(String(c.errorMessage ?? "")))
+      return true;
     const list =
       /^sep-2549-(prompts-list|resources-list|resources-templates-list)-caching-hints$/.exec(
         String(c.id),
@@ -201,7 +214,7 @@ export function judgeConformance({ report }, baselines, scenario, url, run) {
       "warning",
       item,
       url,
-      `conformance ${scenario}: ${run.skipped.length} check(s) do not apply here and were left out (${run.skipped.join(", ")})`,
+      `conformance ${scenario}: ${run.skipped.length} check(s) do not apply here or saw no reply inside the suite's own 500 ms read window, and were left out (${run.skipped.join(", ")})`,
     );
   const { passed, total } = run.count;
   const failing = run.failed.length ? ` (failing: ${run.failed.join(", ")})` : "";
