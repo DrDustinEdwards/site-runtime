@@ -151,6 +151,7 @@
     "disposable-domains.mjs",
     "update-disposable.mjs",
     "d1.mjs",
+    "d1-session.mjs",
     "drizzle.mjs",
     "drizzle-check.mjs",
     "confirm.mjs",
@@ -535,6 +536,10 @@
     "./d1": {
       "types": "./dist/d1.d.mts",
       "default": "./d1.mjs"
+    },
+    "./d1-session": {
+      "types": "./dist/d1-session.d.mts",
+      "default": "./d1-session.mjs"
     },
     "./drizzle": {
       "types": "./dist/drizzle.d.mts",

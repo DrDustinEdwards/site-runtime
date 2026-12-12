@@ -160,6 +160,17 @@ for hand-written SQL, so `%` and `_` match themselves. A write that may lose a r
 `olderThan(atColumn, idColumn, at, id)` (order by both, descending): a time alone skips the rows that share the last
 row's millisecond. Sites with Drizzle only: it imports `drizzle-orm`.
 
+## D1 reads near the reader
+
+`./d1-session`: the Renderer and the cron read D1 through `withNearestReads(env)`, which gives `env.DB` a
+[Sessions API](https://developers.cloudflare.com/d1/best-practices/read-replication/) session opened on first use, as
+`"first-primary"` (`D1_SESSION_START`). Both run far from the database: placement moves only the gateway's fetch
+handler, so the Renderer the Workers cache calls runs in the reader's city, and a cron runs wherever Cloudflare has
+room. With read replication on for the database, a session's first query is the primary's and every later read comes
+from the nearest copy at least that new, so a page drawn after a purge never shows older data; writes go to the
+primary. With replication off, every query goes to the primary as before. `nearestReads(db)` wraps one binding:
+`prepare` and `batch` go through the session, `exec` and `dump` stay the binding's.
+
 ## Drizzle mirrors
 
 `./drizzle`: the tables site-runtime creates with its own SQL, as Drizzle tables, for a site whose schema drizzle-kit
