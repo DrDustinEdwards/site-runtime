@@ -98,7 +98,7 @@ export const stripeForms = {
     "https://dashboard.stripe.com",
   ],
   reason:
-    "Stripe Checkout; Connect OAuth; the Stripe App's install link (marketplace.stripe.com), which /connect's POST redirects to; and the Dashboard, where the app's approve page and its held install send the person back (/stripe-app/authorize, /stripe-app/installed). Browsers check every redirect hop of a native POST against form-action, so Chromium cancelled the approve page's POST until the Dashboard was named (foxhound #1085).",
+    "Stripe Checkout; Connect OAuth; the Stripe App's install link (marketplace.stripe.com), which /connect's POST redirects to; and the Dashboard, where the app's approve page and its held install send the person back (/stripe-app/authorize, /stripe-app/installed). Browsers check every redirect hop of a native POST against form-action, so Chromium canceled the approve page's POST until the Dashboard was named (foxhound #1085).",
 };
 export const paypalForms = {
   value: ["https://www.paypal.com", "https://www.sandbox.paypal.com"],
