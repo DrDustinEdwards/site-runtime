@@ -1,6 +1,6 @@
 /** A4 and A8: the authorization server's metadata and what /authorize does with garbage. */
 
-import { jsonOf } from "./ai-audit-wire.mjs";
+import { objectBody } from "./ai-audit-wire.mjs";
 
 /** @import { Ctx } from "./ai-audit-wire.mjs" */
 
@@ -31,7 +31,7 @@ export async function auditAuthServer({ get, report }, origin, { url, prm }) {
     asUrl = meta.url;
     if (!meta.res) report("error", "A4", meta.url, meta.why);
     else if (!meta.res.ok) report("error", "A4", meta.url, `answered ${meta.res.status}`);
-    else if (!(as = await jsonOf(meta.res)))
+    else if (!(as = await objectBody(meta.res)))
       report("error", "A4", meta.url, "is not a JSON object");
   }
   if (as) {

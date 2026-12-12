@@ -12,6 +12,7 @@
  * mail scanners open every link); the change happens on the POST (`confirm`).
  */
 
+import { readForm } from "./body.mjs";
 import { readSignedToken, signToken } from "./signed-token.mjs";
 
 /**
@@ -165,6 +166,53 @@ export function newsletter({
     async unsubscribe(token, now = new Date()) {
       if (!token) return "invalid";
       return (await store.unsubscribe(token, now.toISOString())) ? "done" : "invalid";
+    },
+  };
+}
+
+/**
+ * The two link pages every list has, so a site writes only their look: `/subscribe/confirm` and `/unsubscribe`. Opening a
+ * link only reads; the change happens on the POST, from the page's button or, for unsubscribe, an RFC 8058
+ * List-Unsubscribe-Post one-click request (the token then arrives in the query string).
+ *
+ * @template Env
+ * @param {{
+ *   list: (env: Env) => ReturnType<typeof newsletter>,
+ *   unsubscribing: (env: Env) => { check(token: string | null): Promise<import("./newsletter-drizzle.mjs").Unsubscribe>, unsubscribe(token: string | null, now?: Date): Promise<import("./newsletter-drizzle.mjs").Unsubscribe> },
+ *   formBytes: number,
+ * }} options `list` and `unsubscribing` build the site's list and unsubscribe flow for a request's env; `formBytes` is
+ *   the ceiling a public form post is read to.
+ */
+export function newsletterPages({ list, unsubscribing, formBytes }) {
+  /** The `token` field of a confirm or unsubscribe button's POST, or null when there is none or the form cannot be read. */
+  async function formToken(/** @type {Request} */ request) {
+    const form = await readForm(request, formBytes).catch(() => null);
+    return String(form?.get("token") ?? "") || null;
+  }
+  const queryToken = (/** @type {Request} */ request) =>
+    new URL(request.url).searchParams.get("token");
+
+  return {
+    /** The confirm page's GET: read only, and the token goes back to the page for its button. */
+    async confirmLoader(/** @type {Env} */ env, /** @type {Request} */ request, now = new Date()) {
+      const token = queryToken(request);
+      const result = await list(env).check(token, now);
+      return result.status === "confirm" && token ? { ...result, token } : result;
+    },
+    /** The confirm button's POST. */
+    async confirmAction(/** @type {Env} */ env, /** @type {Request} */ request, now = new Date()) {
+      return list(env).confirm(await formToken(request), now);
+    },
+    /** The unsubscribe page's GET: read only. */
+    unsubscribeLoader: (/** @type {Env} */ env, /** @type {Request} */ request) =>
+      unsubscribing(env).check(queryToken(request)),
+    /** The unsubscribe button's POST, or a one-click request: repeating it changes nothing more. */
+    async unsubscribeAction(
+      /** @type {Env} */ env,
+      /** @type {Request} */ request,
+      now = new Date(),
+    ) {
+      return unsubscribing(env).unsubscribe(queryToken(request) || (await formToken(request)), now);
     },
   };
 }

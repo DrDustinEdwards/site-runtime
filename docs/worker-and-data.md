@@ -624,6 +624,8 @@ renders the mail in its own words.
 
 Over a Drizzle `subscribers` table, `./newsletter-drizzle` has `drizzleSubscriberStore(db, subscribers, { confirmed })`, the store `newsletter` takes (`confirmed` names the columns a confirmation sets to the time; the first is read as confirmed, both `confirmedAt` and `consentedAt` by default), and `unsubscribeFlow(db, subscribers, store)`, the unsubscribe page's `check` (a read: `confirm`, `already` or `invalid`) and `unsubscribe` (the POST, repeatable).
 
+`newsletterPages({ list, unsubscribing, formBytes })` (in `./newsletter`) is the two link pages' loaders and actions, so a site writes only their look: `confirmLoader(env, request)` and `confirmAction` for `/subscribe/confirm`, `unsubscribeLoader` and `unsubscribeAction` for `/unsubscribe` (the token from the query for an RFC 8058 one-click post, else from the form). `list(env)` and `unsubscribing(env)` build the site's `newsletter(...)` and `unsubscribeFlow(...)`; `formBytes` is the ceiling a public form is read to.
+
 ## A constant-time secret compare
 
 `./compare` is the one comparison of a presented secret with the expected one.
