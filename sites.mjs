@@ -295,7 +295,7 @@ export const germomics = {
     coep: /* @__PURE__ */ coepEmbeds(
       "the data pages load Google Maps' script, tiles and fonts and the games Phaser's assets, none of which this site controls",
     ),
-    integrityPolicy: integrityEnforced,
+    integrityPolicy: integrityTurnstile,
     trustedTypes: typesEnforced,
     denyUnlisted: unlistedStaged,
   },
