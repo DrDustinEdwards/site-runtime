@@ -110,4 +110,10 @@ test("a recipient at a .invalid address is refused before the binding is called"
   assert.equal(out.sent, false);
   assert.equal(out.code, UNDELIVERABLE);
   assert.deepEqual(b.sent, []);
+  const named = await sendEmail(b, {
+    ...mail,
+    to: [{ email: "e2e-2@foxing.invalid", name: "E2E" }],
+  });
+  assert.equal(named.code, UNDELIVERABLE);
+  assert.deepEqual(b.sent, []);
 });
