@@ -343,14 +343,24 @@ export const julieedwardsInfo = /* @__PURE__ */ ownFilesSite(
   { "/opengraph-image.png": sharedImage },
 );
 
+const indgamersBase = /* @__PURE__ */ ownFilesSite(
+  "indgamers",
+  "https://indgamers.com",
+  "Server-rendered pages that load their own files, their library pictures",
+  { "/opengraph-image.png": sharedImage },
+);
+
 /** @type {SiteEntry} */
 export const indgamers = {
-  .../* @__PURE__ */ ownFilesSite(
-    "indgamers",
-    "https://indgamers.com",
-    "Server-rendered pages that load their own files, their library pictures",
-    { "/opengraph-image.png": sharedImage },
-  ),
+  ...indgamersBase,
+  optIns: {
+    ...indgamersBase.optIns,
+    // The signup form's Turnstile frame (challenges.cloudflare.com) sends no CORP, so an enforced COEP would refuse it.
+    coep: /* @__PURE__ */ coepEmbeds(
+      "the mailing list form's Turnstile challenge frame sends no CORP",
+    ),
+    integrityPolicy: integrityTurnstile,
+  },
   headers: {
     "Referrer-Policy": {
       value: STRICT_ORIGIN,

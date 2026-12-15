@@ -84,3 +84,22 @@ test("themedPageSecurity: trusts the theme script by hash and nothing else inlin
   assert.match(csp, /manifest-src 'self'/);
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
 });
+
+test("themedPageSecurity: adds the sources a site asks for", async () => {
+  const { withSecurityHeaders } = await themedPageSecurity({
+    set: {},
+    themeScript: "x",
+    sources: {
+      script: ["https://challenges.cloudflare.com"],
+      frame: ["https://challenges.cloudflare.com"],
+    },
+  });
+  const csp =
+    withSecurityHeaders(
+      new Response("<p>hi</p>", { headers: { "Content-Type": "text/html" } }),
+      new Request("https://x.test/"),
+    ).headers.get("Content-Security-Policy") ?? "";
+  assert.match(csp, /script-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+  assert.match(csp, /frame-src[^;]*https:\/\/challenges\.cloudflare\.com/);
+  assert.match(csp, /img-src[^;]*data:/);
+});
