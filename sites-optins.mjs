@@ -17,6 +17,11 @@ export const coepEmbeds = (/** @type {string} */ why) =>
   coepStaged(
     `${why}; and a post's players (./embeds) send no Cross-Origin-Embedder-Policy, so enforcing it would refuse them`,
   );
+/** The opt-ins of a site whose form draws Cloudflare's Turnstile: its frame sends no CORP and its script is unpinned. */
+export const turnstileOptIns = (/** @type {string} */ where) => ({
+  coep: /* @__PURE__ */ coepEmbeds(`${where}'s Turnstile challenge frame sends no CORP`),
+  integrityPolicy: integrityTurnstile,
+});
 export const embeds = (/** @type {string} */ where) => ({
   value: true,
   reason: `Posts embed the players Dustin uses through Prelum's ::embed (${where}), loaded only on the reader's click.`,

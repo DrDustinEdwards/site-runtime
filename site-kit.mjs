@@ -68,15 +68,17 @@ export function standardCron({ db, backup, maintenance, nightly = () => [], file
  * `pageSecurity` for a site whose pictures are its own plus Capsomer Picture's `data:` placeholders (which also set style
  * attributes), whose one inline script is `themeScript` (trusted by hash), with Web Analytics, unlisted fetches denied,
  * a manifest, Trusted Types enforced and CORP following the content type.
- * @param {{ set: Readonly<Record<string, string>>, themeScript: string }} options `set` is the site's header set.
+ * @param {{ set: Readonly<Record<string, string>>, themeScript: string, sources?: Readonly<Record<string, readonly string[]>> }} options
+ *   `set` is the site's header set; `sources` adds hosts to the policy's source lists (`script` and `frame` for
+ *   Turnstile's `TURNSTILE_ORIGIN`), each list after the ones the policy already has.
  */
-export async function themedPageSecurity({ set, themeScript }) {
+export async function themedPageSecurity({ set, themeScript, sources = {} }) {
   const themeHash = await scriptHash(themeScript);
   return pageSecurity({
     set,
     policy: ({ nonce }) => ({
       nonce,
-      sources: { img: ["data:"] },
+      sources: { ...sources, img: ["data:", ...(sources.img ?? [])] },
       scriptHashes: [themeHash],
       styleAttributesInline: true,
       cloudflareWebAnalytics: true,
