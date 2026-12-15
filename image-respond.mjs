@@ -141,6 +141,23 @@ export async function respondImage(
         detail: errorMessage(error),
       }),
     );
+    // An AVIF the encoder cannot make (it fails on some images at some sizes) goes to that size's WebP, which the
+    // route makes and caches for good, so no .avif URL holds a WebP and the page still gets its right size. The
+    // redirect is short-lived and never cached: the failure may be the encoder's, not the image's.
+    if (format === "avif") {
+      const twin = new URL(request.url);
+      if (suffix) twin.pathname = twin.pathname.replace(/\.avif$/i, ".webp");
+      else twin.searchParams.delete("f");
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: `${twin.pathname}${twin.search}`,
+          "cache-control": "public, max-age=300",
+          "cross-origin-resource-policy": "cross-origin",
+          "x-image": `w=${width} avif-failed webp`,
+        },
+      });
+    }
     // The body is spent, so the original is read again, short-lived.
     const again = reread ? await reread() : null;
     if (!again)

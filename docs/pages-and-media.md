@@ -150,8 +150,8 @@ gives back the stored key (`photo.jpg`). A URL from before (`photo.jpg?w=640&f=a
 cache entry as its suffixed twin. Every file the route serves sends `Cross-Origin-Resource-Policy: cross-origin` when
 it is a picture (`corpFor`), so a link preview or a feed reader on another origin can show it. Quality 85 is always passed; without it the binding writes lossless WebP, larger than the
 original. An SVG is only ever served as an attachment. Without the binding (a checkout with no `images` in its
-`wrangler.jsonc`) the route serves the original and says so in `x-image`; a failed transform serves the original for five
-minutes and logs `image-transform-failed`.
+`wrangler.jsonc`) the route serves the original and says so in `x-image`; a failed WebP transform serves the original for five
+minutes and logs `image-transform-failed`; a failed AVIF answers a five-minute 302 to that size's WebP instead.
 
 A page that renders JSX takes the same picture as props: `pictureProps(attrs, { alt, priority, className, focus })` returns
 `{ sources: [{ type, srcSet, sizes, media }], img: { src, srcSet, sizes, width, height, alt, className, loading,
