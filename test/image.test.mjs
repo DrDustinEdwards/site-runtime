@@ -242,6 +242,38 @@ test("a failed transform serves the original for five minutes, never caches it, 
   assert.equal((await images.respond(at, { object: object(), images: failing })).status, 503);
 });
 
+test("an AVIF the encoder fails on goes to that size's WebP, uncached, never the original under an .avif name", async () => {
+  const failing = {
+    input: () => {
+      throw new Error("planted avif failure");
+    },
+  };
+  const put = [];
+  const cache = /** @type {Cache} */ (
+    /** @type {unknown} */ ({
+      match: async () => undefined,
+      put: async (/** @type {Request} */ k) => put.push(k),
+    })
+  );
+  const suffixed = await images.respond(
+    new Request("https://example.com/media/a.jpg.avif?v=abc123abc123&w=640"),
+    { object: object(), images: failing, cache, reread: async () => object() },
+  );
+  assert.equal(suffixed.status, 302);
+  assert.equal(suffixed.headers.get("location"), "/media/a.jpg.webp?v=abc123abc123&w=640");
+  assert.equal(suffixed.headers.get("cache-control"), "public, max-age=300");
+  assert.equal(suffixed.headers.get("x-image"), "w=640 avif-failed webp");
+  const named = await images.respond(new Request("https://example.com/media/a.jpg?w=640&f=avif"), {
+    object: object(),
+    images: failing,
+    cache,
+    reread: async () => object(),
+  });
+  assert.equal(named.status, 302);
+  assert.equal(named.headers.get("location"), "/media/a.jpg?w=640");
+  assert.equal(put.length, 0);
+});
+
 test("a site that keeps its old widths as breakpoints still serves its cached links", async () => {
   const kept = defineImages({
     uses: { content: { layout: "constrained", width: 704 } },
