@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 1.1.1
+
+### Patch Changes
+
+- `turnstileSiteKey(env)` lives in `./turnstile`, which needs no `better-auth`, so a site with a Turnstile form but no sign-in imports it from there. `./sign-in` still exports it.
+
 ## 1.1.0
 
 ### Minor Changes
