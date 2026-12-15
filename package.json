@@ -85,6 +85,7 @@
     "encoding.mjs",
     "signed-token.mjs",
     "turnstile.mjs",
+    "turnstile-key.mjs",
     "sign-in.mjs",
     "sign-in-path.mjs",
     "sign-in-link.mjs",

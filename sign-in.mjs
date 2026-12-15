@@ -50,6 +50,7 @@ import { captcha, emailOTP, magicLink } from "better-auth/plugins";
 import { appleClientSecret } from "./apple-secret.mjs";
 import { logEvent } from "./log.mjs";
 import { isRecipientSuppressed } from "./email.mjs";
+import { turnstileSiteKey } from "./turnstile-key.mjs";
 import { FRESH_SECONDS, knownProvider } from "./sign-in-account.mjs";
 import { codeBrowser } from "./sign-in-code.mjs";
 import { reviewCodeFor } from "./sign-in-review.mjs";
@@ -150,6 +151,7 @@ export {
   TURNSTILE_OFF_UNTIL_KEYS,
 } from "./sign-in-limits.mjs";
 export { pruneAuthEvents, pruneAuthEventsJob, pruneExpiredAuth } from "./sign-in-prune.mjs";
+export { turnstileSiteKey };
 
 /** @import { BetterAuthPlugin } from "better-auth" */
 /** @typedef {import("./sign-in-link.mjs").EmailLinkProblem} EmailLinkProblem */
@@ -192,14 +194,6 @@ const OTP_OFF_PATHS = [
 /** A sign-in code made for the reviewer address and not mailed: the line names neither the address nor the code. */
 function reviewMailSkipped() {
   logEvent("review_sign_in_code_issued");
-}
-
-/**
- * The Turnstile site key when the check on the email link is on, else null (the form then shows no widget).
- * @param {{ TURNSTILE_SITE_KEY?: string, TURNSTILE_SECRET_KEY?: string }} env
- */
-export function turnstileSiteKey(env) {
-  return env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SITE_KEY : null;
 }
 
 /**
