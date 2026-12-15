@@ -50,6 +50,7 @@ import {
   typesEnforcedStatic,
   typesNoScript,
   unlistedStaged,
+  turnstileOptIns,
 } from "./sites-optins.mjs";
 import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } from "./headers.mjs";
 
@@ -77,7 +78,7 @@ const STRICT_ORIGIN = "strict-origin-when-cross-origin";
 const signInReferrer = {
   value: STRICT_ORIGIN,
   reason:
-    "no-referrer makes browsers send `Origin: null` on same-origin form POSTs, which React Router and Better Auth refuse; the sign-in link's confirm page is one.",
+    "no-referrer makes browsers send `Origin: null` on same-origin form POSTs, which React Router and Better Auth refuse; the sign-in link's confirm page and a mailing list signup are two.",
 };
 const popupSignIn = {
   "Cross-Origin-Opener-Policy": {
@@ -314,9 +315,10 @@ export const germomics = {
  * workers/header-set.ts): `loads` says what a page loads, `paths` adds headers for more of its files.
  * @param {string} id @param {string} origin @param {string} loads
  * @param {Record<string, Record<string, string>>} [paths]
+ * @param {Partial<SiteEntry["optIns"]>} [over] opt-ins that replace the defaults
  * @returns {SiteEntry}
  */
-const ownFilesSite = (id, origin, loads, paths) => ({
+const ownFilesSite = (id, origin, loads, paths, over) => ({
   id,
   origin,
   optIns: {
@@ -325,6 +327,7 @@ const ownFilesSite = (id, origin, loads, paths) => ({
     coep: coepCredentialless,
     integrityPolicy: integrityEnforced,
     trustedTypes: typesEnforced,
+    ...over,
   },
   deviations: { C3: pinnedNotStrict },
   assets: {
@@ -343,31 +346,16 @@ export const julieedwardsInfo = /* @__PURE__ */ ownFilesSite(
   { "/opengraph-image.png": sharedImage },
 );
 
-const indgamersBase = /* @__PURE__ */ ownFilesSite(
-  "indgamers",
-  "https://indgamers.com",
-  "Server-rendered pages that load their own files, their library pictures",
-  { "/opengraph-image.png": sharedImage },
-);
-
 /** @type {SiteEntry} */
 export const indgamers = {
-  ...indgamersBase,
-  optIns: {
-    ...indgamersBase.optIns,
-    // The signup form's Turnstile frame (challenges.cloudflare.com) sends no CORP, so an enforced COEP would refuse it.
-    coep: /* @__PURE__ */ coepEmbeds(
-      "the mailing list form's Turnstile challenge frame sends no CORP",
-    ),
-    integrityPolicy: integrityTurnstile,
-  },
-  headers: {
-    "Referrer-Policy": {
-      value: STRICT_ORIGIN,
-      reason:
-        "no-referrer makes a browser post the mailing list form with `Origin: null`, and React Router refuses an action whose origin is not the site's.",
-    },
-  },
+  ...ownFilesSite(
+    "indgamers",
+    "https://indgamers.com",
+    "Server-rendered pages that load their own files, their library pictures",
+    { "/opengraph-image.png": sharedImage },
+    /* @__PURE__ */ turnstileOptIns("the mailing list form"),
+  ),
+  headers: { "Referrer-Policy": signInReferrer },
 };
 
 // workers/security-headers.ts
