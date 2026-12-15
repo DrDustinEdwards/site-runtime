@@ -10,8 +10,6 @@
  *   line breaks are folded to one space.
  * - A link, token or code in the mail signs someone in, and a provider can echo the message in its error. Each of
  *   `secrets`, and every recipient, is cut out of the error before it is returned or logged.
- * - A recipient at a `.invalid` address (a test account's) is refused as `undeliverable_address` before the binding is
- *   called: such mail only bounces, which counts against the sending domain's reputation.
  * - A failure is logged once as `email_send_failed`; the body is never logged. A suppressed recipient
  *   (RECIPIENT_SUPPRESSED) is a warning, not an error: Email Service refuses it by design because mail to the address
  *   bounced or was reported as spam (developers.cloudflare.com/email-service/concepts/suppressions/).
@@ -106,15 +104,6 @@ export function isRecipientSuppressed(error) {
 const CODE = /^[\w.-]{1,64}$/;
 
 /**
- * The code for a recipient at a `.invalid` address (RFC 2606: a name that never resolves). Test accounts use them, and
- * mail to one only bounces, which counts against the sending domain's reputation, so none is sent.
- */
-export const UNDELIVERABLE = "undeliverable_address";
-
-/** @param {string} address */
-const isInvalidTld = (address) => /@[^@]*\.invalid\.?$/i.test(address);
-
-/**
  * Each of `secrets` cut out of `text`, as `[redacted]`. Empty entries are skipped.
  * @param {string} text
  * @param {readonly (string | null | undefined)[]} [secrets]
@@ -157,12 +146,7 @@ function refused(code, error) {
   logEvent(
     "email_send_failed",
     { code, error },
-    {
-      level:
-        code === "not_configured" || code === RECIPIENT_SUPPRESSED || code === UNDELIVERABLE
-          ? "warn"
-          : "error",
-    },
+    { level: code === "not_configured" || code === RECIPIENT_SUPPRESSED ? "warn" : "error" },
   );
   return { sent: false, code, error };
 }
@@ -183,8 +167,6 @@ export async function sendEmail(binding, mail, options = {}) {
   if (recipients.length === 0 || recipients.some((r) => !r))
     return refused("not_configured", "no recipient address");
   if (typeof mail.subject !== "string") return refused("not_configured", "no subject");
-  if (recipients.some(isInvalidTld))
-    return refused(UNDELIVERABLE, "a recipient is at a .invalid address");
   const names = [mail.from, ...to, ...(mail.replyTo ? [mail.replyTo] : [])].map((a) =>
     typeof a === "string" ? a : a.email,
   );

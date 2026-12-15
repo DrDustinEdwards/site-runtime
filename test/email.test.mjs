@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { UNDELIVERABLE, isEmail, sendEmail } from "../email.mjs";
+import { isEmail, sendEmail } from "../email.mjs";
 
 /** A binding that records what it was handed, or throws `error`. */
 function binding(/** @type {unknown} */ error) {
@@ -102,18 +102,4 @@ test("isEmail takes what an email field takes, with a dotted domain, and refuses
     42,
   ])
     assert.equal(isEmail(bad), false, String(bad));
-});
-
-test("a recipient at a .invalid address is refused before the binding is called", async () => {
-  const b = binding(undefined);
-  const out = await sendEmail(b, { ...mail, to: "e2e-1@foxing.invalid" });
-  assert.equal(out.sent, false);
-  assert.equal(out.code, UNDELIVERABLE);
-  assert.deepEqual(b.sent, []);
-  const named = await sendEmail(b, {
-    ...mail,
-    to: [{ email: "e2e-2@foxing.invalid", name: "E2E" }],
-  });
-  assert.equal(named.code, UNDELIVERABLE);
-  assert.deepEqual(b.sent, []);
 });
