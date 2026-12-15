@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
+import { turnstileSiteKey } from "../turnstile-key.mjs";
+
 /** @type {{ src: string, onload?: () => void, onerror?: () => void }[]} */
 let scripts = [];
 /** @type {string[]} */

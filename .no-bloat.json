@@ -1,6 +1,6 @@
 {
   "baseline": {
-    "measured_at": "3cb9e4f",
+    "measured_at": "060bbf3",
     "knip": {},
     "jscpd": {
       "clones": 0,
@@ -22,7 +22,7 @@
     },
     "comments": {
       "lines": 10777,
-      "code": 37101,
+      "code": 37102,
       "percentage": 22.51
     }
   }
