@@ -7,11 +7,14 @@
  *   function that removes it. Browser only: call it from an effect, never during a server render.
  * - The widget puts its token in a hidden `cf-turnstile-response` input inside `el`, so a form that holds `el` sends
  *   the token with its other fields. `onToken` is for a form that sends it another way.
+ * - `turnstileSiteKey(env)` is the site key when both keys are set, else null (no widget, no check).
  * - The token is checked on the server with `verifyTurnstile(token, secret, { remoteIp, hostname, action })`, which
  *   fails closed: no secret, no token, an unreachable or erroring siteverify, an answer that is not JSON, a hostname or
  *   action that is not the one expected, all are `ok: false`. Only `success: true` from Cloudflare passes. Never wrap
  *   it in a catch that returns a pass.
  */
+
+export { turnstileSiteKey } from "./turnstile-key.mjs";
 
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 

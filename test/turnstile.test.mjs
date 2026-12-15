@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
+import { turnstileSiteKey } from "../turnstile-key.mjs";
+
 /** @type {{ src: string, onload?: () => void, onerror?: () => void }[]} */
 let scripts = [];
 /** @type {string[]} */
@@ -99,4 +101,14 @@ test("PLANT: the server check passes only Cloudflare's success, and fails closed
     refused.map(() => false),
   );
   assert.deepEqual(refused[2]?.errors, ["invalid-input-response"]);
+});
+
+test("turnstileSiteKey is the site key only when both keys are set", () => {
+  assert.equal(
+    turnstileSiteKey({ TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" }),
+    "site",
+  );
+  assert.equal(turnstileSiteKey({ TURNSTILE_SITE_KEY: "site" }), null);
+  assert.equal(turnstileSiteKey({ TURNSTILE_SECRET_KEY: "secret" }), null);
+  assert.equal(turnstileSiteKey({}), null);
 });
