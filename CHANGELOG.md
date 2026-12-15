@@ -1,5 +1,16 @@
 # @dustinedwards/site-runtime
 
+## 1.1.0
+
+### Minor Changes
+
+- `themedPageSecurity` takes `sources`, hosts added to the policy's source lists (`TURNSTILE_ORIGIN` under `script` and `frame` for a Turnstile form). Ind[ie] Gamers' registry entry moves to a Report-Only Integrity-Policy and COEP, as the other sites with a Turnstile form have.
+
+### Patch Changes
+
+- An AVIF size the Images binding fails to encode (it does so for some images at some widths, e.g. germomics' Poe portrait at 750) now answers a five-minute 302 to that size's WebP twin instead of the original under an `.avif` name. The page gets the right size from the permanent WebP, and live check A3 and A12 no longer grade a WebP held at an `.avif` URL, short-lived and uncached, red.
+- Germomics' Integrity-Policy is Report-Only, like the other sites with a Turnstile form: its newsletter signup loads Cloudflare's unpinned Turnstile script, which an enforced policy blocks.
+
 ## 1.0.1
 
 ### Patch Changes
