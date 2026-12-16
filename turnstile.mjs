@@ -91,11 +91,12 @@ export function mountTurnstile(el, siteKey, options = {}) {
   let removed = false;
   loadTurnstile().then(
     (turnstile) => {
-      // flexible: as wide as the form (300px at least), not Cloudflare's fixed 300px box.
+      // flexible: as wide as the form (300px at least), not Cloudflare's fixed 300px box. Where the form is narrower
+      // than that (a phone at 320px), compact: flexible would push the page sideways.
       if (!removed)
         widgetId = turnstile.render(el, {
           sitekey: siteKey,
-          size: "flexible",
+          size: el.clientWidth && el.clientWidth < 300 ? "compact" : "flexible",
           callback: options.onToken,
         });
     },

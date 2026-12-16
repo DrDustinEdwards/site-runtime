@@ -14,13 +14,15 @@ g.document = {
   createElement: () => ({ remove() {} }),
   head: { append: (/** @type {(typeof scripts)[number]} */ s) => scripts.push(s) },
 };
+/** @type {string[]} */
+let sizes = [];
 const fakeTurnstile = {
-  render: (/** @type {{ id: string }} */ el) =>
-    (rendered.push(el.id), `w-${el.id}`),
+  render: (/** @type {{ id: string }} */ el, /** @type {{ size: string }} */ o) =>
+    (rendered.push(el.id), sizes.push(o.size), `w-${el.id}`),
   remove: () => {},
 };
-const el = (/** @type {string} */ id) =>
-  /** @type {HTMLElement} */ (/** @type {unknown} */ ({ id }));
+const el = (/** @type {string} */ id, clientWidth = 400) =>
+  /** @type {HTMLElement} */ (/** @type {unknown} */ ({ id, clientWidth }));
 const tick = () => new Promise((r) => setImmediate(r));
 let fresh = 0;
 /** A copy of the module with no script loaded yet. */
@@ -30,6 +32,7 @@ const load = async () =>
 beforeEach(() => {
   scripts = [];
   rendered = [];
+  sizes = [];
   delete g.turnstile;
 });
 
@@ -37,6 +40,7 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   const { mountTurnstile } = await load();
   mountTurnstile(el("kept"), "key");
   mountTurnstile(el("gone"), "key")();
+  mountTurnstile(el("narrow", 246), "key");
   assert.equal(scripts.length, 1);
   assert.equal(
     scripts[0].src,
@@ -45,7 +49,9 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   g.turnstile = fakeTurnstile;
   scripts[0].onload?.();
   await tick();
-  assert.deepEqual(rendered, ["kept"]);
+  assert.deepEqual(rendered, ["kept", "narrow"]);
+  // Compact where the element is under the flexible widget's 300px minimum, flexible otherwise.
+  assert.deepEqual(sizes, ["flexible", "compact"]);
 });
 
 test("PLANT: a failed load is forgotten, so the next mount loads the script again", async () => {
