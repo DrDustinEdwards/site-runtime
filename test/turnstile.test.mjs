@@ -40,6 +40,7 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   const { mountTurnstile } = await load();
   mountTurnstile(el("kept"), "key");
   mountTurnstile(el("gone"), "key")();
+  mountTurnstile(el("narrow", 246), "key");
   assert.equal(scripts.length, 1);
   assert.equal(
     scripts[0].src,
@@ -48,16 +49,8 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   g.turnstile = fakeTurnstile;
   scripts[0].onload?.();
   await tick();
-  assert.deepEqual(rendered, ["kept"]);
-});
-
-test("PLANT: the widget is compact in an element narrower than its 300px minimum, flexible otherwise", async () => {
-  const { mountTurnstile } = await load();
-  mountTurnstile(el("wide"), "key");
-  mountTurnstile(el("narrow", 246), "key");
-  g.turnstile = fakeTurnstile;
-  scripts[0].onload?.();
-  await tick();
+  assert.deepEqual(rendered, ["kept", "narrow"]);
+  // Compact where the element is under the flexible widget's 300px minimum, flexible otherwise.
   assert.deepEqual(sizes, ["flexible", "compact"]);
 });
 
