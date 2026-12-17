@@ -16,13 +16,22 @@ g.document = {
 };
 /** @type {string[]} */
 let sizes = [];
+/** @type {(() => void)[]} */
+let resized = [];
+g.ResizeObserver = class {
+  constructor(/** @type {() => void} */ run) {
+    resized.push(run);
+  }
+  observe() {}
+  disconnect() {}
+};
 const fakeTurnstile = {
   render: (/** @type {{ id: string }} */ el, /** @type {{ size: string }} */ o) =>
     (rendered.push(el.id), sizes.push(o.size), `w-${el.id}`),
   remove: () => {},
 };
 const el = (/** @type {string} */ id, clientWidth = 400) =>
-  /** @type {HTMLElement} */ (/** @type {unknown} */ ({ id, clientWidth }));
+  /** @type {HTMLElement} */ (/** @type {unknown} */ ({ id, clientWidth, style: {} }));
 const tick = () => new Promise((r) => setImmediate(r));
 let fresh = 0;
 /** A copy of the module with no script loaded yet. */
@@ -33,6 +42,7 @@ beforeEach(() => {
   scripts = [];
   rendered = [];
   sizes = [];
+  resized = [];
   delete g.turnstile;
 });
 
@@ -40,7 +50,8 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   const { mountTurnstile } = await load();
   mountTurnstile(el("kept"), "key");
   mountTurnstile(el("gone"), "key")();
-  mountTurnstile(el("narrow", 246), "key");
+  const narrow = el("narrow", 246);
+  mountTurnstile(narrow, "key");
   assert.equal(scripts.length, 1);
   assert.equal(
     scripts[0].src,
@@ -52,6 +63,10 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   assert.deepEqual(rendered, ["kept", "narrow"]);
   // Compact where the element is under the flexible widget's 300px minimum, flexible otherwise.
   assert.deepEqual(sizes, ["flexible", "compact"]);
+  // Widened past 300px, the narrow one is drawn again at the other size.
+  Object.assign(narrow, { clientWidth: 400 });
+  resized.forEach((run) => run());
+  assert.deepEqual(sizes, ["flexible", "compact", "flexible"]);
 });
 
 test("PLANT: a failed load is forgotten, so the next mount loads the script again", async () => {

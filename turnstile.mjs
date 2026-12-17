@@ -88,22 +88,39 @@ function loadTurnstile() {
 export function mountTurnstile(el, siteKey, options = {}) {
   /** @type {string | undefined} */
   let widgetId;
+  let size = "";
   let removed = false;
+  // The widget's own 300px minimum must not stretch the element it is measured by.
+  el.style.contain = "inline-size";
+  /** @param {Turnstile} turnstile */
+  const draw = (turnstile) => {
+    // flexible: as wide as the form (300px at least), not Cloudflare's fixed 300px box. Where the form is narrower than
+    // that (a phone at 320px), compact: flexible would push the page sideways.
+    size = el.clientWidth && el.clientWidth < 300 ? "compact" : "flexible";
+    widgetId = turnstile.render(el, { sitekey: siteKey, size, callback: options.onToken });
+  };
+  /** @type {ResizeObserver | undefined} */
+  let watch;
   loadTurnstile().then(
     (turnstile) => {
-      // flexible: as wide as the form (300px at least), not Cloudflare's fixed 300px box. Where the form is narrower
-      // than that (a phone at 320px), compact: flexible would push the page sideways.
-      if (!removed)
-        widgetId = turnstile.render(el, {
-          sitekey: siteKey,
-          size: el.clientWidth && el.clientWidth < 300 ? "compact" : "flexible",
-          callback: options.onToken,
-        });
+      if (removed) return;
+      draw(turnstile);
+      // A window resized across 300px draws the other size.
+      watch = globalThis.ResizeObserver
+        ? new ResizeObserver(() => {
+            if (widgetId === undefined || size === (el.clientWidth < 300 ? "compact" : "flexible"))
+              return;
+            turnstile.remove(widgetId);
+            draw(turnstile);
+          })
+        : undefined;
+      watch?.observe(el);
     },
     (error) => console.error(error),
   );
   return () => {
     removed = true;
+    watch?.disconnect();
     if (widgetId !== undefined)
       /** @type {{ turnstile?: Turnstile }} */ (globalThis).turnstile?.remove(widgetId);
   };
