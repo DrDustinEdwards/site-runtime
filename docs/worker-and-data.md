@@ -480,7 +480,8 @@ Cloudflare stopped firing Foxhound's `*/5` trigger on 2026-10-23 while it still 
 job lists by cron expression), bound as `CRON_TICKER`. siteWorker arms it on every trigger; a site with its own
 `scheduled()` calls `ensureTickerArmed(env.CRON_TICKER, TICKER_NAME)`. Every five minutes its alarm runs the sub-hourly
 jobs whose trigger missed a run (`missedJobs`: last start in `cron_runs` older than the interval and a minute), so while
-the trigger fires it runs nothing. The alarm re-arms before it runs, so a run that throws or is cut off leaves the chain
+the trigger fires it runs nothing. It also retries a periodic job whose last run failed, hourly, until it succeeds or two of
+its periods have passed since its last success. The alarm re-arms before it runs, so a run that throws or is cut off leaves the chain
 alive. A site with its own ticker extends `CronTicker` with `run()`.
 
 ### A history, event jobs and a daily mail
