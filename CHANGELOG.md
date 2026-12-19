@@ -1,5 +1,15 @@
 # @dustinedwards/site-runtime
 
+## 1.2.0
+
+### Minor Changes
+
+- The ticker (`missedJobs`) also retries a periodic job whose last run failed, once an hour, until it succeeds or two of its periods have passed since its last success. A nightly backup that stalls at 03:00 is tried again that morning instead of waiting a day (txasm's 12-18 backup, page-dates and prune-auth-events all timed out at 03:00 and the dump stayed a day old).
+
+### Patch Changes
+
+- `mountTurnstile` measures its element without the widget's own 300px minimum stretching it, and draws the widget again at the other size when the window is resized across 300px, so a form never scrolls sideways at 320px (it did when the page was loaded wider and then narrowed).
+
 ## 1.1.2
 
 ### Patch Changes
