@@ -53,10 +53,16 @@ export async function withLease(ns, name, leaseMs, fn) {
   }
 }
 
+/** How long after a failed run the ticker tries the job again. */
+const RETRY_AFTER_MS = 60 * 60_000;
+
 /**
- * The ticker's jobs: the sub-hourly ones (every under 60 minutes) whose trigger has missed a run, by their last start in
- * `cron_runs` older than their interval and a minute. While Cloudflare fires the trigger the ticker runs nothing; when
- * it stops, the ticker runs the job every TICKER_INTERVAL_MS. A job named in two lists is run once.
+ * The ticker's jobs: a sub-hourly job (every under 60 minutes) whose trigger has missed a run, by its last start in
+ * `cron_runs` older than its interval and a minute (while Cloudflare fires the trigger the ticker runs nothing; when it
+ * stops, the ticker runs the job every TICKER_INTERVAL_MS), and any periodic job whose last run failed at least an hour
+ * ago, retried hourly until it succeeds or two of its periods have passed since its last success, when its own next
+ * trigger takes over (a night's stalled backup is tried again that morning, not the next night). A job named in two
+ * lists is run once.
  * @param {import("../cron.mjs").D1Like} db
  * @param {Record<string, CronJob[] | undefined>} lists the site's job lists by cron expression
  * @param {number} [now]
@@ -66,25 +72,34 @@ export async function missedJobs(db, lists, now = Date.now()) {
   /** @type {Map<string, CronJob>} */
   const jobs = new Map();
   for (const job of Object.values(lists).flat())
-    if (job && job.everyMinutes !== null && job.everyMinutes < 60) jobs.set(job.name, job);
+    if (job && job.everyMinutes !== null) jobs.set(job.name, job);
   if (jobs.size === 0) return [];
   const names = [...jobs.keys()];
   const { results } = await db
     .prepare(
-      `SELECT name, last_started_at FROM cron_runs WHERE name IN (${names.map((_, i) => `?${i + 1}`).join(", ")})`,
+      `SELECT name, last_started_at, last_ok_at, last_failed_at FROM cron_runs WHERE name IN (${names.map((_, i) => `?${i + 1}`).join(", ")})`,
     )
     .bind(...names)
     .all();
-  const started = new Map(
-    /** @type {{ name: string, last_started_at: number | null }[]} */ (results).map((r) => [
-      r.name,
-      r.last_started_at ?? 0,
-    ]),
+  const runs = new Map(
+    /** @type {{ name: string, last_started_at: number | null, last_ok_at: number | null, last_failed_at: number | null }[]} */ (
+      results
+    ).map((r) => [r.name, r]),
   );
-  return [...jobs.values()].filter(
-    (job) =>
-      now - (started.get(job.name) ?? 0) > (/** @type {number} */ (job.everyMinutes) + 1) * 60_000,
-  );
+  return [...jobs.values()].filter((job) => {
+    const every = /** @type {number} */ (job.everyMinutes) * 60_000;
+    const run = runs.get(job.name);
+    if (job.everyMinutes !== null && job.everyMinutes < 60)
+      return now - (run?.last_started_at ?? 0) > every + 60_000;
+    const { last_ok_at: ok, last_failed_at: failed } = run ?? {};
+    return (
+      failed != null &&
+      ok != null &&
+      failed > ok &&
+      now - failed >= RETRY_AFTER_MS &&
+      now - ok < 2 * every
+    );
+  });
 }
 
 /**

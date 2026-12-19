@@ -135,3 +135,30 @@ test("the ticker runs only sub-hourly jobs whose trigger missed a run", async ()
     ["missed", "never"],
   );
 });
+
+test("the ticker retries a failed periodic job hourly until two of its periods pass", async () => {
+  const store = d1(CRON_SQL);
+  const DAY = 1440 * MINUTE;
+  const now = 5 * DAY;
+  const row = store.db.prepare(
+    "INSERT INTO cron_runs (name, every_minutes, last_started_at, last_ok_at, last_failed_at) VALUES (?, 1440, ?, ?, ?)",
+  );
+  row.run("fresh", now - 30 * MINUTE, now - DAY, now - 30 * MINUTE);
+  row.run("retry", now - 70 * MINUTE, now - DAY, now - 70 * MINUTE);
+  row.run("healed", now - 70 * MINUTE, now - 10 * MINUTE, now - 70 * MINUTE);
+  row.run("given-up", now - 70 * MINUTE, now - 3 * DAY, now - 70 * MINUTE);
+  const job = (/** @type {string} */ name) => ({
+    name,
+    everyMinutes: 1440,
+    run: async () => undefined,
+  });
+  const due = await missedJobs(
+    store,
+    { "0 3 * * *": ["fresh", "retry", "healed", "given-up", "quiet"].map(job) },
+    now,
+  );
+  assert.deepEqual(
+    due.map((j) => j.name),
+    ["retry"],
+  );
+});
