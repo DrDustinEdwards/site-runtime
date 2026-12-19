@@ -109,14 +109,24 @@ test("runJobs with a lock skips a job another run holds, recording no success", 
   assert.equal(store.db.prepare("SELECT last_ok_at FROM cron_runs").get()?.last_ok_at, null);
 });
 
-test("the ticker runs only sub-hourly jobs whose trigger missed a run", async () => {
+test("the ticker runs sub-hourly jobs whose trigger missed a run and retries a failed daily job hourly", async () => {
   const store = d1(CRON_SQL);
-  const now = 60 * MINUTE;
+  const DAY = 1440 * MINUTE;
+  const now = 5 * DAY;
   store.db
     .prepare(
       "INSERT INTO cron_runs (name, every_minutes, last_started_at) VALUES (?, 5, ?), (?, 5, ?)",
     )
     .run("on-time", now - 4 * MINUTE, "missed", now - 7 * MINUTE);
+  // A daily job: failed an hour ago after a success a day before, again 30 minutes ago, after a success since, or
+  // after a success three days ago.
+  const daily = store.db.prepare(
+    "INSERT INTO cron_runs (name, every_minutes, last_started_at, last_ok_at, last_failed_at) VALUES (?, 1440, ?, ?, ?)",
+  );
+  daily.run("retry", now - 70 * MINUTE, now - DAY, now - 70 * MINUTE);
+  daily.run("fresh", now - 30 * MINUTE, now - DAY, now - 30 * MINUTE);
+  daily.run("healed", now - 70 * MINUTE, now - 10 * MINUTE, now - 70 * MINUTE);
+  daily.run("given-up", now - 70 * MINUTE, now - 3 * DAY, now - 70 * MINUTE);
   const job = (/** @type {string} */ name, /** @type {number} */ everyMinutes) => ({
     name,
     everyMinutes,
@@ -126,39 +136,12 @@ test("the ticker runs only sub-hourly jobs whose trigger missed a run", async ()
     store,
     {
       "*/5 * * * *": [job("on-time", 5), job("missed", 5), job("never", 5)],
-      "0 3 * * *": [job("daily", 1440)],
+      "0 3 * * *": ["retry", "fresh", "healed", "given-up", "quiet"].map((n) => job(n, 1440)),
     },
     now,
   );
   assert.deepEqual(
     due.map((j) => j.name),
-    ["missed", "never"],
-  );
-});
-
-test("the ticker retries a failed periodic job hourly until two of its periods pass", async () => {
-  const store = d1(CRON_SQL);
-  const DAY = 1440 * MINUTE;
-  const now = 5 * DAY;
-  const row = store.db.prepare(
-    "INSERT INTO cron_runs (name, every_minutes, last_started_at, last_ok_at, last_failed_at) VALUES (?, 1440, ?, ?, ?)",
-  );
-  row.run("fresh", now - 30 * MINUTE, now - DAY, now - 30 * MINUTE);
-  row.run("retry", now - 70 * MINUTE, now - DAY, now - 70 * MINUTE);
-  row.run("healed", now - 70 * MINUTE, now - 10 * MINUTE, now - 70 * MINUTE);
-  row.run("given-up", now - 70 * MINUTE, now - 3 * DAY, now - 70 * MINUTE);
-  const job = (/** @type {string} */ name) => ({
-    name,
-    everyMinutes: 1440,
-    run: async () => undefined,
-  });
-  const due = await missedJobs(
-    store,
-    { "0 3 * * *": ["fresh", "retry", "healed", "given-up", "quiet"].map(job) },
-    now,
-  );
-  assert.deepEqual(
-    due.map((j) => j.name),
-    ["retry"],
+    ["missed", "never", "retry"],
   );
 });
