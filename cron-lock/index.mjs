@@ -91,12 +91,13 @@ export async function missedJobs(db, lists, now = Date.now()) {
     const run = runs.get(job.name);
     if (job.everyMinutes !== null && job.everyMinutes < 60)
       return now - (run?.last_started_at ?? 0) > every + 60_000;
-    const { last_ok_at: ok, last_failed_at: failed } = run ?? {};
+    const { last_started_at: started, last_ok_at: ok, last_failed_at: failed } = run ?? {};
+    // The last start, not only the last failure: a run cut off before it recorded a failure is not run again at once.
     return (
       failed != null &&
       ok != null &&
       failed > ok &&
-      now - failed >= RETRY_AFTER_MS &&
+      now - Math.max(failed, started ?? 0) >= RETRY_AFTER_MS &&
       now - ok < 2 * every
     );
   });

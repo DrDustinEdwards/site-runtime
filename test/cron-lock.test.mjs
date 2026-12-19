@@ -118,13 +118,14 @@ test("the ticker runs sub-hourly jobs whose trigger missed a run and retries a f
       "INSERT INTO cron_runs (name, every_minutes, last_started_at) VALUES (?, 5, ?), (?, 5, ?)",
     )
     .run("on-time", now - 4 * MINUTE, "missed", now - 7 * MINUTE);
-  // A daily job: failed an hour ago after a success a day before, again 30 minutes ago, after a success since, or
-  // after a success three days ago.
+  // A daily job: failed an hour ago after a success a day before, again 30 minutes ago, started again 5 minutes ago
+  // without recording an end, after a success since, or after a success three days ago.
   const daily = store.db.prepare(
     "INSERT INTO cron_runs (name, every_minutes, last_started_at, last_ok_at, last_failed_at) VALUES (?, 1440, ?, ?, ?)",
   );
   daily.run("retry", now - 70 * MINUTE, now - DAY, now - 70 * MINUTE);
   daily.run("fresh", now - 30 * MINUTE, now - DAY, now - 30 * MINUTE);
+  daily.run("cut-off", now - 5 * MINUTE, now - DAY, now - 70 * MINUTE);
   daily.run("healed", now - 70 * MINUTE, now - 10 * MINUTE, now - 70 * MINUTE);
   daily.run("given-up", now - 70 * MINUTE, now - 3 * DAY, now - 70 * MINUTE);
   const job = (/** @type {string} */ name, /** @type {number} */ everyMinutes) => ({
@@ -136,7 +137,9 @@ test("the ticker runs sub-hourly jobs whose trigger missed a run and retries a f
     store,
     {
       "*/5 * * * *": [job("on-time", 5), job("missed", 5), job("never", 5)],
-      "0 3 * * *": ["retry", "fresh", "healed", "given-up", "quiet"].map((n) => job(n, 1440)),
+      "0 3 * * *": ["retry", "fresh", "cut-off", "healed", "given-up", "quiet"].map((n) =>
+        job(n, 1440),
+      ),
     },
     now,
   );
