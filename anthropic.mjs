@@ -189,7 +189,9 @@ async function answer(env, app, request, options, parse) {
     let result = stopped({ ...message, content });
     if (result.ok && parse) {
       try {
-        result = { ...result, value: parse(result.text) };
+        // The JSON is the last text block: an earlier one can hold unfinished JSON (Sonnet 5.6 migration guide).
+        const last = result.content.filter((/** @type {any} */ b) => b?.type === "text").at(-1);
+        result = { ...result, value: parse(/** @type {any} */ (last)?.text ?? "") };
       } catch {
         result = failure("invalid_output", { status: 200, stopReason: result.stopReason });
       }
@@ -204,7 +206,7 @@ async function answer(env, app, request, options, parse) {
 
 /**
  * A Messages call whose answer must be JSON matching `schema` (`output_config.format`, build-with-claude/structured-outputs;
- * `output_format` is deprecated). The parsed object is `value`; a reply that does not parse is `invalid_output`.
+ * `output_format` is deprecated). The last text block, parsed, is `value`; one that does not parse is `invalid_output`.
  * @param {AnthropicEnv} env
  * @param {string} app
  * @template [T=unknown]

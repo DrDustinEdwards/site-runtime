@@ -105,6 +105,7 @@ const prompt = `${UNTRUSTED_DATA_RULE}\n${untrusted("email", customerText)}`;
   model's minimum, so a long chat on a short system prompt is cached too (`cache: false` turns it off), unless a block
   already carries its own `cache_control`: the caller's breakpoints are then sent as written. The proof is the log
   line's `cacheRead`, above 0 on a repeat call.
+- `structured` parses the last `text` block of the answer. A `schema_enforcement_failed` stop is `unexpected_stop`.
 - One `anthropic_call` log line per call through `./log`: model, stop reason, request id, tokens and
   duration, never the prompt or the answer. `onResult(record)` hands the same record to a site's meter, for a stream
   the reader left early (`aborted`) and a `structured` reply that did not parse (`invalid_output`) too.
@@ -175,7 +176,7 @@ const run = await runAi({
 - At the cap, `api` uses the routine and `auto` stops falling back.
 - Subscription usage cannot be read (claude.ai/settings/usage is the only meter), so `auto` reacts to a refusal and cannot
   see remaining quota.
-- `costMicros(model, usage)` prices a call from `PRICES` (list prices read 2026-11-11): `cacheWrite` is five-minute cache
+- `costMicros(model, usage)` prices a call from `PRICES` (list prices read 2026-11-11; `claude-sonnet-5-6` 2026-12-22): `cacheWrite` is five-minute cache
   writes, `cacheWrite1h` one-hour ones (2x input), and Haiku 5.5's `long` price applies to each request whose prompt
   (input, cache reads and both cache writes) is over 100,000 tokens. `./anthropic` splits the response's
   `cache_creation` by TTL and keeps the over-the-line requests in `usage.long`, so its `usage` goes straight in; a usage

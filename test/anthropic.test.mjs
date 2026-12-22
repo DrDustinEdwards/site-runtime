@@ -213,12 +213,26 @@ test("untrusted text cannot close its tag or forge one", () => {
   assert.equal(out.match(/<\/data>/g).length, 1);
 });
 
+test("structured output parses the last text block, not the blocks joined", async () => {
+  const message = {
+    content: [
+      { type: "text", text: '{"a":' },
+      { type: "thinking", thinking: "", signature: "s" },
+      { type: "text", text: '{"a":2}' },
+    ],
+    stop_reason: "end_turn",
+  };
+  const f = fake([{ body: message }]);
+  const result = await structured(ENV, "sample", REQUEST, {}, f.options);
+  assert.deepEqual(result.value, { a: 2 });
+});
+
 test("the deprecations page's table, and what the daily check flags from it", () => {
   const page = [
     "Intro | not a table row",
     "| API model name | Current state | Deprecated | Tentative retirement date |",
     "| :-- | :-- | :-- | :-- |",
-    "| claude-sonnet-5-5 | Active | N/A | Not sooner than September 28, 2027 |",
+    "| claude-sonnet-5-6 | Active | N/A | Not sooner than December 21, 2027 |",
     "| claude-opus-4-8 | Active | N/A | Not sooner than May 28, 2027 |",
     "| claude-haiku-4-5-20251001 | Deprecated | November 1, 2026 | December 20, 2026 |",
     "",
@@ -227,7 +241,7 @@ test("the deprecations page's table, and what the daily check flags from it", ()
   ].join("\n");
   const table = parseDeprecations(page);
   assert.deepEqual(Object.keys(table), [
-    "claude-sonnet-5-5",
+    "claude-sonnet-5-6",
     "claude-opus-4-8",
     "claude-haiku-4-5-20251001",
   ]);
