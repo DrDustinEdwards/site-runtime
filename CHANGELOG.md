@@ -1,5 +1,13 @@
 # @dustinedwards/site-runtime
 
+## 1.3.1
+
+### Patch Changes
+
+- The standard Permissions-Policy no longer lists `interest-cohort`, which Chromium answers with an "Unrecognized feature" console warning (FLoC, what it opted out of, is gone). A site that writes a `_headers` file regenerates it.
+- Fix `pagedPdf` (`./print-pdf`): the page is now opened at the site's own address (the browser's request for it is answered with the markup) instead of loaded on about:blank, where a Paged.js document never finished: its `crossorigin` script was refused without Access-Control-Allow-Origin, Paged.js threw "Invalid URL" on a relative `url()`, and self-hosted fonts silently fell back. No change for the caller.
+- The `txasm` registry entry allows the camera for the site's own pages (`camera=(self)`), which its check-in desk scanner needs; `camera=()` stopped it from ever starting. No other site changes. txasm regenerates its `_headers` file.
+
 ## 1.3.0
 
 ### Minor Changes
