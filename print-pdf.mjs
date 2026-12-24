@@ -3,7 +3,8 @@
  *
  * - quickPdf: the REST quick action, for a page that is ready on load (the CV).
  * - pagedPdf: a full browser through @cloudflare/puppeteer (the site's own dependency), for a page laid out by Paged.js
- *   after load (the book): it waits for the fonts and Paged.js's completion mark before printing.
+ *   after load (the book): it opens the page at the site's own address, then waits for the fonts and Paged.js's
+ *   completion mark before printing.
  * Both check that what came back is a PDF, so a 200 that is not one never replaces one that is.
  */
 
@@ -125,9 +126,34 @@ export function withBase(html, origin) {
 }
 
 /**
- * A PDF of a Paged.js page through a full browser. `origin` becomes the page's <base>, since the page names its
- * scripts and fonts by path. Waits for the network, the fonts and Paged.js's completion mark, then prints with the
- * page's own @page size; the whole render is bounded by `timeoutMs`.
+ * Opens `html` in `page` at `url` without asking the site for it: the browser's request for that one address is answered
+ * with the markup, and every other request (scripts, fonts, pictures) goes to the network. `page.setContent` would leave
+ * the page on about:blank, an opaque origin: the site's own files are then cross-origin (a `crossorigin` script or a
+ * font with no Access-Control-Allow-Origin is refused) and Paged.js throws on a relative url() in the page's CSS.
+ * @param {any} page
+ * @param {string} url
+ * @param {string} html
+ * @param {number} timeout
+ */
+async function openAt(page, url, html, timeout) {
+  await page.setRequestInterception(true);
+  let served = false;
+  page.on("request", (/** @type {any} */ request) => {
+    if (!served && request.isNavigationRequest() && request.url() === url) {
+      served = true;
+      return request.respond({ status: 200, contentType: "text/html; charset=utf-8", body: html });
+    }
+    return request.continue();
+  });
+  await page.goto(url, { waitUntil: "networkidle0", timeout });
+}
+
+/**
+ * A PDF of a Paged.js page through a full browser. The page is opened at `origin`'s root (and takes it as its <base>),
+ * since it names its scripts and fonts by path and they must be the site's own files, not another origin's. The markup
+ * is handed to the browser, never fetched, so it needs no route and no sign-in, and the site's page headers (its CSP
+ * among them) do not apply to it; the browser carries no cookie. Waits for the network, the fonts and Paged.js's
+ * completion mark, then prints with the page's own @page size; the whole render is bounded by `timeoutMs`.
  * @param {{ launch(binding: never): Promise<any> }} puppeteer the site's `@cloudflare/puppeteer` default export
  * @param {unknown} browserBinding env.BROWSER
  * @param {string} html
@@ -147,12 +173,13 @@ export async function pagedPdf(
     pdfOptions = {},
   },
 ) {
+  const based = withBase(html, origin);
+  const address = `${new URL(origin).origin}/`;
   const browser = await puppeteer.launch(/** @type {never} */ (browserBinding));
   try {
-    const based = withBase(html, origin);
     const render = async () => {
       const page = await browser.newPage();
-      await page.setContent(based, { waitUntil: "networkidle0", timeout: loadTimeoutMs });
+      await openAt(page, address, based, loadTimeoutMs);
       // The real fonts before layout, so Paged.js never paginates against a fallback face.
       await page.evaluate("document.fonts.ready");
       await page.waitForFunction(

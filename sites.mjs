@@ -403,7 +403,15 @@ export const txasm = {
   id: "txasm",
   origin: "https://txasm.org",
   aliases: ["https://www.txasm.org"],
-  headers: { "Referrer-Policy": signInReferrer },
+  headers: {
+    "Referrer-Policy": signInReferrer,
+    // Every page, not the desk's path: a client-side navigation keeps the header of the document it started on.
+    "Permissions-Policy": {
+      value: /* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "camera"),
+      reason:
+        "The check-in desk scans a ticket's code with the camera (app/components/code-scanner.tsx); passkey sign-in calls navigator.credentials.get.",
+    },
+  },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beacon("app/lib/security-headers.ts"),
     passkey,
