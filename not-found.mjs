@@ -21,7 +21,7 @@
 
 import { redirectResponse } from "./http.mjs";
 import { DAILY_MINUTES } from "./cron.mjs";
-import { isDatabaseDown, logEvent } from "./log.mjs";
+import { logEvent } from "./log.mjs";
 
 /**
  * One missing path in the report: "" as a referrer host is no referrer.
@@ -180,13 +180,7 @@ export function countNotFound(db, request, response, ctx) {
           request.headers.get("referer"),
         ),
       )
-      .catch((error) =>
-        logEvent(
-          "not_found_count_failed",
-          { error },
-          { level: isDatabaseDown(error) ? "warn" : "error" },
-        ),
-      )
+      .catch((error) => logEvent("not_found_count_failed", { error }, { level: "error" }))
       .finally(() => {
         pending--;
       }),
