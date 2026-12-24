@@ -6,6 +6,7 @@ import {
   databaseDownStatus,
   handleServerError,
   logEvent,
+  reportErrorLines,
   routeNamer,
   scrubFields,
   scrubText,
@@ -75,15 +76,20 @@ test("an error line for a database down for a moment is a warning, whoever write
   console.warn = () => {
     out.warn++;
   };
+  const reported = [];
+  reportErrorLines((event) => reported.push(event));
   try {
     const lost = new Error("Failed query: select 1", {
       cause: new Error("D1_ERROR: Network connection lost"),
     });
     logEvent("book_chapters_failed", { error: lost }, { level: "error" });
     assert.deepEqual(out, { error: 0, warn: 1 });
+    assert.deepEqual(reported, []);
     logEvent("book_chapters_failed", { error: new Error("no such table: x") }, { level: "error" });
+    assert.deepEqual(reported, ["book_chapters_failed"]);
     assert.deepEqual(out, { error: 1, warn: 1 });
   } finally {
+    reportErrorLines(() => {});
     Object.assign(console, { error, warn });
   }
 });
