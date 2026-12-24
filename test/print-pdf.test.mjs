@@ -30,7 +30,8 @@ test("pagedPdf opens the page at the site's own address and answers only that re
       assert.equal(event, "request");
       onRequest = handler;
     },
-    goto: async (url) => {
+    goto: async (url, options) => {
+      calls.push(["goto", url, options.waitUntil]);
       await onRequest(request(url, true));
       await onRequest(request("https://example.com/pagedjs/p.js", false));
       await onRequest(request(url, true));
@@ -47,13 +48,15 @@ test("pagedPdf opens the page at the site's own address and answers only that re
     calls.map(([name, value]) => [name, value]),
     [
       ["intercept", true],
+      ["goto", "https://example.com/"],
       ["respond", "https://example.com/"],
       ["continue", "https://example.com/pagedjs/p.js"],
       // Only the first navigation is the page: a later one goes to the site.
       ["continue", "https://example.com/"],
     ],
   );
-  const { contentType, body } = calls[1][2];
+  assert.equal(calls[1][2], "networkidle0");
+  const { contentType, body } = calls[2][2];
   assert.equal(contentType, "text/html; charset=utf-8");
   assert.equal(body, withBase("<html><head></head><body>x</body></html>", "https://example.com"));
 });
