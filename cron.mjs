@@ -170,12 +170,7 @@ function recorder(db) {
         .bind(...values)
         .run();
     } catch (error) {
-      // D1 down for a moment is a warning; a database that stays down still fails the cron and database checks.
-      logEvent(
-        "cron_run_write_failed",
-        { name: values[0], error },
-        { level: isDatabaseDown(error) ? "warn" : "error" },
-      );
+      logEvent("cron_run_write_failed", { name: values[0], error }, { level: "error" });
     }
   };
 }
@@ -270,13 +265,7 @@ async function runOne(
     };
   } catch (error) {
     const at = now();
-    // Read from the error and its causes: the stored text below has lost them. Recorded failed either way; only the level differs.
-    const down = isDatabaseDown(error);
-    logEvent(
-      "cron_job_failed",
-      { name, ms: at - started, error },
-      { level: down ? "warn" : "error" },
-    );
+    logEvent("cron_job_failed", { name, ms: at - started, error }, { level: "error" });
     const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     const stored = scrubText(text).slice(0, CRON_ERROR_MAX);
     await write(FAILED, name, every, at, stored);
@@ -286,6 +275,8 @@ async function runOne(
       await work.catch(() => undefined);
       logEvent("cron_job_overran", { name, ms: now() - started }, { level: "error" });
     }
+    // down: read from the error and its causes here, as the stored text has lost them.
+    const down = isDatabaseDown(error);
     return { job: name, status: "failed", ms: at - started, error: stored, down };
   }
 }

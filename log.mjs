@@ -163,6 +163,8 @@ export function errorMessage(error) {
 /**
  * Writes one JSON line, `{ event, ...fields }` scrubbed, to the console (`console.error` for `level: "error"`,
  * `console.warn` for "warn", else `console.log`). An error line is also a Sentry report once ./sentry is loaded.
+ * An error line whose `error` is D1 or R2 down for a moment (isDatabaseDown) is written as a warning instead: the
+ * health check, not Sentry, watches for a database that stays down.
  * @param {string} event
  * @param {Record<string, unknown>} [fields]
  * @param {ScrubOptions & { level?: "log" | "warn" | "error", report?: boolean }} [options]
@@ -175,10 +177,10 @@ export function logEvent(
   const { event: _ignored, ...rest } = fields;
   const scrubbed = scrubFields(rest, scrub);
   const line = JSON.stringify({ event, ...scrubbed });
-  if (level === "error") {
+  if (level === "error" && !isDatabaseDown(rest.error)) {
     console.error(line);
     if (reported) report(event, rest.error, scrubbed);
-  } else if (level === "warn") console.warn(line);
+  } else if (level !== "log") console.warn(line);
   else console.log(line);
 }
 
@@ -241,13 +243,12 @@ export function serverErrorHandler({ tokenPath = PREVIEW_TOKEN } = {}) {
         tokenPath,
       });
     }
-    // D1 or R2 down for a moment is a warning, not a site error; the request answers 503 (databaseDownStatus).
-    const down = isDatabaseDown(cause ?? error);
-    if (down) UNAVAILABLE_REQUESTS.add(request);
+    // D1 or R2 down for a moment answers 503 (databaseDownStatus).
+    if (isDatabaseDown(cause ?? error)) UNAVAILABLE_REQUESTS.add(request);
     logEvent(
       "server_error",
       { ...requestFields(request, { tokenPath }), error: cause ?? error },
-      { level: down ? "warn" : "error", tokenPath },
+      { level: "error", tokenPath },
     );
   };
 }

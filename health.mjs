@@ -464,7 +464,7 @@ export const DATABASE_DOWN_STATUS_TEXT = "Database unavailable";
  */
 export function databaseDown(error) {
   if (!isDatabaseDown(error)) return error;
-  logEvent("database_down", { error }, { level: "error" });
+  logEvent("database_down", { error }, { level: "warn" });
   return new Response(null, {
     status: 503,
     statusText: DATABASE_DOWN_STATUS_TEXT,

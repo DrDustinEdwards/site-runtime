@@ -42,7 +42,6 @@ import {
 import { clientIp, isWrite, textResponse } from "./http.mjs";
 import {
   DATABASE_DOWN_RETRY_AFTER,
-  errorMessage,
   isDatabaseDown,
   logEvent,
   scrubFields,
@@ -309,13 +308,9 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
     try {
       response = await gateway(request, env, ctx);
     } catch (error) {
-      // D1 or R2 down for a moment is a warning and a 503 the reader or crawler retries (log.mjs databaseDownStatus), not a 500.
+      // D1 or R2 down for a moment is a 503 the reader or crawler retries (log.mjs databaseDownStatus), not a 500.
       const down = isDatabaseDown(error);
-      logEvent(
-        "gateway_error",
-        { path, error: errorMessage(error) },
-        { level: down ? "warn" : "error", tokenPath },
-      );
+      logEvent("gateway_error", { path, error }, { level: "error", tokenPath });
       const answer = secure(
         textResponse("Something went wrong on our side. Please try again.", down ? 503 : 500),
         request,

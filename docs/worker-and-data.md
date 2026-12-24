@@ -399,7 +399,8 @@ A thrown Response reaches the error boundary intact on the client too, where Cap
 and says the site's data is briefly unavailable instead of "Something went wrong". For every loader at once,
 `databaseDownStatus(request, status, headers)` (`./log`) gives the request handler's answer 503 with `Retry-After` and
 `no-store` when `handleServerError` saw that request's route fail on a database-down error; any other failure keeps its
-status. `./worker`'s render applies it to every answer, a page, a `.data` request and a resource route (whose error
+status. An error line whose `error` is one of these (`logEvent`, `./log`) is written as a warning, so it is not a
+Sentry report; a database that stays down fails the health check. `./worker`'s render applies it to every answer, a page, a `.data` request and a resource route (whose error
 React Router turns into a plain 500 with no hook after it), so a site on `siteWorker` writes nothing; a site with its
 own Worker sets it where it calls React Router's request handler:
 `new Response(page.body, { status: databaseDownStatus(request, page.status, page.headers), headers: page.headers })`.
