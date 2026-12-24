@@ -30,6 +30,7 @@
 
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
 import { beacon, beaconManual, beaconPinned, pinnedNotStrict } from "./sites-beacon.mjs";
+import { deskCamera, passkey } from "./sites-passkey.mjs";
 import {
   beaconNotStrict,
   bswNotStrict,
@@ -71,7 +72,6 @@ import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } fro
 
 export { PASSKEY_OVERRIDES, permissionsAllowingSelf };
 
-const passkey = { value: true, reason: "The family sign-in offers a passkey (./sign-in)." };
 const STRICT_ORIGIN = "strict-origin-when-cross-origin";
 
 // A no-JS form post under no-referrer sends `Origin: null`, which React Router and Better Auth refuse with a 400.
@@ -403,15 +403,7 @@ export const txasm = {
   id: "txasm",
   origin: "https://txasm.org",
   aliases: ["https://www.txasm.org"],
-  headers: {
-    "Referrer-Policy": signInReferrer,
-    // Every page, not the desk's path: a client-side navigation keeps the header of the document it started on.
-    "Permissions-Policy": {
-      value: /* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "camera"),
-      reason:
-        "The check-in desk scans a ticket's code with the camera (app/components/code-scanner.tsx); passkey sign-in calls navigator.credentials.get.",
-    },
-  },
+  headers: { "Referrer-Policy": signInReferrer, "Permissions-Policy": deskCamera },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beacon("app/lib/security-headers.ts"),
     passkey,
