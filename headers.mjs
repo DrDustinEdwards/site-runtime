@@ -27,10 +27,14 @@ export const OWASP_SKIPPED = /* @__PURE__ */ Object.freeze({
 
 /**
  * Permissions-Policy features OSHP lists that a browser answers with a console warning ("Unrecognized feature"). Chromium
- * ships `web-share` on some platforms only, so every page load on the others warned. Leaving one out costs nothing: an
- * unknown feature is not restricted anyway, and `web-share` already defaults to the page's own origin where it exists.
+ * ships `web-share` on some platforms only, so every page load on the others warned. `interest-cohort` opted out of FLoC,
+ * which Chrome removed (https://developer.chrome.com/blog/floc). Leaving one out costs nothing: an unknown feature is not
+ * restricted anyway, and `web-share` already defaults to the page's own origin where it exists.
  */
-export const PERMISSIONS_POLICY_UNRECOGNIZED = /* @__PURE__ */ Object.freeze(["web-share"]);
+export const PERMISSIONS_POLICY_UNRECOGNIZED = /* @__PURE__ */ Object.freeze([
+  "web-share",
+  "interest-cohort",
+]);
 
 /** A Permissions-Policy value without the features in PERMISSIONS_POLICY_UNRECOGNIZED. @param {string} value */
 function withoutUnrecognized(value) {

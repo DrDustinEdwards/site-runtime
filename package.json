@@ -31,6 +31,7 @@
     "check-security-txt.mjs",
     "sites.mjs",
     "sites-beacon.mjs",
+    "sites-passkey.mjs",
     "sites-optins.mjs",
     "sites-values.mjs",
     "sites-deviations.mjs",

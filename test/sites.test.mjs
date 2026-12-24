@@ -76,6 +76,12 @@ test("an undeclared deviation fails: an opt-in another site declared, or a gap l
   );
   assert.equal(values.siteForOrigin("https://txasm.org/path")?.id, "txasm");
   assert.equal(values.siteForOrigin("https://www.txasm.org/")?.id, "txasm");
+  // The check-in desk scanner needs the camera; passkey sign-in needs credentials.get.
+  const policy = values.siteForOrigin("https://txasm.org").headers["Permissions-Policy"];
+  assert.match(
+    String(policy?.value ?? policy),
+    /publickey-credentials-get=\(self\), camera=\(self\)/,
+  );
   assert.equal(values.siteForOrigin("https://example.com"), undefined);
   // @ts-expect-error an id is refused: the Worker imports its entry, so the registry stays out of its bundle
   assert.throws(() => buildSecurityHeaders({ site: "bsw" }), /not its id/);
