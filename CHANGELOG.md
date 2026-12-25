@@ -1,5 +1,12 @@
 # @dustinedwards/site-runtime
 
+## 1.4.0
+
+### Minor Changes
+
+- `defineImages`'s `serve` and `respond` take `sizes`, an R2 bucket to keep each finished size in (under `sizes/`), read before any transform. The edge cache is per data center and forgets, so every size was transformed and billed again each month; foxing.app used up the account's 5,000 free transforms (error 9422) and its covers fell back to the full originals. A site that passes no `sizes` behaves as before.
+- `MODEL_IDS.deep` is now `claude-opus-5-6` (was `claude-opus-5-5`), at the same prices. `MODELS` and `PRICES` gain its row, checked against Anthropic's pricing, deprecations and prompt-caching pages on 2026-12-25. `thinking: { type: "disabled" }` is a 400 on this model, and it needs 30-day data retention: an organization on zero data retention gets a 400.
+
 ## 1.3.2
 
 ### Patch Changes
