@@ -391,7 +391,8 @@ export function defineImages({
         key = null;
       }
     }
-    if (!key) return guarded(textResponse("Not found", 404));
+    // A kept size is no original: read as one, it would be transformed again, and billed.
+    if (!key || (sizes && key.startsWith("sizes/"))) return guarded(textResponse("Not found", 404));
     const object = await retryR2Read(() => read(key));
     const policy =
       object && typeof cacheControl === "function"

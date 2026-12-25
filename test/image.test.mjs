@@ -595,6 +595,10 @@ test("a kept size answers after the edge cache is gone, with no transform, until
   assert.equal(again.headers.get("x-content-type-options"), "nosniff");
   assert.equal(seen.length, 1);
 
+  // A kept size is never read as an original.
+  const read = () => assert.fail("a kept size is not an original");
+  assert.equal((await get("sizes/media/a.jpg.webp?w=640", { read })).status, 404);
+
   await get("a.jpg.avif?w=640");
   await get("a.jpg.webp?w=1280");
   await get("a.jpg.webp?w=640", { read: async () => object("image/jpeg", undefined, '"e2"') });
