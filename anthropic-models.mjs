@@ -17,7 +17,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * The models the family calls, as platform.claude.com/docs/en/about-claude/model-deprecations listed them on
- * 2026-11-13 (claude-sonnet-5-6 added 2026-12-22). `retires` is a set retirement date; `notBefore` is the page's "not sooner than" floor for an active
+ * 2026-11-13 (claude-sonnet-5-6 added 2026-12-22, claude-opus-5-6 2026-12-25). `retires` is a set retirement date; `notBefore` is the page's "not sooner than" floor for an active
  * model (not a date it stops). `cacheMin` is the minimum cacheable prompt in tokens. Refresh from the page; never type
  * a date from memory.
  * @param {string | null} notBefore
@@ -32,6 +32,7 @@ export const MODELS = /* @__PURE__ */ Object.freeze({
   "claude-sonnet-5-6": /* @__PURE__ */ active("2027-12-21", 512),
   "claude-sonnet-5-5": /* @__PURE__ */ active("2027-09-28", 512),
   "claude-sonnet-5": /* @__PURE__ */ active("2027-06-30", 1024),
+  "claude-opus-5-6": /* @__PURE__ */ active("2027-12-21", 512),
   "claude-opus-5-5": /* @__PURE__ */ active("2027-09-22", 512),
   "claude-opus-4-8": /* @__PURE__ */ active("2027-05-28", 1024),
   "claude-haiku-5-5": /* @__PURE__ */ active("2027-10-07", 512),
@@ -49,7 +50,7 @@ export const MODELS = /* @__PURE__ */ Object.freeze({
 export const MODEL_IDS = /* @__PURE__ */ Object.freeze({
   fast: "claude-haiku-5-5",
   standard: "claude-sonnet-5-6",
-  deep: "claude-opus-5-5",
+  deep: "claude-opus-5-6",
 });
 
 /** The deprecations page as Markdown, which the daily check reads (`parseDeprecations`). */
