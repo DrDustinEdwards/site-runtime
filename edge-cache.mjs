@@ -264,11 +264,21 @@ export async function stampValidator(response) {
 /**
  * The request the gateway sends the Renderer: a HEAD goes as a GET, so what the cache stores is always the whole page.
  * `forReader` then sends a HEAD reader the headers only.
+ *
+ * `Cloudflare-Workers-Version-Key` is left behind. Workers Cache puts that header's value in its key, and a zone
+ * that pins each visitor to a Worker version sets it to the visitor's address, so with it every visitor had a
+ * private copy of every page. The gateway has already been routed by it; the deployed version is in the key anyway.
  * @param {Request} request
  */
 export function forRenderer(request) {
-  return request.method === "HEAD" ? new Request(request, { method: "GET" }) : request;
+  const head = request.method === "HEAD";
+  if (!head && !request.headers.has(VERSION_KEY_HEADER)) return request;
+  const sent = new Request(request, head ? { method: "GET" } : undefined);
+  sent.headers.delete(VERSION_KEY_HEADER);
+  return sent;
 }
+
+const VERSION_KEY_HEADER = "Cloudflare-Workers-Version-Key";
 
 /**
  * Run in the gateway on what the Renderer returns: a stored page answered to a request that carries a cookie is told
