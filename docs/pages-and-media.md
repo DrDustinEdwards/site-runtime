@@ -143,7 +143,7 @@ The edge cache is per data center and forgets, so without more a size is transfo
 Pass `sizes`, an R2 bucket (`sizes: env.MEDIA`), and each finished size is kept in it under `sizes/` and read back before
 any transform, so one size of one file is transformed once. The key holds the original's etag and the quality; a size of
 replaced bytes is never read again and stays until it is deleted, and any size may be deleted, since the route makes it again.
-Keep `sizes/` out of the site's backup, and out of any bucket a public address serves whole.
+The route must not read originals from `sizes/` (`within`, or the site's own `read`). Keep `sizes/` out of the site's backup, and out of any bucket a public address serves whole.
 
 A browser holding a size under `immutable` keeps it for a year, so the page's URL must change too. A `StoredImage`'s
 `version` (the media row's `sha256`, or its updated time) goes into every size URL as `v=` (`imageVersion` gives the

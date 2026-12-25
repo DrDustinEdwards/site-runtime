@@ -625,6 +625,20 @@ test("a size store that fails costs a transform, never the picture, and a failed
     reread: async () => object(),
   });
   assert.equal(await fallback.text(), "original");
+
+  // A body that breaks off part way is a failed transform too.
+  const broken = new ReadableStream({ pull: (c) => c.error(new Error("planted broken body")) });
+  const cut = await images.respond(at(), {
+    object: object(),
+    images: {
+      input: () => ({
+        transform: () => ({ output: async () => ({ response: () => new Response(broken) }) }),
+      }),
+    },
+    sizes,
+    reread: async () => object(),
+  });
+  assert.equal(await cut.text(), "original");
   assert.equal(sizes.held.size, 0);
 });
 

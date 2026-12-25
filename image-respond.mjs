@@ -158,10 +158,14 @@ export async function respondImage(
     ? { width, height: cropHeight(width, ratio), fit: "cover", gravity: fp ?? "auto" }
     : { width, fit: "scale-down" };
   let response;
+  /** @type {ArrayBuffer | undefined} */
+  let bytes;
   try {
     const output = { format: `image/${format}`, quality, ...(still ? { anim: false } : {}) };
     const result = await images.input(object.body).transform(transform).output(output);
     response = result.response();
+    // R2 takes only a body of known length; read here, so a body that breaks off is a failed transform.
+    if (sizes) bytes = await response.arrayBuffer();
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -198,7 +202,7 @@ export async function respondImage(
   const headers = new Headers(response.headers);
   // Over the AVIF limit the binding writes WebP: answer with the WebP's own URL, permanent and cached.
   if (format === "avif" && mediaType(headers.get("content-type")) === IMAGE_FORMATS.webp) {
-    await response.body?.cancel();
+    if (!bytes) await response.body?.cancel();
     const twin = new URL(request.url);
     if (suffix) twin.pathname = twin.pathname.replace(/\.avif$/i, ".webp");
     else twin.searchParams.delete("f");
@@ -214,9 +218,7 @@ export async function respondImage(
     if (cache) await cache.put(cacheKey, moved.clone());
     return moved;
   }
-  if (!sizes) return finished(response.body, headers);
-  // R2 takes only a body of known length.
-  const bytes = await response.arrayBuffer();
+  if (!sizes || !bytes) return finished(response.body, headers);
   await sizes
     .put(sizeKey, bytes, { httpMetadata: { contentType: `image/${format}` } })
     .catch(storeFailed);
