@@ -167,6 +167,13 @@ export const PRICES = /* @__PURE__ */ Object.freeze({
     cacheWrite1h: 4,
     cacheRead: 0.2,
   }),
+  "claude-opus-5-6": /* @__PURE__ */ Object.freeze({
+    input: 4,
+    output: 20,
+    cacheWrite: 5,
+    cacheWrite1h: 8,
+    cacheRead: 0.2,
+  }),
   "claude-opus-5-5": /* @__PURE__ */ Object.freeze({
     input: 4,
     output: 20,

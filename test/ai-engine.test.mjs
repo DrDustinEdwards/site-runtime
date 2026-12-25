@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MODELS, messages } from "../anthropic.mjs";
+import { MODEL_IDS, MODELS, messages } from "../anthropic.mjs";
 import { PRICES, costMicros, engineFor, normalizeSettings, priceOf, runAi } from "../ai-engine.mjs";
 
 const started = { ok: true, outcome: "started", sessionUrl: "https://claude.ai/code/session_x" };
@@ -103,6 +103,11 @@ test("PLANT: a reached API cap closes the API; api uses the routine, auto stops 
     ...jobs(started),
   });
   assert.equal(expired.engine, "subscription");
+});
+
+test("every role's model is in MODELS and active", () => {
+  for (const [role, id] of Object.entries(MODEL_IDS))
+    assert.equal(MODELS[id]?.state, "active", `${role}: ${id}`);
 });
 
 test("PLANT: every active model has a price, found with or without its snapshot date", () => {
