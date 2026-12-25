@@ -553,6 +553,99 @@ test("a size cached under one Cache-Control never answers under another (the sit
   assert.equal(res.headers.get("cache-control"), "public, max-age=31536000, immutable");
 });
 
+/** An R2 bucket stand-in for finished sizes. */
+function sizeStore() {
+  const held = new Map();
+  return {
+    held,
+    get: async (/** @type {string} */ key) =>
+      held.has(key) ? { body: new Response(held.get(key).value).body } : null,
+    put: async (
+      /** @type {string} */ key,
+      /** @type {ArrayBuffer} */ value,
+      /** @type {object} */ options,
+    ) => held.set(key, { value, options }),
+  };
+}
+
+test("a kept size answers after the edge cache is gone, with no transform, until the file or its size changes", async () => {
+  const sizes = sizeStore();
+  const seen = [];
+  const get = (query, options = {}) =>
+    images.serve(new Request(`https://example.com/media/${query}`), {
+      read: async () => object(),
+      images: binding(seen),
+      sizes,
+      ...options,
+    });
+  const first = await get("a.jpg.webp?w=640");
+  assert.equal(await first.text(), "small");
+  assert.equal(sizes.held.size, 1);
+  const [[key, { options }]] = sizes.held;
+  assert.match(key, /^sizes\/media\/a\.jpg\?w=640&/);
+  assert.deepEqual(options, { httpMetadata: { contentType: "image/webp" } });
+
+  // The same picture from a page's versioned link, under another policy, with the allowance spent.
+  const spent = { input: () => assert.fail("a kept size is never transformed again") };
+  const again = await get("a.jpg.webp?w=640&v=abc123", { images: spent, cacheControl: "no-cache" });
+  assert.equal(await again.text(), "small");
+  assert.equal(again.headers.get("content-type"), "image/webp");
+  assert.equal(again.headers.get("cache-control"), "no-cache");
+  assert.equal(again.headers.get("x-image"), "w=640 webp");
+  assert.equal(again.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(seen.length, 1);
+
+  // A kept size is never read as an original.
+  const read = () => assert.fail("a kept size is not an original");
+  assert.equal((await get("sizes/media/a.jpg.webp?w=640", { read })).status, 404);
+
+  await get("a.jpg.avif?w=640");
+  await get("a.jpg.webp?w=1280");
+  await get("a.jpg.webp?w=640", { read: async () => object("image/jpeg", undefined, '"e2"') });
+  assert.equal(seen.length, 4);
+  assert.equal(sizes.held.size, 4);
+});
+
+test("a size store that fails costs a transform, never the picture, and a failed transform is never kept", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const down = async () => {
+    throw new Error("planted store failure");
+  };
+  const at = () => new Request("https://example.com/media/a.jpg.webp?w=640");
+  const res = await images.respond(at(), {
+    object: object(),
+    images: binding([]),
+    sizes: { get: down, put: down },
+  });
+  assert.equal(await res.text(), "small");
+  assert.equal(logged.mock.callCount(), 2);
+  assert.match(logged.mock.calls[0].arguments[0], /image-size-store-failed/);
+
+  const sizes = sizeStore();
+  const fallback = await images.respond(at(), {
+    object: object(),
+    images: { input: () => assert.fail("planted transform failure") },
+    sizes,
+    reread: async () => object(),
+  });
+  assert.equal(await fallback.text(), "original");
+
+  // A body that breaks off part way is a failed transform too.
+  const broken = new ReadableStream({ pull: (c) => c.error(new Error("planted broken body")) });
+  const cut = await images.respond(at(), {
+    object: object(),
+    images: {
+      input: () => ({
+        transform: () => ({ output: async () => ({ response: () => new Response(broken) }) }),
+      }),
+    },
+    sizes,
+    reread: async () => object(),
+  });
+  assert.equal(await cut.text(), "original");
+  assert.equal(sizes.held.size, 0);
+});
+
 test("mediaKey refuses a path that climbs out, an empty segment or a key outside `within`", async () => {
   const { mediaKey } = await import("../image.mjs");
   assert.equal(mediaKey("uploads/a/photo.jpg", "uploads/"), "uploads/a/photo.jpg");

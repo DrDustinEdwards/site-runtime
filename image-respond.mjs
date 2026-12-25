@@ -14,7 +14,7 @@ import {
 } from "./image-core.mjs";
 import { errorMessage } from "./log.mjs";
 
-/** @import { ImagesLike, R2ObjectLike } from "./image.mjs" */
+/** @import { ImagesLike, R2ObjectLike, SizeStore } from "./image.mjs" */
 
 const VERSION = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -48,15 +48,15 @@ function original(request, object, cacheControl) {
 }
 
 /**
- * The route: the original for a bare request, or one transformed size for `?w=`. It never writes to the bucket.
+ * The route: the original for a bare request, or one transformed size for `?w=`, kept in `sizes` when the site gives it.
  * @param {{ widths: Set<number>, ratios: Set<string>, formats: Set<string>, quality: number }} closed the site's closed sets
  * @param {Request} request
- * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
+ * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
  */
 export async function respondImage(
   { widths, ratios, formats, quality },
   request,
-  { object, images, cache, cacheControl = "public, max-age=31536000, immutable", reread },
+  { object, images, cache, sizes, cacheControl = "public, max-age=31536000, immutable", reread },
 ) {
   const query = new URL(request.url).searchParams;
   const requested = query.get("w");
@@ -111,12 +111,41 @@ export async function respondImage(
   }
   keyUrl.searchParams.set("__q", String(quality));
   keyUrl.searchParams.set("__v", object.httpEtag);
+  // The kept size is the same bytes under any Cache-Control, so its key is taken before that goes in.
+  const sizeKey = `sizes${keyUrl.pathname}${keyUrl.search}`;
   // The Cache-Control goes in too: a size stored under one policy must not answer under another.
   keyUrl.searchParams.set("__cc", cacheControl);
   const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
   const hit = cache ? await cache.match(cacheKey) : undefined;
   // A cached Response has immutable headers.
   if (hit) return new Response(hit.body, hit);
+
+  /** @param {BodyInit | null} body @param {Headers} headers */
+  const finished = async (body, headers) => {
+    for (const [name, value] of Object.entries(UPLOAD_HEADERS)) headers.set(name, value);
+    headers.set("cross-origin-resource-policy", "cross-origin");
+    headers.set("cache-control", cacheControl);
+    headers.set(
+      "x-image",
+      `w=${width}${ratio ? ` r=${ratio}` : ""}${still ? " still" : ""} ${format}`,
+    );
+    const out = new Response(body, { headers });
+    if (cache) await cache.put(cacheKey, out.clone());
+    return out;
+  };
+  // A store that fails costs a transform, never the picture.
+  const storeFailed = (/** @type {unknown} */ error) => {
+    console.error(
+      JSON.stringify({
+        alert: "image-size-store-failed",
+        key: sizeKey,
+        detail: errorMessage(error),
+      }),
+    );
+    return null;
+  };
+  const kept = sizes ? await sizes.get(sizeKey).catch(storeFailed) : null;
+  if (kept) return finished(kept.body, new Headers({ "content-type": `image/${format}` }));
 
   if (!images) {
     // The binding is in an untracked wrangler.jsonc, so a checkout can lack it; a header says so.
@@ -129,10 +158,14 @@ export async function respondImage(
     ? { width, height: cropHeight(width, ratio), fit: "cover", gravity: fp ?? "auto" }
     : { width, fit: "scale-down" };
   let response;
+  /** @type {ArrayBuffer | undefined} */
+  let bytes;
   try {
     const output = { format: `image/${format}`, quality, ...(still ? { anim: false } : {}) };
     const result = await images.input(object.body).transform(transform).output(output);
     response = result.response();
+    // R2 takes only a body of known length; read here, so a body that breaks off is a failed transform.
+    if (sizes) bytes = await response.arrayBuffer();
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -167,11 +200,9 @@ export async function respondImage(
     return new Response(again.body, { headers });
   }
   const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(UPLOAD_HEADERS)) headers.set(name, value);
-  headers.set("cross-origin-resource-policy", "cross-origin");
   // Over the AVIF limit the binding writes WebP: answer with the WebP's own URL, permanent and cached.
   if (format === "avif" && mediaType(headers.get("content-type")) === IMAGE_FORMATS.webp) {
-    await response.body?.cancel();
+    if (!bytes) await response.body?.cancel();
     const twin = new URL(request.url);
     if (suffix) twin.pathname = twin.pathname.replace(/\.avif$/i, ".webp");
     else twin.searchParams.delete("f");
@@ -187,12 +218,9 @@ export async function respondImage(
     if (cache) await cache.put(cacheKey, moved.clone());
     return moved;
   }
-  headers.set("cache-control", cacheControl);
-  headers.set(
-    "x-image",
-    `w=${width}${ratio ? ` r=${ratio}` : ""}${still ? " still" : ""} ${format}`,
-  );
-  const out = new Response(response.body, { headers });
-  if (cache) await cache.put(cacheKey, out.clone());
-  return out;
+  if (!sizes || !bytes) return finished(response.body, headers);
+  await sizes
+    .put(sizeKey, bytes, { httpMetadata: { contentType: `image/${format}` } })
+    .catch(storeFailed);
+  return finished(bytes, headers);
 }

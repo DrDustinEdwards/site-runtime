@@ -139,6 +139,12 @@ object's `focus` custom metadata), and the route refuses one that is not the fil
 URL rather than a stale crop. The edge cache key also carries the original's etag, so a file replaced under the same key (site-api's `PUT
 /media/:id/file`) is a new key for every size and nothing cached from the old bytes is served again.
 
+The edge cache is per data center and forgets, so without more a size is transformed, and billed, again each month.
+Pass `sizes`, an R2 bucket (`sizes: env.MEDIA`), and each finished size is kept in it under `sizes/` and read back before
+any transform, so one size of one file is transformed once. The key holds the original's etag and the quality; a size of
+replaced bytes is never read again and stays until it is deleted, and any size may be deleted, since the route makes it again.
+`serve` never reads an original from `sizes/`. Keep `sizes/` out of the site's backup, and out of any bucket a public address serves whole.
+
 A browser holding a size under `immutable` keeps it for a year, so the page's URL must change too. A `StoredImage`'s
 `version` (the media row's `sha256`, or its updated time) goes into every size URL as `v=` (`imageVersion` gives the
 form: a hash's first 12 characters, a time in base 36), so a replaced, turned or cropped file is a new URL everywhere

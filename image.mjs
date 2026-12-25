@@ -80,6 +80,7 @@ export { imagePreload, pictureHtml, pictureProps } from "./image-markup.mjs";
 /**
  * @typedef {{ body: ReadableStream, httpEtag: string, httpMetadata?: { contentType?: string }, customMetadata?: Record<string, string>, writeHttpMetadata(headers: Headers): void }} R2ObjectLike
  * @typedef {{ output(options: { format: string, quality?: number, anim?: boolean }): Promise<{ response(): Response }> }} ImagesOutput
+ * @typedef {{ get(key: string): Promise<{ body: ReadableStream } | null>, put(key: string, value: ArrayBuffer, options: { httpMetadata: { contentType: string } }): Promise<unknown> }} SizeStore Where finished sizes are kept, under `sizes/`: an R2 bucket fits.
  * @typedef {{ input(stream: ReadableStream): ImagesOutput & { transform(options: object): ImagesOutput } }} ImagesLike
  */
 
@@ -349,9 +350,9 @@ export function defineImages({
   }
 
   /**
-   * The route: the original for a bare request, or one transformed size for `?w=`. Never writes to the bucket.
+   * The route: the original for a bare request, or one transformed size for `?w=`, kept in `sizes` when the site gives it.
    * @param {Request} request
-   * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
+   * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
    */
   function respond(request, options) {
     return respondImage({ widths, ratios, formats, quality }, request, options);
@@ -361,7 +362,7 @@ export function defineImages({
    * The /media route around `respond`: method gate, key from the path, file read, cache policy; every answer, refusals
    * too, carries UPLOAD_HEADERS so no file runs script.
    * @param {Request} request
-   * @param {{ read: (key: string) => Promise<R2ObjectLike | null>, images?: ImagesLike, cache?: Cache, prefix?: string, keyPrefix?: string, within?: string, cacheControl?: string | ((file: { request: Request, url: URL, key: string, object: R2ObjectLike }) => string | undefined | Promise<string | undefined>) }} options
+   * @param {{ read: (key: string) => Promise<R2ObjectLike | null>, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, prefix?: string, keyPrefix?: string, within?: string, cacheControl?: string | ((file: { request: Request, url: URL, key: string, object: R2ObjectLike }) => string | undefined | Promise<string | undefined>) }} options
    */
   async function serve(
     request,
@@ -369,6 +370,7 @@ export function defineImages({
       read,
       images,
       cache,
+      sizes,
       prefix = "/media/",
       keyPrefix = "",
       within = "",
@@ -389,7 +391,8 @@ export function defineImages({
         key = null;
       }
     }
-    if (!key) return guarded(textResponse("Not found", 404));
+    // A kept size is no original: read as one, it would be transformed again, and billed.
+    if (!key || (sizes && key.startsWith("sizes/"))) return guarded(textResponse("Not found", 404));
     const object = await retryR2Read(() => read(key));
     const policy =
       object && typeof cacheControl === "function"
@@ -402,6 +405,7 @@ export function defineImages({
         object,
         images,
         cache,
+        ...(sizes ? { sizes } : {}),
         ...(policy ? { cacheControl: policy } : {}),
         reread: () => read(key),
       }),
