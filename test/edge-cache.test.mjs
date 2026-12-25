@@ -85,6 +85,19 @@ test("a HEAD never renders or stores a page: the Renderer gets a GET, the reader
   const get = new Request("https://example.com/");
   assert.equal(forRenderer(get), get);
 
+  // The version key a zone rule sets per visitor is part of the Workers Cache key: it must not reach the Renderer.
+  const pinned = new Request("https://example.com/history", {
+    headers: { "Cloudflare-Workers-Version-Key": "203.0.113.7", Accept: "text/html" },
+  });
+  const shared = forRenderer(pinned);
+  assert.equal(shared.headers.get("Cloudflare-Workers-Version-Key"), null);
+  assert.equal(shared.headers.get("Accept"), "text/html");
+  assert.equal(shared.method, "GET");
+  assert.equal(pinned.headers.get("Cloudflare-Workers-Version-Key"), "203.0.113.7");
+  const pinnedHead = forRenderer(new Request(pinned, { method: "HEAD" }));
+  assert.equal(pinnedHead.method, "GET");
+  assert.equal(pinnedHead.headers.get("Cloudflare-Workers-Version-Key"), null);
+
   const stored = settleCacheHeaders(
     new Response("<p>page</p>", { headers: publicPageHeaders() }),
     sent,
