@@ -14,7 +14,7 @@ import {
 } from "./image-core.mjs";
 import { errorMessage } from "./log.mjs";
 
-/** @import { ImagesLike, R2ObjectLike, SizeStore } from "./image.mjs" */
+/** @import { R2ObjectLike, RespondOptions } from "./image.mjs" */
 
 const VERSION = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -51,7 +51,7 @@ function original(request, object, cacheControl) {
  * The route: the original for a bare request, or one transformed size for `?w=`, kept in `sizes` when the site gives it.
  * @param {{ widths: Set<number>, ratios: Set<string>, formats: Set<string>, quality: number }} closed the site's closed sets
  * @param {Request} request
- * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
+ * @param {RespondOptions} options
  */
 export async function respondImage(
   { widths, ratios, formats, quality },

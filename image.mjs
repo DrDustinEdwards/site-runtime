@@ -81,6 +81,8 @@ export { imagePreload, pictureHtml, pictureProps } from "./image-markup.mjs";
  * @typedef {{ body: ReadableStream, httpEtag: string, httpMetadata?: { contentType?: string }, customMetadata?: Record<string, string>, writeHttpMetadata(headers: Headers): void }} R2ObjectLike
  * @typedef {{ output(options: { format: string, quality?: number, anim?: boolean }): Promise<{ response(): Response }> }} ImagesOutput
  * @typedef {{ get(key: string): Promise<{ body: ReadableStream } | null>, put(key: string, value: ArrayBuffer, options: { httpMetadata: { contentType: string } }): Promise<unknown> }} SizeStore Where finished sizes are kept, under `sizes/`: an R2 bucket fits.
+ * @typedef {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} RespondOptions
+ * @typedef {{ read: (key: string) => Promise<R2ObjectLike | null>, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, prefix?: string, keyPrefix?: string, within?: string, cacheControl?: string | ((file: { request: Request, url: URL, key: string, object: R2ObjectLike }) => string | undefined | Promise<string | undefined>) }} ServeOptions
  * @typedef {{ input(stream: ReadableStream): ImagesOutput & { transform(options: object): ImagesOutput } }} ImagesLike
  */
 
@@ -178,7 +180,7 @@ export function imageSizes({ layout, width }) {
  * - `respond`: The original for a bare request, one transformed size for `?w=` (a GIF's first frame for `still=1`); 400 for anything outside the closed sets, and for a still of anything but a GIF.
  * - `serve`: The /media route around `respond`: GET and HEAD only (405), the key from the path after `prefix` ("/media/"), `keyPrefix` put before it, refused (404) unless every segment is safe and it starts with `within`; `read(key)` reads (and rereads) it; `cacheControl` (default versionedCache()) is a string or a function of the file. Every answer, refusals too, carries UPLOAD_HEADERS.
  * @template {string} U
- * @typedef {{ widths: number[]; ratios: string[]; url( src: string, options: { width?: number; format?: ImageFormat | "jpeg"; ratio?: string; focus?: string | null; still?: boolean; version?: string | number | Date | null; }, ): string; attributes(image: StoredImage, use: U): ImageAttributes; shareImage(image: StoredImage): SizedImageUrl | null; articleImages(image: StoredImage): SizedImageUrl[]; respond( request: Request, options: { object: R2ObjectLike | null; images?: ImagesLike; cache?: Cache; cacheControl?: string; reread?: () => Promise<R2ObjectLike | null>; }, ): Promise<Response>; serve( request: Request, options: { read: (key: string) => Promise<R2ObjectLike | null>; images?: ImagesLike; cache?: Cache; prefix?: string; keyPrefix?: string; within?: string; cacheControl?: | string | ((file: { request: Request; url: URL; key: string; object: R2ObjectLike; }) => string | undefined | Promise<string | undefined>); }, ): Promise<Response>; }} Images
+ * @typedef {{ widths: number[]; ratios: string[]; url( src: string, options: { width?: number; format?: ImageFormat | "jpeg"; ratio?: string; focus?: string | null; still?: boolean; version?: string | number | Date | null; }, ): string; attributes(image: StoredImage, use: U): ImageAttributes; shareImage(image: StoredImage): SizedImageUrl | null; articleImages(image: StoredImage): SizedImageUrl[]; respond( request: Request, options: RespondOptions, ): Promise<Response>; serve( request: Request, options: ServeOptions, ): Promise<Response>; }} Images
  */
 
 /**
@@ -352,7 +354,7 @@ export function defineImages({
   /**
    * The route: the original for a bare request, or one transformed size for `?w=`, kept in `sizes` when the site gives it.
    * @param {Request} request
-   * @param {{ object: R2ObjectLike | null, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, cacheControl?: string, reread?: () => Promise<R2ObjectLike | null> }} options
+   * @param {RespondOptions} options
    */
   function respond(request, options) {
     return respondImage({ widths, ratios, formats, quality }, request, options);
@@ -362,7 +364,7 @@ export function defineImages({
    * The /media route around `respond`: method gate, key from the path, file read, cache policy; every answer, refusals
    * too, carries UPLOAD_HEADERS so no file runs script.
    * @param {Request} request
-   * @param {{ read: (key: string) => Promise<R2ObjectLike | null>, images?: ImagesLike, cache?: Cache, sizes?: SizeStore, prefix?: string, keyPrefix?: string, within?: string, cacheControl?: string | ((file: { request: Request, url: URL, key: string, object: R2ObjectLike }) => string | undefined | Promise<string | undefined>) }} options
+   * @param {ServeOptions} options
    */
   async function serve(
     request,
