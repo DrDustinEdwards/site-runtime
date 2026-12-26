@@ -648,9 +648,9 @@ if (!(await safeEqual(presentedToken, env.OPERATOR_TOKEN)))
 - It is async, since WebCrypto's digest is. A side that is not a string, or is empty, matches nothing, so an unset secret
   never admits an absent credential.
 
-## Business address
+## Business details
 
-`./business` exports `BUSINESS_NAME`, the legal name, and `BUSINESS_ADDRESS`, the mailing address: public pages and the footer of every email read them from here, so one edit reaches every site.
+`./business` exports `BUSINESS_NAME`, the legal name, `BUSINESS_ADDRESS`, the mailing address, and `BUSINESS_PHONE` with `BUSINESS_PHONE_HREF`, the phone number: public pages and the footer of every email read them from here, so one edit reaches every site.
 
 ## The Carrel site kit
 
