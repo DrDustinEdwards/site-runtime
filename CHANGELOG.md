@@ -1,5 +1,15 @@
 # @dustinedwards/site-runtime
 
+## 1.5.0
+
+### Minor Changes
+
+- `./business` exports `BUSINESS_PHONE` and `BUSINESS_PHONE_HREF`, the business phone number.
+
+### Patch Changes
+
+- `mountTurnstile` draws the widget light or dark as the page is (its computed `color-scheme`), not as the device is set. No change to a call.
+
 ## 1.4.1
 
 ### Patch Changes
