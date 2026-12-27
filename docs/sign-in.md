@@ -476,6 +476,8 @@ useEffect(() => mountTurnstile(ref.current, siteKey), [siteKey]);
   tried again on the next mount. The returned function removes the widget; called before the script loads, nothing renders.
 - The widget is Cloudflare's flexible size: it fills the element's width (300px at least), so it lines up with the form's
   inputs and buttons. In an element narrower than 300px it is Cloudflare's compact size (drawn again if the window is resized across 300px), so a narrow screen never scrolls sideways.
+- The widget is light or dark as the page is, read from the element's computed `color-scheme`. Where that is not one of
+  the two, Cloudflare follows the device.
 - The widget leaves its token in a hidden `cf-turnstile-response` input inside the element, so the form sends it with its
   fields. `{ onToken }` is for a form that sends it another way, such as Better Auth's `x-captcha-response` header.
 - Browser only. The token is checked on the server, by `./sign-in`'s captcha plugin, or for any other form by
