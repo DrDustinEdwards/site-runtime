@@ -4,7 +4,8 @@
  *
  * - `TURNSTILE_ORIGIN` is what a site lists under `script` and `frame` in its Content-Security-Policy sources.
  * - `mountTurnstile(el, siteKey)` loads Cloudflare's script once per page, renders the widget into `el` and returns a
- *   function that removes it. Browser only: call it from an effect, never during a server render.
+ *   function that removes it. Browser only: call it from an effect, never during a server render. It is drawn light or
+ *   dark as the page is.
  * - The widget puts its token in a hidden `cf-turnstile-response` input inside `el`, so a form that holds `el` sends
  *   the token with its other fields. `onToken` is for a form that sends it another way.
  * - `turnstileSiteKey(env)` is the site key when both keys are set, else null (no widget, no check).
@@ -23,7 +24,7 @@ const SCRIPT_URL = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`;
 
 /**
  * @typedef {{
- *   render: (el: HTMLElement, options: { sitekey: string, size?: string, callback?: (token: string) => void }) => string,
+ *   render: (el: HTMLElement, options: { sitekey: string, size?: string, theme?: string, callback?: (token: string) => void }) => string,
  *   remove: (widgetId: string) => void,
  * }} Turnstile
  */
@@ -97,7 +98,11 @@ export function mountTurnstile(el, siteKey, options = {}) {
     // flexible: as wide as the form (300px at least), not Cloudflare's fixed 300px box. Where the form is narrower than
     // that (a phone at 320px), compact: flexible would push the page sideways.
     size = el.clientWidth && el.clientWidth < 300 ? "compact" : "flexible";
-    widgetId = turnstile.render(el, { sitekey: siteKey, size, callback: options.onToken });
+    // The page's own light or dark: Cloudflare's default, "auto", follows the device, so a dark page on a light device
+    // got a white box.
+    const { colorScheme } = getComputedStyle(el);
+    const theme = colorScheme === "light" || colorScheme === "dark" ? colorScheme : "auto";
+    widgetId = turnstile.render(el, { sitekey: siteKey, size, theme, callback: options.onToken });
   };
   /** @type {ResizeObserver | undefined} */
   let watch;

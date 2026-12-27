@@ -16,6 +16,10 @@ g.document = {
 };
 /** @type {string[]} */
 let sizes = [];
+/** @type {string[]} */
+let themes = [];
+let colorScheme = "normal";
+g.getComputedStyle = () => ({ colorScheme });
 /** @type {(() => void)[]} */
 let resized = [];
 g.ResizeObserver = class {
@@ -26,8 +30,8 @@ g.ResizeObserver = class {
   disconnect() {}
 };
 const fakeTurnstile = {
-  render: (/** @type {{ id: string }} */ el, /** @type {{ size: string }} */ o) =>
-    (rendered.push(el.id), sizes.push(o.size), `w-${el.id}`),
+  render: (/** @type {{ id: string }} */ el, /** @type {{ size: string, theme: string }} */ o) =>
+    (rendered.push(el.id), sizes.push(o.size), themes.push(o.theme), `w-${el.id}`),
   remove: () => {},
 };
 const el = (/** @type {string} */ id, clientWidth = 400) =>
@@ -42,6 +46,7 @@ beforeEach(() => {
   scripts = [];
   rendered = [];
   sizes = [];
+  themes = [];
   resized = [];
   delete g.turnstile;
 });
@@ -67,6 +72,16 @@ test("PLANT: two mounts share one script, and one removed before it loads never 
   Object.assign(narrow, { clientWidth: 400 });
   resized.forEach((run) => run());
   assert.deepEqual(sizes, ["flexible", "compact", "flexible"]);
+});
+
+test("PLANT: the widget is light or dark as the page is, and follows the device only where the page does not say", async () => {
+  const { mountTurnstile } = await load();
+  g.turnstile = fakeTurnstile;
+  for (colorScheme of ["dark", "light", "normal", "light dark"]) {
+    mountTurnstile(el(colorScheme), "key");
+    await tick();
+  }
+  assert.deepEqual(themes, ["dark", "light", "auto", "auto"]);
 });
 
 test("PLANT: a failed load is forgotten, so the next mount loads the script again", async () => {
