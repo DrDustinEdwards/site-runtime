@@ -652,9 +652,9 @@
     "changeset": "changeset"
   },
   "dependencies": {
-    "@sentry/cloudflare": "11.28.0",
+    "@sentry/cloudflare": "11.29.0",
     "@takumi-rs/wasm": "2.23.2",
-    "isbot": "5.2.6",
+    "isbot": "5.2.8",
     "takumi-js": "2.23.2",
     "web-vitals": "6.2.3"
   },
