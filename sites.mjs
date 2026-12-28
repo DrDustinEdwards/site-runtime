@@ -247,7 +247,17 @@ export const foxhound = {
 export const foxing = {
   id: "foxing",
   origin: "https://foxing.app",
-  headers: { "Referrer-Policy": signInReferrer },
+  headers: {
+    "Referrer-Policy": signInReferrer,
+    "Permissions-Policy": {
+      value: /* @__PURE__ */ permissionsAllowingSelf(
+        "publickey-credentials-get",
+        "clipboard-write",
+      ),
+      reason:
+        "Passkey sign-in, and navigator.clipboard.writeText for the join link's Copy button and the chapter link; allowed for this origin only.",
+    },
+  },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("apps/web/app/root.tsx"),
     baseUriSelf: {
