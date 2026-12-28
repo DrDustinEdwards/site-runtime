@@ -110,3 +110,8 @@ export const paypalForms = {
   reason:
     "PayPal checkout, which the registration page's Pay form redirects to (app/lib/payments); the sandbox before live keys.",
 };
+
+export const IMMUTABLE = { "Cache-Control": "public, max-age=31536000, immutable" };
+/** The build's content-hashed output: /assets/, /islands/ and root /site-<hash>.js where a site has them. */
+export const hashed = (/** @type {string[]} */ ...patterns) =>
+  Object.fromEntries(patterns.map((p) => [p, IMMUTABLE]));

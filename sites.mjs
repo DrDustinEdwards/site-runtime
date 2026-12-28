@@ -31,6 +31,7 @@
 import { CSP_REPORT_GROUP, CSP_REPORT_PATH, buildPolicy } from "./csp.mjs";
 import { beacon, beaconManual, beaconPinned, pinnedNotStrict } from "./sites-beacon.mjs";
 import { deskCamera, passkey } from "./sites-passkey.mjs";
+import { capsidPortal, carrelDesk, home } from "./sites-apps.mjs";
 import {
   beaconNotStrict,
   bswNotStrict,
@@ -44,6 +45,8 @@ import {
   integrityStaged,
   integrityStagedStatic,
   integrityTurnstile,
+  IMMUTABLE,
+  hashed,
   nothingUnlisted,
   paypalForms,
   stripeForms,
@@ -71,6 +74,7 @@ import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } fro
  */
 
 export { PASSKEY_OVERRIDES, permissionsAllowingSelf };
+export { capsidPortal, carrelDesk, home };
 
 const STRICT_ORIGIN = "strict-origin-when-cross-origin";
 const strictOrigin = (/** @type {string} */ reason) => ({ value: STRICT_ORIGIN, reason });
@@ -141,10 +145,6 @@ const doorOptIns = {
   },
 };
 
-const IMMUTABLE = { "Cache-Control": "public, max-age=31536000, immutable" };
-/** The build's content-hashed output: /assets/, /islands/ and root /site-<hash>.js where a site has them. */
-const hashed = (/** @type {string[]} */ ...patterns) =>
-  Object.fromEntries(patterns.map((p) => [p, IMMUTABLE]));
 const sharedImage = { "Cross-Origin-Resource-Policy": /* @__PURE__ */ corpFor("image/png") };
 const staticPages = (/** @type {string[]} */ patterns, /** @type {string} */ where) => ({
   value: patterns,
@@ -445,64 +445,6 @@ export const carrel = {
   },
 };
 
-// workers/security-headers.ts: the standard exactly, behind Access; the beacon is never injected.
-/** @type {SiteEntry} */
-export const carrelDesk = {
-  id: "carrel-desk",
-  origin: "https://desk.dustinedwards.info",
-  optIns: {
-    strictDynamic: {
-      value: true,
-      reason:
-        "The nonced entry scripts load the route chunks (workers/security-headers.ts appPolicy).",
-    },
-    coep: /* @__PURE__ */ coepStaged(
-      "the editor frames each draft's preview, the site's own markup under a sandbox policy, which COEP would refuse unless it carries it too",
-    ),
-    integrityPolicy: {
-      value: /** @type {const} */ ("enforce"),
-      reason:
-        "React Router writes integrity for every chunk into the import map and the modulepreloads (subResourceIntegrity: true, react-router.config.ts), Desk loads no script from another origin, and a Playwright run of the harness with the enforced header loaded every page and editor chunk with none blocked.",
-    },
-    trustedTypes: typesEnforced,
-    denyUnlisted: unlistedStaged,
-  },
-  assets: { paths: /* @__PURE__ */ hashed("/assets/*") },
-  signIn: { admin: ["/"] },
-};
-
-// src/security-headers.ts, src/dashboard-csp.ts
-/** @type {SiteEntry} */
-export const capsidPortal = {
-  id: "capsid-portal",
-  origin: "https://portal.dustinedwards.info",
-  optIns: {
-    denyUnlisted: {
-      value: true,
-      reason:
-        "The dashboard loads only its own scripts, styles and data: images (src/dashboard-csp.ts).",
-    },
-    coep: {
-      value: /** @type {const} */ ("credentialless"),
-      reason:
-        "Enforced 2026-11-21: the Portal embeds no frame or player and loads nothing from another origin, and the coep reports (./csp-report) showed no refusal.",
-    },
-    integrityPolicy: {
-      value: "enforce",
-      reason:
-        "React Router writes integrity for every chunk into the import map and the modulepreloads (subResourceIntegrity: true, dashboard/react-router.config.ts), the Portal loads no script from another origin, and a Playwright run of the production build with the enforced header, clicking through every view, loaded every chunk with none blocked.",
-    },
-    trustedTypes: typesEnforced,
-  },
-  deviations: {
-    C3: {
-      reason:
-        "The dashboard is a Vite build served as files under script-src 'self' (src/dashboard-csp.ts): no nonce or hash for 'strict-dynamic' to start from.",
-    },
-  },
-  signIn: { admin: ["/"] },
-};
-
 // src/security-headers.ts: its only page is the /authorize consent dialog; its policy is the door's.
 /** @type {SiteEntry} */
 export const capsidMcp = {
@@ -702,6 +644,7 @@ export const SITES = /* @__PURE__ */ Object.freeze([
   txasm,
   carrel,
   carrelDesk,
+  home,
   capsidPortal,
   capsidMcp,
   carrelMcp,
