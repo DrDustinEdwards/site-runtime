@@ -1,5 +1,16 @@
 # @dustinedwards/site-runtime
 
+## 1.6.0
+
+### Minor Changes
+
+- `./time` adds `addDays(day, days)` and `./d1` adds `runBatch(db, statements)`, each of which two sites had written for themselves.
+- The registry gains a `home` entry, now that home.dustinedwards.info has a public front page.
+
+### Patch Changes
+
+- The registry's `foxing` entry allows `clipboard-write` for its own origin (the join link's Copy button and the chapter link), so the live security check accepts the header the site sends.
+
 ## 1.5.0
 
 ### Minor Changes
