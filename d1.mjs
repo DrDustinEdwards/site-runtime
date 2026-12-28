@@ -7,6 +7,16 @@
 import { and, eq, lt, or, sql } from "drizzle-orm";
 
 /**
+ * Runs the statements as one D1 batch, a transaction: all land or none do, and the lot counts as one subrequest. An
+ * empty list runs nothing, which D1's own batch refuses.
+ * @param {{ batch(statements: any): Promise<unknown> }} db a Drizzle D1 database
+ * @param {readonly import("drizzle-orm/batch").BatchItem<"sqlite">[]} statements
+ */
+export async function runBatch(db, statements) {
+  if (statements.length > 0) await db.batch(statements);
+}
+
+/**
  * `column IN (the values)` bound as ONE parameter: the values travel as a JSON array that `json_each` opens
  * (https://developers.cloudflare.com/d1/sql-api/query-json/), so the list can be any length, the statement stays one
  * statement (an UPDATE or DELETE stays atomic), and SQLite still uses the column's index. An empty list matches

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SQLiteSyncDialect, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import {
+  runBatch,
   chunked,
   decodeCursor,
   encodeCursor,
@@ -59,4 +60,12 @@ test("isUniqueViolation reads D1's message on the error or its cause, and nothin
 test("signInHref names the sign-in page and the page to come back to", () => {
   assert.equal(signInHref(), "/login");
   assert.equal(signInHref("/my/abstracts?page=2"), "/login?next=%2Fmy%2Fabstracts%3Fpage%3D2");
+});
+
+test("runBatch hands the list to one batch, and an empty list to none", async () => {
+  const calls = [];
+  const db = { batch: async (statements) => calls.push(statements) };
+  await runBatch(db, []);
+  await runBatch(db, ["a", "b"]);
+  assert.deepEqual(calls, [["a", "b"]]);
 });
