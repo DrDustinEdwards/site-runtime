@@ -26,13 +26,14 @@ const s14 = /** @type {const} */ ({"sources":{"img":["data:"]}});
 const s15 = /** @type {const} */ ({"/assets/*":s6});
 const s16 = /** @type {const} */ ({"value":["/fonts/*"]});
 const s17 = /** @type {const} */ (["manifest-src 'self'"]);
-const s18 = /** @type {const} */ ({"value":s3});
-const s19 = /** @type {const} */ ({"value":/* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "clipboard-write")});
-const s20 = /** @type {const} */ ({"/assets/*":s6,"/islands/*":s6,"/site-*":s6});
-const s21 = /** @type {const} */ ({"paths":s20});
-const s22 = /** @type {const} */ ({"Cache-Control":s0,"Cross-Origin-Resource-Policy":"cross-origin"});
-const s23 = /** @type {const} */ ({"/assets/*":s22,"/site-*":s6,"/opengraph-image.png":s7});
-const s24 = /** @type {const} */ ({"paths":s23});
+const s18 = /** @type {const} */ ({"paths":s15});
+const s19 = /** @type {const} */ ({"value":s3});
+const s20 = /** @type {const} */ ({"value":/* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "clipboard-write")});
+const s21 = /** @type {const} */ ({"/assets/*":s6,"/islands/*":s6,"/site-*":s6});
+const s22 = /** @type {const} */ ({"paths":s21});
+const s23 = /** @type {const} */ ({"Cache-Control":s0,"Cross-Origin-Resource-Policy":"cross-origin"});
+const s24 = /** @type {const} */ ({"/assets/*":s23,"/site-*":s6,"/opengraph-image.png":s7});
+const s25 = /** @type {const} */ ({"paths":s24});
 
 /** @type {ServedSiteEntry} */
 export const bsw = {"id":"bsw","origin":"https://bsw.dustin-edwards.workers.dev","oldSite":{"value":"https://biosciencewriters.com"},"optIns":{"cloudflareWebAnalytics":{"value":"manual"},"denyUnlisted":{"value":true},"coep":s4,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/brand/*":s6,"/team/*":s6,"/services/*":s6,"/og-image.png":s7,"/og/*":s7}}};
@@ -47,36 +48,38 @@ export const capsomer = {"id":"capsomer","origin":"https://capsomer.dustinedward
 /** @type {ServedSiteEntry} */
 export const carrel = {"id":"carrel","origin":"https://carrel.dustinedwards.info","optIns":s8,"assets":{"skipWorker":s16,"policy":{"noForms":true,"sources":{"img":["data:"]},"styleAttributesInline":true,"extraDirectives":s17},"paths":s10}};
 /** @type {ServedSiteEntry} */
-export const carrelDesk = {"id":"carrel-desk","origin":"https://desk.dustinedwards.info","optIns":{"strictDynamic":{"value":true},"coep":s13,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":s15},"signIn":{"admin":["/"]}};
+export const carrelDesk = {"id":"carrel-desk","origin":"https://desk.dustinedwards.info","optIns":{"strictDynamic":{"value":true},"coep":s13,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":s18,"signIn":{"admin":["/"]}};
 /** @type {ServedSiteEntry} */
 export const carrelMcp = {"id":"carrel-mcp","origin":"https://carrel-mcp.dustinedwards.info","headers":s11,"optIns":s12};
 /** @type {ServedSiteEntry} */
-export const dustinedwardsInfo = {"id":"dustinedwards-info","origin":"https://dustinedwards.info","headers":{"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("clipboard-write", "screen-wake-lock")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/diagrams/*":s7,"/phage-hunters/*":s7,"/dustin-edwards-og-image.png":s7,"/dustin-edwards-logo.svg":s7,"/dustin-edwards-logo-dark.svg":s7}},"signIn":{"admin":["/lab-bench"],"mcp":["https://admin-mcp.dustinedwards.info/mcp"]}};
+export const dustinedwardsInfo = {"id":"dustinedwards-info","origin":"https://dustinedwards.info","headers":{"Referrer-Policy":s19,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("clipboard-write", "screen-wake-lock")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/diagrams/*":s7,"/phage-hunters/*":s7,"/dustin-edwards-og-image.png":s7,"/dustin-edwards-logo.svg":s7,"/dustin-edwards-logo-dark.svg":s7}},"signIn":{"admin":["/lab-bench"],"mcp":["https://admin-mcp.dustinedwards.info/mcp"]}};
 /** @type {ServedSiteEntry} */
 export const dustinedwardsMcp = {"id":"dustinedwards-mcp","origin":"https://admin-mcp.dustinedwards.info","headers":s11,"optIns":s12};
 /** @type {ServedSiteEntry} */
 export const enarratio = {"id":"enarratio","origin":"https://enarratio.dustinedwards.info","optIns":s8,"assets":{"skipWorker":s16,"policy":s14,"paths":s10}};
 /** @type {ServedSiteEntry} */
-export const foxhound = {"id":"foxhound","origin":"https://foxhoundapp.com","headers":{"Strict-Transport-Security":{"value":"max-age=63072000; includeSubDomains; preload"},"Referrer-Policy":s18,"Permissions-Policy":s19},"optIns":{"cloudflareWebAnalytics":{"value":true},"formTargets":{"value":["https://checkout.stripe.com","https://connect.stripe.com","https://marketplace.stripe.com","https://dashboard.stripe.com"]},"passkey":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/*.ico":s7,"/*.png":s7,"/assets/*":s6,"/islands/*":s6,"/site-*":s6}},"signIn":{"mcp":["https://admin-mcp.foxhoundapp.com/mcp","https://foxhoundapp.com/mcp"]}};
+export const foxhound = {"id":"foxhound","origin":"https://foxhoundapp.com","headers":{"Strict-Transport-Security":{"value":"max-age=63072000; includeSubDomains; preload"},"Referrer-Policy":s19,"Permissions-Policy":s20},"optIns":{"cloudflareWebAnalytics":{"value":true},"formTargets":{"value":["https://checkout.stripe.com","https://connect.stripe.com","https://marketplace.stripe.com","https://dashboard.stripe.com"]},"passkey":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/*.ico":s7,"/*.png":s7,"/assets/*":s6,"/islands/*":s6,"/site-*":s6}},"signIn":{"mcp":["https://admin-mcp.foxhoundapp.com/mcp","https://foxhoundapp.com/mcp"]}};
 /** @type {ServedSiteEntry} */
 export const foxhoundMcp = {"id":"foxhound-mcp","origin":"https://admin-mcp.foxhoundapp.com","headers":s11,"optIns":s12};
 /** @type {ServedSiteEntry} */
-export const foxing = {"id":"foxing","origin":"https://foxing.app","headers":{"Referrer-Policy":s18,"Permissions-Policy":s19},"optIns":{"cloudflareWebAnalytics":{"value":true},"baseUriSelf":{"value":true},"passkey":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":s21,"signIn":{"mcp":["https://admin-mcp.foxing.app/mcp"]}};
+export const foxing = {"id":"foxing","origin":"https://foxing.app","headers":{"Referrer-Policy":s19,"Permissions-Policy":s20},"optIns":{"cloudflareWebAnalytics":{"value":true},"baseUriSelf":{"value":true},"passkey":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":s22,"signIn":{"mcp":["https://admin-mcp.foxing.app/mcp"]}};
 /** @type {ServedSiteEntry} */
 export const foxingMcp = {"id":"foxing-mcp","origin":"https://admin-mcp.foxing.app","optIns":s12};
 /** @type {ServedSiteEntry} */
-export const germomics = {"id":"germomics","origin":"https://germomics.com","headers":{"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"inlineStyles":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/fonts/*":{"Cache-Control":"public, max-age=86400"}}}};
+export const germomics = {"id":"germomics","origin":"https://germomics.com","headers":{"Referrer-Policy":s19,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"inlineStyles":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/fonts/*":{"Cache-Control":"public, max-age=86400"}}}};
 /** @type {ServedSiteEntry} */
-export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":s24,"headers":{"Referrer-Policy":s18}};
+export const home = {"id":"home","origin":"https://home.dustinedwards.info","optIns":s12,"assets":s18,"signIn":{"admin":["/my"]}};
 /** @type {ServedSiteEntry} */
-export const julieedwardsInfo = {"id":"julieedwards-info","origin":"https://julieedwards.info","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s4,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true}},"assets":s24};
+export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":s25,"headers":{"Referrer-Policy":s19}};
+/** @type {ServedSiteEntry} */
+export const julieedwardsInfo = {"id":"julieedwards-info","origin":"https://julieedwards.info","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s4,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true}},"assets":s25};
 /** @type {ServedSiteEntry} */
 export const prelum = {"id":"prelum","origin":"https://prelum.dustinedwards.info","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":{"skipWorker":{"value":["/fonts/*","/katex/*","/images/*","/diagrams/*"]},"policy":{"noForms":true,"sources":{"img":["data:"],"media":["'self'"]},"styleAttributesInline":true,"extraDirectives":s17},"paths":{"/*":s9,"/elements.json":{"Access-Control-Allow-Origin":"*"},"/diagrams/*":{"Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; report-uri /csp-report; report-to csp-endpoint"}}}};
 /** @type {ServedSiteEntry} */
-export const txasm = {"id":"txasm","origin":"https://txasm.org","aliases":["https://www.txasm.org"],"headers":{"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "camera")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"passkey":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5,"formTargets":{"value":["https://www.paypal.com","https://www.sandbox.paypal.com"]}},"assets":s21,"signIn":{"admin":["/admin/access"]}};
+export const txasm = {"id":"txasm","origin":"https://txasm.org","aliases":["https://www.txasm.org"],"headers":{"Referrer-Policy":s19,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "camera")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"passkey":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5,"formTargets":{"value":["https://www.paypal.com","https://www.sandbox.paypal.com"]}},"assets":s22,"signIn":{"admin":["/admin/access"]}};
 
 /** @type {readonly ServedSiteEntry[]} */
-export const SITES = /* @__PURE__ */ Object.freeze([dustinedwardsInfo, foxhound, foxing, germomics, julieedwardsInfo, indgamers, bsw, txasm, carrel, carrelDesk, capsidPortal, capsidMcp, carrelMcp, capsid, enarratio, foxhoundMcp, dustinedwardsMcp, foxingMcp, capsomer, prelum]);
+export const SITES = /* @__PURE__ */ Object.freeze([dustinedwardsInfo, foxhound, foxing, germomics, julieedwardsInfo, indgamers, bsw, txasm, carrel, carrelDesk, home, capsidPortal, capsidMcp, carrelMcp, capsid, enarratio, foxhoundMcp, dustinedwardsMcp, foxingMcp, capsomer, prelum]);
 
 /** The entry for an id; unknown ids throw. @param {string} id */
 export function siteEntry(id) {
