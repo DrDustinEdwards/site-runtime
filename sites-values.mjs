@@ -27,7 +27,7 @@ const s15 = /** @type {const} */ ({"/assets/*":s6});
 const s16 = /** @type {const} */ ({"value":["/fonts/*"]});
 const s17 = /** @type {const} */ (["manifest-src 'self'"]);
 const s18 = /** @type {const} */ ({"value":s3});
-const s19 = /** @type {const} */ ({"Referrer-Policy":s18});
+const s19 = /** @type {const} */ ({"value":/* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "clipboard-write")});
 const s20 = /** @type {const} */ ({"/assets/*":s6,"/islands/*":s6,"/site-*":s6});
 const s21 = /** @type {const} */ ({"paths":s20});
 const s22 = /** @type {const} */ ({"Cache-Control":s0,"Cross-Origin-Resource-Policy":"cross-origin"});
@@ -57,17 +57,17 @@ export const dustinedwardsMcp = {"id":"dustinedwards-mcp","origin":"https://admi
 /** @type {ServedSiteEntry} */
 export const enarratio = {"id":"enarratio","origin":"https://enarratio.dustinedwards.info","optIns":s8,"assets":{"skipWorker":s16,"policy":s14,"paths":s10}};
 /** @type {ServedSiteEntry} */
-export const foxhound = {"id":"foxhound","origin":"https://foxhoundapp.com","headers":{"Strict-Transport-Security":{"value":"max-age=63072000; includeSubDomains; preload"},"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "clipboard-write")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"formTargets":{"value":["https://checkout.stripe.com","https://connect.stripe.com","https://marketplace.stripe.com","https://dashboard.stripe.com"]},"passkey":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/*.ico":s7,"/*.png":s7,"/assets/*":s6,"/islands/*":s6,"/site-*":s6}},"signIn":{"mcp":["https://admin-mcp.foxhoundapp.com/mcp","https://foxhoundapp.com/mcp"]}};
+export const foxhound = {"id":"foxhound","origin":"https://foxhoundapp.com","headers":{"Strict-Transport-Security":{"value":"max-age=63072000; includeSubDomains; preload"},"Referrer-Policy":s18,"Permissions-Policy":s19},"optIns":{"cloudflareWebAnalytics":{"value":true},"formTargets":{"value":["https://checkout.stripe.com","https://connect.stripe.com","https://marketplace.stripe.com","https://dashboard.stripe.com"]},"passkey":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/*.ico":s7,"/*.png":s7,"/assets/*":s6,"/islands/*":s6,"/site-*":s6}},"signIn":{"mcp":["https://admin-mcp.foxhoundapp.com/mcp","https://foxhoundapp.com/mcp"]}};
 /** @type {ServedSiteEntry} */
 export const foxhoundMcp = {"id":"foxhound-mcp","origin":"https://admin-mcp.foxhoundapp.com","headers":s11,"optIns":s12};
 /** @type {ServedSiteEntry} */
-export const foxing = {"id":"foxing","origin":"https://foxing.app","headers":s19,"optIns":{"cloudflareWebAnalytics":{"value":true},"baseUriSelf":{"value":true},"passkey":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":s21,"signIn":{"mcp":["https://admin-mcp.foxing.app/mcp"]}};
+export const foxing = {"id":"foxing","origin":"https://foxing.app","headers":{"Referrer-Policy":s18,"Permissions-Policy":s19},"optIns":{"cloudflareWebAnalytics":{"value":true},"baseUriSelf":{"value":true},"passkey":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":s21,"signIn":{"mcp":["https://admin-mcp.foxing.app/mcp"]}};
 /** @type {ServedSiteEntry} */
 export const foxingMcp = {"id":"foxing-mcp","origin":"https://admin-mcp.foxing.app","optIns":s12};
 /** @type {ServedSiteEntry} */
 export const germomics = {"id":"germomics","origin":"https://germomics.com","headers":{"Referrer-Policy":s18,"Permissions-Policy":{"value":/* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write")}},"optIns":{"cloudflareWebAnalytics":{"value":true},"inlineStyles":{"value":true},"embeds":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true},"denyUnlisted":s5},"assets":{"paths":{"/assets/*":s6,"/islands/*":s6,"/site-*":s6,"/fonts/*":{"Cache-Control":"public, max-age=86400"}}}};
 /** @type {ServedSiteEntry} */
-export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":s24,"headers":s19};
+export const indgamers = {"id":"indgamers","origin":"https://indgamers.com","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s13,"integrityPolicy":s5,"trustedTypes":{"value":true}},"assets":s24,"headers":{"Referrer-Policy":s18}};
 /** @type {ServedSiteEntry} */
 export const julieedwardsInfo = {"id":"julieedwards-info","origin":"https://julieedwards.info","optIns":{"cloudflareWebAnalytics":{"value":true},"denyUnlisted":{"value":true},"coep":s4,"integrityPolicy":{"value":"enforce"},"trustedTypes":{"value":true}},"assets":s24};
 /** @type {ServedSiteEntry} */

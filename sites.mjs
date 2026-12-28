@@ -73,13 +73,11 @@ import { HSTS_PRELOAD, PASSKEY_OVERRIDES, corpFor, permissionsAllowingSelf } fro
 export { PASSKEY_OVERRIDES, permissionsAllowingSelf };
 
 const STRICT_ORIGIN = "strict-origin-when-cross-origin";
+const strictOrigin = (/** @type {string} */ reason) => ({ value: STRICT_ORIGIN, reason });
 
-// A no-JS form post under no-referrer sends `Origin: null`, which React Router and Better Auth refuse with a 400.
-const signInReferrer = {
-  value: STRICT_ORIGIN,
-  reason:
-    "no-referrer makes browsers send `Origin: null` on same-origin form POSTs, which React Router and Better Auth refuse; the sign-in link's confirm page and a mailing list signup are two.",
-};
+const signInReferrer = /* @__PURE__ */ strictOrigin(
+  "no-referrer makes browsers send `Origin: null` on same-origin form POSTs, which React Router and Better Auth refuse; the sign-in link's confirm page and a mailing list signup are two.",
+);
 const popupSignIn = {
   "Cross-Origin-Opener-Policy": {
     value: null,
@@ -162,10 +160,9 @@ export const dustinedwardsInfo = {
   id: "dustinedwards-info",
   origin: "https://dustinedwards.info",
   headers: {
-    "Referrer-Policy": {
-      value: STRICT_ORIGIN,
-      reason: "The ratified value for this site; OSHP's no-referrer has not been ruled on for it.",
-    },
+    "Referrer-Policy": /* @__PURE__ */ strictOrigin(
+      "The ratified value for this site; OSHP's no-referrer has not been ruled on for it.",
+    ),
     "Permissions-Policy": {
       value: /* @__PURE__ */ permissionsAllowingSelf("clipboard-write", "screen-wake-lock"),
       reason:
@@ -199,6 +196,11 @@ export const dustinedwardsInfo = {
   signIn: { admin: ["/lab-bench"], mcp: ["https://admin-mcp.dustinedwards.info/mcp"] },
 };
 
+const passkeyAndCopy = (/** @type {string} */ copies) => ({
+  value: /* @__PURE__ */ permissionsAllowingSelf("publickey-credentials-get", "clipboard-write"),
+  reason: `Passkey sign-in, and navigator.clipboard.writeText for ${copies}; allowed for this origin only.`,
+});
+
 // app/lib/http/header-set.ts, app/lib/http/content-security-policy.ts
 /** @type {SiteEntry} */
 export const foxhound = {
@@ -206,18 +208,12 @@ export const foxhound = {
   origin: "https://foxhoundapp.com",
   headers: {
     "Strict-Transport-Security": HSTS_PRELOAD,
-    "Referrer-Policy": {
-      value: STRICT_ORIGIN,
-      reason: "Better Auth refuses no-referrer's `Origin: null`; account switch reads the Referer.",
-    },
-    "Permissions-Policy": {
-      value: /* @__PURE__ */ permissionsAllowingSelf(
-        "publickey-credentials-get",
-        "clipboard-write",
-      ),
-      reason:
-        "Passkey sign-in, and navigator.clipboard.writeText for the blog's Copy link and the payment page's copy-email button; allowed for this origin only.",
-    },
+    "Referrer-Policy": /* @__PURE__ */ strictOrigin(
+      "Better Auth refuses no-referrer's `Origin: null`; account switch reads the Referer.",
+    ),
+    "Permissions-Policy": /* @__PURE__ */ passkeyAndCopy(
+      "the blog's Copy link and the payment page's copy-email button",
+    ),
   },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("app/root.tsx"),
@@ -247,7 +243,12 @@ export const foxhound = {
 export const foxing = {
   id: "foxing",
   origin: "https://foxing.app",
-  headers: { "Referrer-Policy": signInReferrer },
+  headers: {
+    "Referrer-Policy": signInReferrer,
+    "Permissions-Policy": /* @__PURE__ */ passkeyAndCopy(
+      "the join link's Copy button and the chapter link",
+    ),
+  },
   optIns: {
     cloudflareWebAnalytics: /* @__PURE__ */ beaconPinned("apps/web/app/root.tsx"),
     baseUriSelf: {
@@ -274,11 +275,9 @@ export const germomics = {
   id: "germomics",
   origin: "https://germomics.com",
   headers: {
-    "Referrer-Policy": {
-      value: STRICT_ORIGIN,
-      reason:
-        "no-referrer strips the origin from the player's episode requests through OP3, which tells web players apart by Referer, and blanks Web Analytics' referrers.",
-    },
+    "Referrer-Policy": /* @__PURE__ */ strictOrigin(
+      "no-referrer strips the origin from the player's episode requests through OP3, which tells web players apart by Referer, and blanks Web Analytics' referrers.",
+    ),
     "Permissions-Policy": {
       value: /* @__PURE__ */ permissionsAllowingSelf("autoplay", "clipboard-write"),
       reason:
