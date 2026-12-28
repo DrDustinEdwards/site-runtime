@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { dayKey, parseSqlTime, toSqlTime } from "../time.mjs";
+import { addDays, dayKey, parseSqlTime, toSqlTime } from "../time.mjs";
 
 test("parseSqlTime reads D1's zoneless text as UTC and keeps a zone that is given", () => {
   const utc = Date.UTC(2026, 10, 11, 23, 5, 9);
@@ -30,4 +30,11 @@ test("dayKey is the day in the zone it is given, and reads stored text as UTC", 
   assert.equal(dayKey("2026-01-01 03:00:00", "America/Chicago"), "2025-12-31");
   assert.equal(dayKey("2026-01-01T03:00:00Z", "Asia/Tokyo"), "2026-01-01");
   assert.throws(() => dayKey("soon", "UTC"), RangeError);
+});
+
+test("addDays moves a day across months and years, and refuses a day that is not one", () => {
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(addDays("2028-03-01", -1), "2028-02-29");
+  assert.equal(addDays("2026-11-01", 0), "2026-11-01");
+  assert.throws(() => addDays("soon", 1), RangeError);
 });

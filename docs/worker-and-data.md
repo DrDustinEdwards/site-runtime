@@ -156,7 +156,7 @@ so an IN list or a multi-row insert built from data goes through here. `inList(c
 or DELETE stays atomic; an empty list matches nothing (inList) or everything (notInList). For inserts and loops: `chunked(items, size = IN_LIST_CHUNK)` (90,
 room for the statement's other parameters), and `rowsPerInsert(columns)`. A LIKE pattern from what someone typed goes through
 `likeContains(column, text)` or `likeStartsWith(column, text)` (Drizzle SQL ending `ESCAPE '\'`), or `escapeLike(text)`
-for hand-written SQL, so `%` and `_` match themselves. A write that may lose a race to a unique index is caught with `isUniqueViolation(error)`, which reads D1's message from the error or its cause. A newest-first page goes by `encodeCursor(at, id)`, `decodeCursor(text)` and
+for hand-written SQL, so `%` and `_` match themselves. `runBatch(db, statements)` runs a list of statements as one transaction and does nothing for an empty one. A write that may lose a race to a unique index is caught with `isUniqueViolation(error)`, which reads D1's message from the error or its cause. A newest-first page goes by `encodeCursor(at, id)`, `decodeCursor(text)` and
 `olderThan(atColumn, idColumn, at, id)` (order by both, descending): a time alone skips the rows that share the last
 row's millisecond. Sites with Drizzle only: it imports `drizzle-orm`.
 
@@ -224,7 +224,7 @@ on a ref that cannot exist answers 422). `PR_URL_SOURCE` and `parsePrUrl(url)` r
 
 `./time`: `parseSqlTime(value)` is epoch milliseconds of a stored time: D1's zoneless "YYYY-MM-DD HH:MM:SS" read as
 UTC, an ISO time with its zone kept, a bare day as its UTC midnight, and null for nothing or nonsense. `toDate(ms)` and
-`toMs(date)` convert Drizzle's nullable timestamps, keeping null as null. `toSqlTime(date)` is D1's "YYYY-MM-DD HH:MM:SS" in UTC, the inverse of `parseSqlTime`. `monthKey(date)` is its UTC month as "YYYY-MM" and `dayKey(at, zone?)` the calendar day of a Date, epoch milliseconds or stored time as "YYYY-MM-DD" in an IANA zone (the runtime's without one, so a UTC key says "UTC"). `withTimeout(promise, ms, message?, onTimeout?)` is the one timeout race (cron jobs, health checks, the ask guard, PDF renders).
+`toMs(date)` convert Drizzle's nullable timestamps, keeping null as null. `toSqlTime(date)` is D1's "YYYY-MM-DD HH:MM:SS" in UTC, the inverse of `parseSqlTime`. `addDays(day, days)` moves a "YYYY-MM-DD" day. `monthKey(date)` is its UTC month as "YYYY-MM" and `dayKey(at, zone?)` the calendar day of a Date, epoch milliseconds or stored time as "YYYY-MM-DD" in an IANA zone (the runtime's without one, so a UTC key says "UTC"). `withTimeout(promise, ms, message?, onTimeout?)` is the one timeout race (cron jobs, health checks, the ask guard, PDF renders).
 
 `./google-service-account`: `parseServiceAccountKey(raw, name)` checks a pasted key file (JSON, a service account,
 a PKCS#8 key, Google's own token_uri) and gives `{ ok: true, key }` or `{ ok: false, state, detail }`;

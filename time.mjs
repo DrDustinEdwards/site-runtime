@@ -61,6 +61,17 @@ export function monthKey(date) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/**
+ * The calendar day `days` after a "YYYY-MM-DD" day (before it, when negative). Throws a RangeError for a day that is not
+ * a date.
+ * @param {string} day
+ * @param {number} days
+ * @returns {string}
+ */
+export function addDays(day, days) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** @type {Map<string, Intl.DateTimeFormat>} */
 const dayFormats = new Map();
 
