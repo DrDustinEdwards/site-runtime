@@ -106,24 +106,36 @@ export async function auditTools(
     );
 }
 
-/** S1: a concurrent burst over the limit, as the test grant, gets at least one 429. */
+/** The limiter's window: MCP_PER_MINUTE is counted in calendar minutes. */
+const minuteNow = () => Math.floor(Date.now() / 60_000);
+
+/**
+ * S1: a concurrent burst over the limit, as the test grant, gets at least one 429. A burst that runs into the next
+ * minute splits between two windows and can pass under both, so it is sent once more inside the new one.
+ */
 export async function burst(
   /** @type {Ctx} */ { get, report },
   /** @type {string} */ endpoint,
   /** @type {string} */ grant,
 ) {
   const count = MCP_PER_MINUTE + 5;
-  const answers = await Promise.all(
-    Array.from({ length: count }, () =>
-      get(endpoint, {
-        method: "POST",
-        headers: { ...MCP_HEADERS, "mcp-method": "tools/list", authorization: `Bearer ${grant}` },
-        body: envelope("tools/list"),
-      }),
-    ),
-  );
+  const send = async () => {
+    const answers = await Promise.all(
+      Array.from({ length: count }, () =>
+        get(endpoint, {
+          method: "POST",
+          headers: { ...MCP_HEADERS, "mcp-method": "tools/list", authorization: `Bearer ${grant}` },
+          body: envelope("tools/list"),
+        }),
+      ),
+    );
+    await Promise.allSettled(answers.map(async (a) => a.res?.body?.cancel()));
+    return answers;
+  };
+  const start = minuteNow();
+  let answers = await send();
+  if (!answers.some((a) => a.res?.status === 429) && minuteNow() !== start) answers = await send();
   const statuses = answers.map((a) => a.res?.status ?? 0);
-  await Promise.allSettled(answers.map(async (a) => a.res?.body?.cancel()));
   const limited = answers.filter((a) => a.res?.status === 429);
   if (limited.length === 0)
     report(

@@ -105,6 +105,8 @@ const MARGIN = new Set(
 );
 /** A line of prose stays this wide (CSS px) however wide its column, as sites set a measure. */
 const MEASURE = 720;
+/** An image this narrow (CSS px) is an icon: it never sets how wide its card is. */
+const ICON = 48;
 /** A site header or nav bar: its height, whatever it holds (a phone collapses its links into a menu). */
 const BAR = [64, 80];
 
@@ -154,7 +156,7 @@ export function placeImages(root, vp, fileOf) {
         .filter((d) => REPLACED.has(d.tag))
         .map((d) => boxOf(d, column).width),
     );
-    return width > 0 && width <= column / 2 ? width : 0;
+    return width > ICON && width <= column / 2 ? width : 0;
   };
   /** Lays out `el`'s children from `y` in a column; returns the height used. @param {El} el @param {number} y @param {number} column @param {number} font */
   const flow = (el, y, column, font) => {
@@ -231,7 +233,8 @@ export function placeImages(root, vp, fileOf) {
         const alike = (/** @type {El | string | undefined} */ next) =>
           typeof next !== "string" &&
           next?.tag === child.tag &&
-          next.attrs.class === child.attrs.class;
+          next.attrs.class === child.attrs.class &&
+          cardWidth(next, column) > 0;
         if (card) while (alike(list[last + 1])) last++;
         if (last > i) {
           const columns = Math.max(1, Math.floor((column * 1.05) / card));
