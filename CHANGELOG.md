@@ -1,5 +1,12 @@
 # @dustinedwards/site-runtime
 
+## 1.6.1
+
+### Patch Changes
+
+- site-runtime-ai-audit no longer reports a missing rate limit when its burst ran into the next minute.
+- site-runtime-images no longer reads a picture as a few pixels wide when earlier blocks of the same kind hold only icons.
+
 ## 1.6.0
 
 ### Minor Changes
