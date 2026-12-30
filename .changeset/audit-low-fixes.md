@@ -10,7 +10,7 @@ More small fixes from the code audit.
 - Cache purge: a failed purge keeps its tags, and a success clears only the tags it purged.
 - Doc room: comments brought in again are not stored twice.
 - Audit log: credentials in a client's id or name are cut.
-- Agent keys: a key two secrets share names no agent.
+- Agent keys: a key two secrets share is now refused, since it cannot say which agent called.
 - Access drift: an exclude rule it cannot read is reported, a body that is not JSON is an error, lists without a page count are followed, and calls time out after 15 s.
 - MCP sign-in: a callback with no code writes a sign-in row.
 - Passkeys: a failed last-use read no longer breaks the account page.
