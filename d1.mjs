@@ -63,7 +63,11 @@ export function chunked(items, size = IN_LIST_CHUNK) {
 export function rowsPerInsert(columns) {
   if (!Number.isInteger(columns) || columns < 1)
     throw new RangeError(`column count must be a positive integer, got ${columns}`);
-  return Math.max(1, Math.floor(D1_MAX_BOUND_PARAMS / columns));
+  if (columns > D1_MAX_BOUND_PARAMS)
+    throw new RangeError(
+      `one row of ${columns} columns is over D1's ${D1_MAX_BOUND_PARAMS} bound parameters`,
+    );
+  return Math.floor(D1_MAX_BOUND_PARAMS / columns);
 }
 
 /**

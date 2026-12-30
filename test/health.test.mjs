@@ -79,7 +79,8 @@ test("a check that hangs fails at the timeout; a warn check never makes it 503, 
     checks: [
       { name: "kv", level: "warn", run: () => new Promise(() => {}) },
       { name: "drift", level: "warn", run: async () => ({ ok: false, detail: "2 posts differ" }) },
-      { name: "auth-spike", level: "warn", alert: true, run: async () => false },
+      // No level given: an alert check is a warning, so it never fails a deploy gate.
+      { name: "auth-spike", alert: true, run: async () => false },
       { name: "stalled-spike", level: "warn", alert: true, run: () => new Promise(() => {}) },
     ],
     checkTimeoutMs: 20,

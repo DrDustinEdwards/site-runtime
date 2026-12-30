@@ -214,6 +214,13 @@ test("a failed purge is kept until one succeeds, and /health warns with only its
     assert.deepEqual(recorded, [[true, "delete a; save b"]]);
     await purgeCoalesced(cache, ["posts"], "later", record, noPause);
     assert.equal(calls.length, 2);
+    // One caller with more tags than a request takes: two requests, none over the limit.
+    const many = Array.from({ length: 150 }, (_, i) => `post:${i}`);
+    assert.equal(await purgeCoalesced(cache, many, "import", record, noPause), true);
+    assert.deepEqual(
+      calls.slice(2).map((tags) => tags.length),
+      [100, 50],
+    );
   }
 });
 

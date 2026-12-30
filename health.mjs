@@ -192,7 +192,7 @@ export function standardHealth(env, { backup, jobs }) {
  * @param {number} timeoutMs
  * @returns {Promise<CheckResult>}
  */
-async function runCheck({ name, level = "fail", alert = false, run }, timeoutMs) {
+async function runCheck({ name, alert = false, level = alert ? "warn" : "fail", run }, timeoutMs) {
   /** @type {string | undefined} */
   let detail;
   let failed = false;

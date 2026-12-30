@@ -56,7 +56,8 @@ export function trimReportUrl(value) {
     const url = new URL(value);
     return `${url.origin}${url.pathname}`;
   } catch {
-    return value.slice(0, 64);
+    // Not a URL the parser takes, but it may still carry a query: the part before it is all that is kept.
+    return value.split(/[?#]/, 1)[0]?.slice(0, 64);
   }
 }
 
@@ -215,13 +216,14 @@ async function readReport(request, max) {
 
 /**
  * The `allow` for a Workers Rate Limiting binding, keyed on the edge-set client address, which is counted and never
- * logged. A missing binding drops every report (still 204) rather than leaving the sink open.
+ * logged. A missing binding, or one that throws, drops the report (still 204) rather than leaving the sink open.
  * @param {{ limit(options: { key: string }): Promise<{ success: boolean }> } | undefined} binding
  * @returns {(request: Request) => Promise<boolean>}
  */
 export function rateLimitAllow(binding) {
   return async (request) =>
-    binding !== undefined && (await binding.limit({ key: clientIp(request) })).success;
+    binding !== undefined &&
+    (await binding.limit({ key: clientIp(request) }).catch(() => ({ success: false }))).success;
 }
 
 /**

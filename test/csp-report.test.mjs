@@ -102,6 +102,7 @@ test("both wire formats are read, with Integrity-Policy's and COEP's reports; ot
 test("a logged line carries no query string, and keywords are kept", () => {
   assert.equal(trimReportUrl("https://a.example.com/p?q=1#h"), "https://a.example.com/p");
   assert.equal(trimReportUrl("inline"), "inline");
+  assert.equal(trimReportUrl("/reset?token=abc#frag"), "/reset");
   assert.equal(trimReportUrl(""), undefined);
   const line = summarizeReport(legacy["csp-report"]);
   assert.deepEqual(line, {

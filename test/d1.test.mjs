@@ -21,6 +21,8 @@ test("chunked keeps D1 under 100 bound parameters", () => {
     [90, 90, 20],
   );
   assert.equal(rowsPerInsert(7), 14);
+  // A row wider than the limit fits in no insert, so it is refused rather than sent one at a time to fail in D1.
+  assert.throws(() => rowsPerInsert(101), /bound parameters/);
 });
 
 test("likeContains matches %, _ and \\ as typed", () => {

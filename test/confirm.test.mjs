@@ -26,5 +26,7 @@ test("a perform must name the claims it acts on", async () => {
   const keys = ["a".repeat(64)];
   const { token } = await mintConfirm({ keys, claims: { actor: "a@example.com" } });
   await assert.rejects(redeemConfirm({ keys, token }), TypeError);
+  // An empty `expect` would bind the token to nothing.
+  await assert.rejects(redeemConfirm({ keys, token, expect: {} }), TypeError);
   assert.equal((await redeemConfirm({ keys, token, expect: { actor: "a@example.com" } })).ok, true);
 });

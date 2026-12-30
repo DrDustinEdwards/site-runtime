@@ -355,6 +355,17 @@ test("PLANT: a row written before client_name and one that names its client veri
   const rows = all(db);
   assert.equal(rows[1].client_name, null); // the old format: no name, the hash it always had
   assert.equal(rows[2].client_name, "Sample Bot");
+  // A client that names itself with an address: the copies of this log cannot be edited, so none is stored.
+  const named = storage();
+  const other = new ToolCallLog(named.state, { AUDIT_SIGNING_KEY: KEY_A });
+  await append(other, {
+    ...base,
+    callId: "addr",
+    clientId: "b@example.com",
+    clientName: "Bot of b@example.com",
+  });
+  const kept = all(named.db).at(-1);
+  assert.doesNotMatch(`${kept.client_id} ${kept.client_name}`, /b@example\.com/);
   assert.deepEqual(await verifyAuditChain(rows, { keys: [key.publicKey] }), {
     ok: true,
     hashed: 3,

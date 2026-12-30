@@ -100,7 +100,12 @@ export function purgeCoalesced(cache, tags, why, record, pause = wait) {
       await pause(PURGE_WINDOW_MS);
       if (openBatch === batch) openBatch = null;
       const reason = [...batch.whys].join("; ");
-      const purged = await purgeTags(cache, [...batch.tags], reason);
+      // One caller may bring more tags than a request takes, so the batch goes out a request's worth at a time.
+      const all = [...batch.tags];
+      /** @type {boolean | null} */
+      let purged = true;
+      for (let i = 0; i < all.length && purged; i += PURGE_MAX_TAGS)
+        purged = await purgeTags(cache, all.slice(i, i + PURGE_MAX_TAGS), reason);
       await record(purged, reason);
       return purged;
     })();
