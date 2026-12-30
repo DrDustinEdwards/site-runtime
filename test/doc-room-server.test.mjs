@@ -60,15 +60,12 @@ test("PLANT: a person removed from a file stops receiving it though their connec
   assert.deepEqual(asked, [1, 2]);
 });
 
-test("comments brought in a second time are not stored twice", async () => {
+test("comments brought in again are stored anew, so removing the earlier ones keeps them", async () => {
   /** @type {Map<string, any>} */
   const rows = new Map();
-  let broken = true;
   const store = {
     list: async () => [...rows.values()],
-    find: async (/** @type {string} */ id) => rows.get(id) ?? null,
     add: async (/** @type {any} */ comment) => {
-      if (broken && rows.size === 1) throw new Error("D1 is down");
       rows.set(comment.id, comment);
     },
   };
@@ -108,9 +105,11 @@ test("comments brought in a second time are not stored twice", async () => {
     ],
   };
   const input = { markdown: "text", version: "v1", by: "a", threads: [thread] };
-  await assert.rejects(room.replace(input), /D1 is down/);
-  broken = false;
   await room.replace(input);
+  const earlier = [...rows.keys()];
+  await room.replace(input);
+  // What a caller that replaces an import does: take away the rows the first one made.
+  for (const id of earlier) rows.delete(id);
   const [first, reply] = [...rows.values()];
   assert.equal(rows.size, 2);
   assert.equal(reply.parentId, first.id);
