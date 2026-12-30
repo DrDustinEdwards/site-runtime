@@ -367,4 +367,16 @@ test("a purge of one tag that succeeds does not clear another tag's failure", as
   await record(false, ["post:a"]);
   await new Renderer().purgePages("write", ["post:z"]);
   assert.deepEqual(held(), ["post:a"]);
+
+  // A batch that fails at its second request keeps only the tags of that one and after.
+  const answers = [{ success: true }, { success: false }];
+  const many = Array.from({ length: 150 }, (_, i) => `post:${i}`);
+  await purgeCoalesced(
+    { purge: async () => answers.shift() ?? { success: false } },
+    many,
+    "import",
+    (purged, _why, tags) => record(/** @type {boolean} */ (purged), tags),
+    async () => {},
+  );
+  assert.deepEqual(held(), ["post:a", ...many.slice(100)]);
 });

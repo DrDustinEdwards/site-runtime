@@ -117,9 +117,14 @@ export function purgeCoalesced(cache, tags, why, record, pause = wait) {
       const all = [...batch.tags];
       /** @type {boolean | null} */
       let purged = true;
-      for (let i = 0; i < all.length && purged; i += PURGE_MAX_TAGS)
-        purged = await purgeTags(cache, all.slice(i, i + PURGE_MAX_TAGS), reason);
-      await record(purged, reason, all);
+      let sent = 0;
+      for (; sent < all.length; sent += PURGE_MAX_TAGS) {
+        purged = await purgeTags(cache, all.slice(sent, sent + PURGE_MAX_TAGS), reason);
+        if (!purged) break;
+      }
+      // The requests before a failed one did purge, so only the rest are recorded as failed.
+      if (purged === false && sent > 0) await record(true, reason, all.slice(0, sent));
+      await record(purged, reason, purged === false ? all.slice(sent) : all);
       return purged;
     })();
   }

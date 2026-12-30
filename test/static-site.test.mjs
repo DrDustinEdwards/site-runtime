@@ -148,7 +148,7 @@ test("untransformedPages sends a page no-transform, compressed here, its ETag we
 test("site-runtime-headers refuses a --header with a blank name or a line break", () => {
   const bin = fileURLToPath(new URL("../bin/site-runtime-headers.mjs", import.meta.url));
   const out = join(tmpdir(), `headers-${process.pid}`);
-  for (const header of [" : x", "a b: x", "x-a: 1\n/*"]) {
+  for (const header of [" : x", "a b: x", "x-a: 1\n/*", "X-Foo"]) {
     const run = spawnSync(process.execPath, [
       bin,
       "--site",
