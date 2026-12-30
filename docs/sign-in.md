@@ -395,8 +395,8 @@ export async function action({ request, context }: Route.ActionArgs) {
 - `signInFormAction(auth, request, form, site)`: a post with `intent=code` signs in with the typed code
   (`signInWithCode`); any other asks for the mail (`requestSignInLink`). Both go through `auth.handler`, never
   `auth.api`, because only the handler runs Better Auth's limiter and the Turnstile check (Grok audit TX-4). The handler
-  gets the origin, `cf-connecting-ip` and the user agent, and with a typed code the one `CODE_COOKIE`, nothing else of
-  the browser's; a signed-in code answers only the session's `Set-Cookie`. A link request says "sent" for every
+  gets the origin, `cf-connecting-ip` and the user agent, and with a typed code `CODE_COOKIE`, `DEVICE_COOKIE` and the request's `cf`, nothing
+  else of the browser's; a signed-in code answers only the session's `Set-Cookie`. A link request says "sent" for every
   address. The answer is `{ state: { sent, error, codeError }, status, headers? }` for the page, or `{ location,
   headers }` for the redirect. A sent mail's `headers` carry the cookie that ties the code to this browser: the page
   must send them, or its code is refused (`other-browser`). `requestSignInLink` answers `{ status: "sent", headers }` or

@@ -355,7 +355,7 @@ export function accountEvents(siteName, sendSecurityNotice, db, details) {
             safely(async () => {
               const newSession = ctx.context.newSession;
               /** @type {User | undefined} */
-              const user = ctx.context.session?.user ?? newSession?.user;
+              const user = newSession?.user ?? ctx.context.session?.user;
               const event = authEvent({
                 path: ctx.path,
                 params: ctx.params,
