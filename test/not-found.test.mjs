@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { d1 } from "./sqlite-d1.mjs";
 import { test } from "node:test";
+import { tokenPattern } from "../log.mjs";
 
 import {
   NOT_FOUND_DAILY_ROWS,
@@ -50,6 +51,22 @@ test("a 404 to a GET adds to its path's row for the day; the query, a POST and a
   );
   assert.equal(rows[0]?.day, notFoundKey(new URL("https://example.com/"), new Date()).day);
   assert.equal(notFoundKey(new URL("https://example.com/_.data")).path, "/");
+  // A token route's token is never kept: the site's pattern cuts it before the row is written.
+  countNotFound(
+    store,
+    new Request("https://example.com/invite/s3cr3t-token/x"),
+    notFound,
+    ctx,
+    tokenPattern(["invite"]),
+  );
+  await Promise.all(pending);
+  assert.deepEqual(
+    store.db
+      .prepare("SELECT path FROM page_404_daily WHERE path LIKE '/invite/%'")
+      .all()
+      .map((r) => r.path),
+    ["/invite/[token]/x"],
+  );
   // Past the day's cap a new path folds into "(overflow)"; a counted one still adds.
   store.db
     .prepare(
@@ -141,6 +158,8 @@ test("the redirect table: one step adds a 301, a chain is one hop, a loop is ref
     ["/old", "/new", 301],
   ]);
   await assert.rejects(addRedirect(store, { from: "/new", to: "/old" }), /loop/);
+  await assert.rejects(addRedirect(store, { from: "/new", to: "/old?page=2" }), /loop/);
+  await assert.rejects(addRedirect(store, { from: "/solo", to: "/solo?again=1" }), /loop/);
   assert.throws(() => redirectEntry({ from: "/a", to: "//evil.example/" }), /to is a path/);
 
   const get = await tableRedirect(

@@ -192,7 +192,7 @@ function resultLine(json) {
 
 /**
  * The page. Everything a client or a caller chose (a client name, a tool's result) is escaped.
- * @param {{ name: string, email: string, csrf: string, grants: GrantSummary[], keys: string[], probe: boolean, log: AuditLogRow[] | null | "owner", before: number | null, notice: string, people: Map<string, string> }} view
+ * @param {{ name: string, email: string, csrf: string, grants: GrantSummary[], keys: string[], probe: boolean, log: AuditLogRow[] | null | "owner" | "unread", before: number | null, notice: string, people: Map<string, string> }} view
  * `people` maps a principal id to the address it stands for, for the admins this page can name; the log keeps only the id.
  */
 function page({ name, email, csrf, grants, keys, probe, log, before, notice, people }) {
@@ -255,12 +255,14 @@ ${
     ? "<p>No tool-call log.</p>"
     : log === "owner"
       ? "<p>Owner only.</p>"
-      : rows.length
-        ? `<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Event</th><th>Caller</th><th>Tool</th><th>Result</th></tr></thead><tbody>
+      : log === "unread"
+        ? "<p>The tool-call log could not be read.</p>"
+        : rows.length
+          ? `<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Event</th><th>Caller</th><th>Tool</th><th>Result</th></tr></thead><tbody>
 ${logRows}
 </tbody></table></div>
 ${older}`
-        : "<p>No calls yet.</p>"
+          : "<p>No calls yet.</p>"
 }
 ${before ? `<p><a href="${OWNER_PATH}">Newest calls</a></p>` : ""}
 </body></html>`;
@@ -425,10 +427,15 @@ export function ownerPage({ name, admit, server, readsLog = () => true }) {
       if (url.pathname === OWNER_PATH && request.method === "GET") {
         if (!signedIn) return startSignIn(request, env);
         const before = Number(url.searchParams.get("before")) || null;
-        /** @type {AuditLogRow[] | null | "owner"} */
+        /** @type {AuditLogRow[] | null | "owner" | "unread"} */
         let log = null;
         if (env.TOOL_CALL_LOG)
-          log = signedIn.log ? await readAuditLog(env, { before: before ?? undefined }) : "owner";
+          log = signedIn.log
+            ? // A log that cannot be read leaves the grants and their Revoke buttons on the page.
+              await readAuditLog(env, { before: before ?? undefined }).catch(
+                () => /** @type {const} */ ("unread"),
+              )
+            : "owner";
         const notice = url.searchParams.get("revoked") ? "Grant revoked." : "";
         const html = page({
           name,
@@ -440,8 +447,7 @@ export function ownerPage({ name, admit, server, readsLog = () => true }) {
           log,
           before,
           notice,
-          people:
-            log === null || log === "owner" ? new Map() : await knownPeople(env, signedIn.email),
+          people: Array.isArray(log) ? await knownPeople(env, signedIn.email) : new Map(),
         });
         return compressUntransformed(respond(html, 200, "text/html; charset=utf-8"), request);
       }

@@ -108,16 +108,21 @@ const dayOf = (at) => Math.floor(at / DAY_MS) * DAY_MS;
 
 /**
  * The row a 404 counts against: UTC midnight of `now` in epoch milliseconds, the pathname cut to NOT_FOUND_PATH_MAX,
- * and its kind. Never the query.
+ * and its kind. Never the query, and with `tokenPath` (./log's `tokenPattern`) never a token route's token.
  * @param {URL} url
  * @param {Date} [now]
+ * @param {RegExp} [tokenPath]
  * @returns {{ day: number, path: string, kind: "page" | "probe" }}
  */
-export function notFoundKey(url, now = new Date()) {
+export function notFoundKey(url, now = new Date(), tokenPath) {
   const page = url.pathname.endsWith("/_.data")
     ? url.pathname.slice(0, -"_.data".length)
     : url.pathname.replace(/\.data$/, "");
-  const path = (page || "/").slice(0, NOT_FOUND_PATH_MAX);
+  const whole = page || "/";
+  const path = (tokenPath ? whole.replace(tokenPath, "/$1/[token]") : whole).slice(
+    0,
+    NOT_FOUND_PATH_MAX,
+  );
   return { day: dayOf(now.getTime()), path, kind: NOT_FOUND_PROBE.test(path) ? "probe" : "page" };
 }
 
@@ -146,10 +151,11 @@ export function referrerHost(referer) {
  * @param {URL} url
  * @param {Date} [now]
  * @param {string | null} [referer] the request's Referer header; only its host is kept
+ * @param {RegExp} [tokenPath]
  * @returns {Promise<void>}
  */
-export async function recordNotFound(db, url, now = new Date(), referer = null) {
-  const { day, path, kind } = notFoundKey(url, now);
+export async function recordNotFound(db, url, now = new Date(), referer = null, tokenPath) {
+  const { day, path, kind } = notFoundKey(url, now, tokenPath);
   await db
     .prepare(UPSERT)
     .bind(crypto.randomUUID(), day, path, referrerHost(referer), kind, NOT_FOUND_DAILY_ROWS)
@@ -163,9 +169,10 @@ export async function recordNotFound(db, url, now = new Date(), referer = null) 
  * @param {Request} request
  * @param {Response | { status: number }} response
  * @param {{ waitUntil(promise: Promise<unknown>): void }} ctx
+ * @param {RegExp} [tokenPath] the site's token routes (./log's `tokenPattern`), counted as `/<route>/[token]`
  * @returns {void}
  */
-export function countNotFound(db, request, response, ctx) {
+export function countNotFound(db, request, response, ctx, tokenPath) {
   if (response.status !== 404 || request.method !== "GET") return;
   if (pending >= NOT_FOUND_MAX_PENDING) return;
   const url = new URL(request.url);
@@ -178,6 +185,7 @@ export function countNotFound(db, request, response, ctx) {
           url,
           new Date(),
           request.headers.get("referer"),
+          tokenPath,
         ),
       )
       .catch((error) => logEvent("not_found_count_failed", { error }, { level: "error" }))
@@ -370,7 +378,7 @@ export async function addRedirect(db, entry, { now = new Date() } = {}) {
   const row = redirectEntry(entry);
   if (row.to.startsWith("/")) {
     const lookup = d1Redirects(db);
-    let at = row.to;
+    let at = tablePath(row.to.split(/[?#]/)[0]);
     for (let hops = 0; hops <= MAX_HOPS; hops++) {
       if (at === row.from)
         throw new Error(`addRedirect: ${row.from} to ${row.to} would make a loop`);

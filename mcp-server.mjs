@@ -355,11 +355,11 @@ export async function invokeTool(env, server, { caller, tool, args, meta, signal
   try {
     output = await run(signal);
   } catch (error) {
-    const text = `threw: ${errorMessage(error)}`.slice(0, 1000);
+    const thrown = failed(`threw: ${errorMessage(error)}`);
     await recordAudit(env, {
       ...row,
       phase: "finished",
-      result: { isError: true, text, ...(signal?.aborted ? { canceled: true } : {}) },
+      result: { ...loggedResult(thrown), ...(signal?.aborted ? { canceled: true } : {}) },
     });
     throw error;
   }
@@ -460,7 +460,7 @@ export function outsideResult(label, value) {
   ];
   return typeof value === "string"
     ? { content }
-    : { content, structuredContent: { notice: OUTSIDE_DATA_NOTICE, ...value } };
+    : { content, structuredContent: { ...value, notice: OUTSIDE_DATA_NOTICE } };
 }
 
 /**

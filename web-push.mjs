@@ -206,7 +206,8 @@ export function vapidJwt(vapid, audience, subject, now) {
 }
 
 /** Encrypt and send one payload to one subscription. Never throws on a push service's
- *  answer; a network error is returned as status 0.
+ *  answer; a network error, or a subscription or payload that cannot be encrypted here, is
+ *  returned as status 0 and never as gone.
  * @param {VapidKey} vapid
  * @param {string} subject
  * @param {PushSubscriptionKeys} sub
@@ -217,14 +218,14 @@ export function vapidJwt(vapid, audience, subject, now) {
  */
 export async function sendPush(vapid, subject, sub, payload, now, fetcher = timedFetch) {
   const problem = subscriptionProblem(sub);
-  if (problem) return { status: 0, gone: true };
+  if (problem) return { status: 0, gone: false };
   /** @type {Uint8Array} */
   let body;
   try {
     body = await encryptPayload(sub, utf8(JSON.stringify(payload)));
   } catch {
-    // A key that is the right length but not a point on the curve: no push to this subscription can ever work.
-    return { status: 0, gone: true };
+    // A key that is not a point on the curve, or a payload that is not JSON: nothing the push service said.
+    return { status: 0, gone: false };
   }
   /** @type {string} */
   let jwt;

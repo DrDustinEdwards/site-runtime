@@ -369,7 +369,7 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
       const path = new URL(request.url).pathname;
       if (!path.startsWith("/api/") && !path.startsWith("/preview/")) {
         const db = options.notFoundDb?.(env) ?? /** @type {any} */ (env).DB;
-        if (db) countNotFound(db, request, response, ctx);
+        if (db) countNotFound(db, request, response, ctx, tokenPath);
       }
       await site.routesReady();
       return response;

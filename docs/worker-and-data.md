@@ -351,7 +351,8 @@ return response;
 
 - Only the pathname, cut to 512 characters (`NOT_FOUND_PATH_MAX`), never the query (it can carry a token). Of the
   Referer only the host of an http or https URL (`referrerHost`), never its path or query; no user agent or address.
-  `notFoundKey(url, now)` is the row's `{ day, path, kind }`.
+  `notFoundKey(url, now)` is the row's `{ day, path, kind }`. A fifth argument to `countNotFound`, `./log`'s
+  `tokenPattern(routes)`, counts a token route as `/<route>/[token]`; `siteWorker` passes its `tokenRoutes`.
 - `kind` is "probe" for a path an exploit scanner guesses, else "page". `NOT_FOUND_PROBE` holds Capsid's traffic
   report's list too: any `/wp-` (`/wp-admin`, `/wp-content`), server scripts (`.php`, `.asp`, `.jsp`, `.cgi`,
   `/cgi-bin/`, `/xmlrpc`), dumps and config (`.sql`, `.bak`, `.env`, `.ini`, `.yml`, `.db`, `/config.json`,
@@ -569,7 +570,7 @@ throws with a message that names the fix and never the plaintext.
 `./web-push` sends one payload to one browser subscription from the Worker: RFC 8291 encryption (aes128gcm) and an RFC
 8292 VAPID signature, on WebCrypto. `readVapidKey(secret)` reads a P-256 private JWK (or says why it cannot),
 `subscriptionProblem(sub)` refuses an endpoint that is not https on a known push service, and `sendPush(vapid, subject,
-sub, payload, now)` answers `{ status, gone }`, `gone` meaning stop sending to it (404 or 410).
+sub, payload, now)` answers `{ status, gone }`, `gone` meaning stop sending to it (404 or 410); a subscription or payload it cannot encrypt is `status: 0`, never gone.
 
 ## PDFs
 
