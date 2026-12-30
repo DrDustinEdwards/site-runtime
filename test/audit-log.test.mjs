@@ -466,3 +466,18 @@ test("PLANT: no email reaches a stored row: the caller is a stable principal id,
     text: "mail to [email]",
   });
 });
+
+test("a credential in a client's id or name is cut before the row is stored", async () => {
+  const { db, state } = storage();
+  const log = new ToolCallLog(state, { AUDIT_SIGNING_KEY: KEY_A });
+  const token = `ghp_${"a".repeat(36)}`;
+  await append(log, {
+    callId: "c1",
+    phase: "started",
+    caller: "agent:grok",
+    clientId: `id ${token}`,
+    clientName: `Bearer ${"b".repeat(32)}`,
+  });
+  const row = all(db).at(-1);
+  assert.deepEqual([row?.client_id, row?.client_name], ["id [key]", "[key]"]);
+});

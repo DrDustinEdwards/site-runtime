@@ -193,3 +193,43 @@ test("an application its roster guards is meant to admit everyone with a login; 
     "no Allow policy admits everyone with a login, so a person added to the roster cannot sign in",
   ]);
 });
+
+test("an exclude that cannot be read is reported, a broken body is an error, and a full page is followed", async () => {
+  const api = (/** @type {(path: string, page: number) => Response} */ answer) =>
+    accessAllowed({
+      accountId: "acc",
+      appName: "A",
+      token: TOKEN,
+      fetch: /** @type {typeof fetch} */ (
+        async (/** @type {string} */ url, /** @type {RequestInit} */ init) => {
+          assert.ok(init.signal, "every call is bounded");
+          const at = new URL(url);
+          return answer(at.pathname, Number(at.searchParams.get("page")));
+        }
+      ),
+    });
+  const ok = (/** @type {unknown} */ result) => Response.json({ success: true, result });
+  const others = Array.from({ length: 100 }, (_, i) => ({ id: `o${i}`, name: `o${i}` }));
+  const allowed = await api((path, page) => {
+    if (path.endsWith("/apps")) return ok(page === 1 ? others : [{ id: "a", name: "A" }]);
+    if (path.endsWith("/groups/g")) return ok({ name: "Out", include: [{ geo: {} }] });
+    return ok([
+      {
+        name: "P",
+        decision: "allow",
+        include: [{ everyone: {} }],
+        exclude: [{ email_domain: { domain: "x.test" } }, { group: { id: "g" } }],
+      },
+    ]);
+  });
+  assert.deepEqual(allowed.open, [
+    'policy "P": everyone',
+    'policy "P": an exclude of every address at x.test, which cannot be read',
+    'policy "P": an exclude of group "Out": a geo rule, which cannot be read',
+  ]);
+  assert.deepEqual(rosterGatedFindings(allowed), []);
+  await assert.rejects(
+    api(() => new Response("<html>")),
+    /200 with a body that is not JSON/,
+  );
+});

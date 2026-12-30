@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { staticSite } from "../static-site.mjs";
 
@@ -139,4 +143,22 @@ test("untransformedPages sends a page no-transform, compressed here, its ETag we
   assert.equal(missing.headers.get("Cache-Control"), "private, no-store, no-transform");
   const file = await fetch(new Request("https://example.com/app.js"), env);
   assert.equal(file.headers.get("Cache-Control"), null);
+});
+
+test("site-runtime-headers refuses a --header with a blank name or a line break", () => {
+  const bin = fileURLToPath(new URL("../bin/site-runtime-headers.mjs", import.meta.url));
+  const out = join(tmpdir(), `headers-${process.pid}`);
+  for (const header of [" : x", "a b: x", "x-a: 1\n/*"]) {
+    const run = spawnSync(process.execPath, [
+      bin,
+      "--site",
+      "none",
+      "--out",
+      out,
+      "--header",
+      header,
+    ]);
+    assert.match(String(run.stderr), /is not "Name: value"/, header);
+    assert.equal(run.status, 2);
+  }
 });

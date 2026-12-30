@@ -99,7 +99,17 @@ export async function auditPage({
   await inParallel([...originals], PARALLEL, async (/** @type {string} */ src) => {
     const got = await load(src, READ_LIMIT);
     const file = got.status === 200 ? readImage(got.bytes) : null;
-    if (!file) return;
+    if (!file) {
+      add(
+        "unmeasured",
+        "D2",
+        src,
+        got.status === 200
+          ? "this original could not be read as an image, so its metadata and headers went unchecked"
+          : `this original answered ${got.status || got.error}, so its metadata and headers went unchecked`,
+      );
+      return;
+    }
     files.set(src, file);
     const kind = file.type.slice(6).toUpperCase();
     if (file.private.length)

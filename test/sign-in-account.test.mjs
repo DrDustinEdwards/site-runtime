@@ -518,3 +518,24 @@ test("pruneExpiredAuth drops old rate-limit rows, and runs on a site without the
   db.db.exec("DROP TABLE rate_limit");
   await pruneExpiredAuth(db, now);
 });
+
+test("a failed read of a passkey's last use still lists the passkeys", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const auth = {
+    api: {
+      getSession: async () => ({ user: { id: "u1" } }),
+      listPasskeys: async () => [{ id: "k1", name: "Phone", createdAt: new Date() }],
+    },
+  };
+  const db = {
+    prepare: () => {
+      throw new Error("D1 is down");
+    },
+  };
+  const rows = await accountPasskeys(
+    auth,
+    new Request("https://example.com/account"),
+    /** @type {never} */ (db),
+  );
+  assert.equal(rows?.length, 1);
+});

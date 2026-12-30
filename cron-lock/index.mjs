@@ -77,9 +77,10 @@ export async function missedJobs(db, lists, now = Date.now()) {
   const names = [...jobs.keys()];
   const { results } = await db
     .prepare(
-      `SELECT name, last_started_at, last_ok_at, last_failed_at FROM cron_runs WHERE name IN (${names.map((_, i) => `?${i + 1}`).join(", ")})`,
+      // One bound parameter whatever the number of jobs: D1 takes at most 100 in a statement.
+      "SELECT name, last_started_at, last_ok_at, last_failed_at FROM cron_runs WHERE name IN (SELECT value FROM json_each(?1))",
     )
-    .bind(...names)
+    .bind(JSON.stringify(names))
     .all();
   const runs = new Map(
     /** @type {{ name: string, last_started_at: number | null, last_ok_at: number | null, last_failed_at: number | null }[]} */ (

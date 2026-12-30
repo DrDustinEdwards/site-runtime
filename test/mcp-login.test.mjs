@@ -370,3 +370,33 @@ test("describeRedirect: a loopback host or an app's own scheme is an app on this
   });
   assert.equal(describeRedirect("https://localhost.example.com/cb").local, false);
 });
+
+test("a callback with no code leaves a refused sign-in row", async () => {
+  /** @type {any[]} */
+  const rows = [];
+  const audited = loginHandler({
+    name: "Sample Admin",
+    scopes: { read: "s.read", write: "s.write" },
+    about: "<p>Sample.</p>",
+    admit: isAdminUser,
+    audit: { name: "sample", version: "1" },
+  });
+  const { env } = setup();
+  env.TOOL_CALL_LOG = {
+    idFromName: () => "log",
+    get: () => ({
+      fetch: async (/** @type {string} */ _url, /** @type {RequestInit} */ init) => {
+        rows.push(JSON.parse(String(init.body)));
+        return new Response(null, { status: 204 });
+      },
+    }),
+  };
+  env.OAUTH_PROVIDER.finishUpstream = async () => ({
+    request: AUTH_REQUEST,
+    data: {},
+    headers: new Headers(),
+  });
+  await audited.fetch(new Request(`${ORIGIN}/callback?error=access_denied&state=s`), env);
+  assert.equal(rows.length, 1);
+  assert.match(JSON.stringify(rows[0]), /no-code/);
+});

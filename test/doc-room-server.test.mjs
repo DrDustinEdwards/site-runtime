@@ -59,3 +59,59 @@ test("PLANT: a person removed from a file stops receiving it though their connec
   // Inside the window nobody is asked again.
   assert.deepEqual(asked, [1, 2]);
 });
+
+test("comments brought in a second time are not stored twice", async () => {
+  /** @type {Map<string, any>} */
+  const rows = new Map();
+  let broken = true;
+  const store = {
+    list: async () => [...rows.values()],
+    find: async (/** @type {string} */ id) => rows.get(id) ?? null,
+    add: async (/** @type {any} */ comment) => {
+      if (broken && rows.size === 1) throw new Error("D1 is down");
+      rows.set(comment.id, comment);
+    },
+  };
+  class Room extends DocRoom {
+    get model() {
+      return /** @type {never} */ ({
+        isSeeded: () => true,
+        readMeta: () => ({}),
+        load() {},
+        markdown: () => "text",
+      });
+    }
+    get comments() {
+      return /** @type {never} */ (store);
+    }
+    async mirror() {}
+    async __unsafe_ensureInitialized() {}
+    sendCustomMessage() {}
+    getConnections() {
+      return /** @type {never} */ ([]);
+    }
+  }
+  const room = new Room(
+    /** @type {never} */ ({
+      id: { name: "room", toString: () => "room" },
+      storage: { sql: { exec: () => ({ toArray: () => [] }) } },
+    }),
+    /** @type {never} */ ({}),
+  );
+  const thread = {
+    from: 0,
+    to: 4,
+    quote: "text",
+    comments: [
+      { personId: 1, body: "first" },
+      { personId: 2, body: "reply" },
+    ],
+  };
+  const input = { markdown: "text", version: "v1", by: "a", threads: [thread] };
+  await assert.rejects(room.replace(input), /D1 is down/);
+  broken = false;
+  await room.replace(input);
+  const [first, reply] = [...rows.values()];
+  assert.equal(rows.size, 2);
+  assert.equal(reply.parentId, first.id);
+});

@@ -18,6 +18,25 @@ import {
 } from "../edge-cache.mjs";
 import { healthResponse, purgeCheck } from "../health.mjs";
 
+/** KV over a Map. */
+const mapKv = (/** @type {Map<string, string>} */ store) => ({
+  get: async (/** @type {string} */ k) => store.get(k) ?? null,
+  put: async (/** @type {string} */ k, /** @type {string} */ v) => void store.set(k, v),
+  delete: async (/** @type {string} */ k) => void store.delete(k),
+});
+
+/** A Renderer whose purge succeeds, recording in `kv`. */
+function purgingRenderer(/** @type {ReturnType<typeof mapKv>} */ kv) {
+  globalThis.scheduler ??= { wait: (ms) => new Promise((done) => setTimeout(done, ms)) };
+  return withPurgePages(
+    class {
+      ctx = { cache: { purge: async () => ({ success: true }) } };
+      env = { KV: kv };
+    },
+    { kv: (env) => env.KV },
+  );
+}
+
 // A stored page is handed to everyone: an error page, or one with no Cache-Control, must never be kept.
 test("only a shared 200 keeps its edge header, and a reader with a cookie is told no-store", () => {
   const shared = () => new Headers(publicPageHeaders());
@@ -157,11 +176,7 @@ test("the key drops tracking parameters, sorts the rest and adds the page's dime
 
 test("a failed purge is kept until one succeeds, and /health warns with only its time", async () => {
   const store = new Map();
-  const kv = {
-    get: async (k) => store.get(k) ?? null,
-    put: async (k, v) => void store.set(k, v),
-    delete: async (k) => void store.delete(k),
-  };
+  const kv = mapKv(store);
   const status = async () => await (await healthResponse({ checks: [purgeCheck(kv)] })).json();
   assert.equal((await status()).status, "pass");
   await recordPurge(kv, "save draft secret-title", false);
@@ -170,16 +185,7 @@ test("a failed purge is kept until one succeeds, and /health warns with only its
   assert.doesNotMatch(warned.checks[0].detail, /secret-title/);
   await recordPurge(kv, "again", null);
   assert.equal((await status()).status, "warn");
-  const { Renderer } = {
-    Renderer: withPurgePages(
-      class {
-        ctx = { cache: { purge: async () => ({ success: true }) } };
-        env = { KV: kv };
-      },
-      { kv: (env) => env.KV },
-    ),
-  };
-  globalThis.scheduler ??= { wait: (ms) => new Promise((done) => setTimeout(done, ms)) };
+  const Renderer = purgingRenderer(kv);
   assert.equal(await new Renderer().purgePages("write"), true);
   assert.equal((await status()).status, "pass");
   const limited = { success: false, errors: [{ code: 1134 }] };
@@ -340,4 +346,25 @@ test("an HTML page leaves with no-transform, and nothing else is touched", async
   assert.equal(untransformedPage(feed), feed);
   const bare = new Response("<p>", { headers: { "Content-Type": "text/html" } });
   assert.equal(untransformedPage(bare), bare);
+});
+
+test("a purge of one tag that succeeds does not clear another tag's failure", async () => {
+  const store = new Map();
+  const kv = mapKv(store);
+  const record = (/** @type {boolean} */ purged, /** @type {string[]} */ tags) =>
+    recordPurge(kv, "write", purged, console.error, tags);
+  const held = () => JSON.parse(store.get("purge:failed") ?? "null")?.tags;
+  await record(false, ["post:a"]);
+  await record(false, ["post:b"]);
+  await record(true, ["post:c"]);
+  assert.deepEqual(held(), ["post:a", "post:b"]);
+  await record(true, ["post:a"]);
+  assert.deepEqual(held(), ["post:b"]);
+  await record(true, ["post:b"]);
+  assert.equal(store.size, 0);
+
+  const Renderer = purgingRenderer(kv);
+  await record(false, ["post:a"]);
+  await new Renderer().purgePages("write", ["post:z"]);
+  assert.deepEqual(held(), ["post:a"]);
 });

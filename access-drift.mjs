@@ -23,6 +23,7 @@ import { jsonResponse, textResponse } from "./http.mjs";
 import { logEvent } from "./log.mjs";
 
 const API = "https://api.cloudflare.com/client/v4";
+const API_TIMEOUT_MS = 15_000;
 
 /** Where a site serves its hashed admin list unless it names another path; under /admin, which its Access app covers. */
 export const ADMIN_LIST_PATH = "/admin/access-drift";
@@ -65,15 +66,16 @@ export async function accessAllowed({ accountId, appName, token, fetch: get = gl
   const call = async (path) => {
     const response = await get(`${API}/accounts/${accountId}${path}`, {
       headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
-    const body = /** @type {any} */ (await response.json().catch(() => ({})));
-    if (!response.ok || body.success === false) {
-      const why = (body.errors ?? [])
+    const body = /** @type {any} */ (await response.json().catch(() => null));
+    if (!response.ok || !body || body.success === false) {
+      const why = (body?.errors ?? [])
         .map((/** @type {{ message?: string }} */ e) => e.message)
         .filter(Boolean)
         .join("; ");
       throw new Error(
-        `Cloudflare API ${path.split("?")[0]}: ${response.status}${why ? ` ${why}` : ""}`,
+        `Cloudflare API ${path.split("?")[0]}: ${response.status}${why ? ` ${why}` : body ? "" : " with a body that is not JSON"}`,
       );
     }
     return body;
@@ -83,8 +85,11 @@ export async function accessAllowed({ accountId, appName, token, fetch: get = gl
     const rows = [];
     for (let page = 1; ; page++) {
       const body = await call(`${path}${path.includes("?") ? "&" : "?"}page=${page}&per_page=100`);
-      rows.push(...(Array.isArray(body.result) ? body.result.flat() : []));
-      if (!body.result_info?.total_pages || page >= body.result_info.total_pages) return rows;
+      const found = Array.isArray(body.result) ? body.result.flat() : [];
+      rows.push(...found);
+      // Without a page count, a full page may not be the last.
+      const pages = body.result_info?.total_pages;
+      if (pages ? page >= pages : found.length < 100) return rows;
     }
   };
 
@@ -139,8 +144,11 @@ export async function accessAllowed({ accountId, appName, token, fetch: get = gl
       if (rule.email?.email) inside.delete(normal(rule.email.email));
       else if (rule.email_list?.id)
         for (const email of await list(rule.email_list.id)) inside.delete(email);
-      else if (rule.group?.id)
-        for (const email of (await group(rule.group.id, seen)).emails) inside.delete(email);
+      else if (rule.group?.id) {
+        const found = await group(rule.group.id, seen);
+        for (const email of found.emails) inside.delete(email);
+        wide.push(...found.open.map((r) => `${where}: an exclude of ${r}, which cannot be read`));
+      } else wide.push(`${where}: an exclude of ${describe(rule)}, which cannot be read`);
     }
     return { emails: inside, open: wide };
   };
@@ -194,7 +202,8 @@ function describe(rule) {
  */
 export function rosterGatedFindings(allowed) {
   const everyone = (/** @type {string} */ rule) => rule.endsWith(": everyone");
-  const out = allowed.open.filter((rule) => !everyone(rule));
+  // An exclude only narrows, so it lets nobody in without a login.
+  const out = allowed.open.filter((rule) => !everyone(rule) && !rule.includes(": an exclude of "));
   if (!allowed.open.some(everyone))
     out.push(
       "no Allow policy admits everyone with a login, so a person added to the roster cannot sign in",
@@ -286,6 +295,7 @@ export async function fetchAdminList(
       Accept: "application/json",
     },
     redirect: "manual",
+    signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
   if (response.status >= 300 && response.status < 400)
     throw new Error(

@@ -52,18 +52,31 @@ export const PURGE_FAILED_KEY = "purge:failed";
  * Keeps the last failed purge in KV until a purge succeeds, so stale pages show on /health (`purgeCheck`): the purge
  * runs after the answer has gone, so the writer cannot be told. One key and no TTL, since an expiring record would turn
  * the check green while the pages are still stale. `false` keeps the failure, `true` clears it, `null` (no purge API)
- * changes nothing. Never throws.
- * @param {{ put(key: string, value: string): Promise<unknown>, delete(key: string): Promise<unknown> } | undefined} kv
+ * changes nothing. Given `tags`, the record keeps them, and a success clears only the tags it purged, so one tag's
+ * success does not hide another's failure; without them a success clears it all. Never throws.
+ * @param {{ get?(key: string): Promise<string | null>, put(key: string, value: string): Promise<unknown>, delete(key: string): Promise<unknown> } | undefined} kv
  * @param {string} why
  * @param {boolean | null} purged
  * @param {(line: string) => void} [log]
+ * @param {string[]} [tags]
  */
-export async function recordPurge(kv, why, purged, log = console.error) {
+export async function recordPurge(kv, why, purged, log = console.error, tags) {
   if (!kv || purged === null) return;
   try {
-    if (purged === false)
-      await kv.put(PURGE_FAILED_KEY, JSON.stringify({ why, at: new Date().toISOString() }));
-    else await kv.delete(PURGE_FAILED_KEY);
+    const raw = tags && kv.get ? await kv.get(PURGE_FAILED_KEY) : null;
+    const held = raw ? JSON.parse(raw) : null;
+    /** @type {string[]} */
+    const failed = Array.isArray(held?.tags) ? held.tags : [];
+    const at = new Date().toISOString();
+    if (purged === false) {
+      const all = tags && { tags: [...new Set([...failed, ...tags])] };
+      await kv.put(PURGE_FAILED_KEY, JSON.stringify({ why, at, ...all }));
+      return;
+    }
+    const left = failed.filter((tag) => !tags?.includes(tag));
+    if (left.length === 0) await kv.delete(PURGE_FAILED_KEY);
+    else if (left.length < failed.length)
+      await kv.put(PURGE_FAILED_KEY, JSON.stringify({ ...held, tags: left }));
   } catch (error) {
     log(JSON.stringify({ alert: "cache-purge-record-failed", why, detail: String(error) }));
   }
@@ -86,7 +99,7 @@ let openBatch = null;
  * @param {Parameters<typeof purgeTags>[0]} cache
  * @param {string[]} tags
  * @param {string} why
- * @param {(purged: boolean | null, why: string) => Promise<unknown>} record
+ * @param {(purged: boolean | null, why: string, tags: string[]) => Promise<unknown>} record
  * @param {(ms: number) => Promise<unknown>} [pause]
  * @returns {Promise<boolean | null>}
  */
@@ -106,7 +119,7 @@ export function purgeCoalesced(cache, tags, why, record, pause = wait) {
       let purged = true;
       for (let i = 0; i < all.length && purged; i += PURGE_MAX_TAGS)
         purged = await purgeTags(cache, all.slice(i, i + PURGE_MAX_TAGS), reason);
-      await record(purged, reason);
+      await record(purged, reason, all);
       return purged;
     })();
   }
@@ -134,8 +147,8 @@ export function withPurgePages(Base, { kv } = {}) {
   const Mixed = class extends Entrypoint {
     /** @param {string} why @param {string[]} [tags] */
     purgePages(why, tags = [PAGES_CACHE_TAG]) {
-      return purgeCoalesced(this.ctx.cache, tags, why, (purged, reason) =>
-        recordPurge(kv?.(this.env), reason, purged),
+      return purgeCoalesced(this.ctx.cache, tags, why, (purged, reason, batch) =>
+        recordPurge(kv?.(this.env), reason, purged, console.error, batch),
       );
     }
   };
