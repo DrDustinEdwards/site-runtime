@@ -152,6 +152,23 @@ test("the owner sees their grants, the agent keys and the log, revokes only by t
   assert.match(html, /&lt;script&gt;/);
   const csrf = /name="csrf" value="([0-9a-f]{64})"/.exec(html)?.[1] ?? "";
 
+  // A log that cannot be read says so, and the grants keep their Revoke buttons.
+  const down = {
+    ...env,
+    TOOL_CALL_LOG: {
+      idFromName: () => "id",
+      get: () => ({ fetch: () => Promise.reject(new Error("log down")) }),
+    },
+  };
+  const unread = await handler.fetch(
+    new Request(`${ORIGIN}/owner`, { headers: { cookie: session } }),
+    down,
+  );
+  assert.equal(unread.status, 200);
+  const unreadHtml = await unread.text();
+  assert.match(unreadHtml, /The tool-call log could not be read\./);
+  assert.match(unreadHtml, /name="grant" value="g1"/);
+
   const post = (/** @type {Record<string, string>} */ form, /** @type {string} */ origin) =>
     handler.fetch(
       new Request(`${ORIGIN}/owner/revoke`, {

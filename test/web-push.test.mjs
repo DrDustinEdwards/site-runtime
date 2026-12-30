@@ -202,7 +202,7 @@ test("sendPush posts the encrypted body with the VAPID header, and a 410 says th
   });
 });
 
-test("sendPush answers a subscription whose key is not a point on the curve as gone, without throwing", async () => {
+test("sendPush never calls a subscription gone for a failure of its own: a bad key, a host it does not know, a payload", async () => {
   const key = readVapidKey(JSON.stringify(jwkOf(AS_PRIVATE, AS_PUBLIC)));
   assert.ok(typeof key !== "string");
   const offCurve = base64url(new Uint8Array([4, ...new Uint8Array(64).fill(1)]));
@@ -214,5 +214,14 @@ test("sendPush answers a subscription whose key is not a point on the curve as g
     new Date(),
     async () => new Response(null, { status: 201 }),
   );
-  assert.deepEqual(sent, { status: 0, gone: true });
+  assert.deepEqual(sent, { status: 0, gone: false });
+  const unknownHost = { ...SUB, endpoint: "https://push.example.com/send/abc" };
+  assert.deepEqual(await sendPush(key, "mailto:a@example.com", unknownHost, {}, new Date()), {
+    status: 0,
+    gone: false,
+  });
+  assert.deepEqual(await sendPush(key, "mailto:a@example.com", SUB, { n: 1n }, new Date()), {
+    status: 0,
+    gone: false,
+  });
 });
