@@ -172,6 +172,9 @@ test("a refused run is not a success", () => {
   assert.equal(runsSucceeded(call("ok")), true);
   assert.equal(runsSucceeded(call("skipped")), true);
   assert.equal(runsSucceeded(call("refused")), false);
+  // An answer that ran nothing, or a run with no status, shows no success.
+  assert.equal(runsSucceeded({ ok: true, data: { runs: [] } }), false);
+  assert.equal(runsSucceeded({ ok: true, data: { runs: [null] } }), false);
 });
 
 test("a job that failed because D1 was down, or whose error wraps that as its cause, is recorded failed but does not fail the invocation", async () => {

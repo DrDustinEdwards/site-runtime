@@ -116,6 +116,7 @@ test("PLANT: every active model has a price, found with or without its snapshot 
   assert.equal(priceOf("claude-haiku-4-5"), PRICES["claude-haiku-4-5-20251001"]);
   assert.equal(priceOf("claude-sonnet-5-20260101"), PRICES["claude-sonnet-5"]);
   assert.equal(priceOf("claude-unknown-1"), null);
+  assert.equal(priceOf("constructor"), null);
   assert.equal(
     costMicros("claude-sonnet-5", { input: 1000, output: 0, cacheRead: 100, cacheWrite: 0 }),
     2020,

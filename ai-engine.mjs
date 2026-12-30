@@ -203,7 +203,7 @@ export const PRICES = /* @__PURE__ */ Object.freeze({
  * @param {string} model
  */
 export function priceOf(model) {
-  if (PRICES[model]) return PRICES[model];
+  if (Object.hasOwn(PRICES, model)) return PRICES[model];
   const base = model.replace(/-\d{8}$/, "");
   const key = Object.keys(PRICES).find((k) => k === base || k.replace(/-\d{8}$/, "") === base);
   return key ? PRICES[key] : null;

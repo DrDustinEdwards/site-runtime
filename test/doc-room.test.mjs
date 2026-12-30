@@ -185,6 +185,13 @@ test("the room trusts only a well-formed viewer the door set", () => {
   const viewer = { id: 4, name: "Ann", access: /** @type {const} */ ("suggest") };
   assert.deepEqual(readViewer(viewerRequest(new Request("https://example.com/r"), viewer)), viewer);
   assert.equal(readViewer(new Request("https://example.com/r")), null);
+  // Deleting anyone's comment is the owner's, given as exactly true: a truthy stand-in does not carry it.
+  const header = (/** @type {unknown} */ deletesAny) =>
+    new Request("https://example.com/r", {
+      headers: { [DOC_ROOM_VIEWER_HEADER]: JSON.stringify({ ...viewer, deletesAny }) },
+    });
+  assert.equal(readViewer(header(true))?.deletesAny, true);
+  assert.equal(readViewer(header("no"))?.deletesAny, undefined);
   for (const raw of [
     "not json",
     '{"id":"4","name":"Ann","access":"edit"}',

@@ -59,7 +59,7 @@ export async function redeemConfirm({
   prefix = "confirm-jti:",
   now = Date.now(),
 }) {
-  if (!expect || typeof expect !== "object" || Array.isArray(expect))
+  if (!expect || typeof expect !== "object" || Array.isArray(expect) || !Object.keys(expect).length)
     throw new TypeError("redeemConfirm needs `expect`: the claims this perform acts on");
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))
     return refuse(403, "the confirmation token is malformed: preview again.");

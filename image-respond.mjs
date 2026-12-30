@@ -164,7 +164,8 @@ export async function respondImage(
 
   if (!images) {
     // The binding is in an untracked wrangler.jsonc, so a checkout can lack it; a header says so.
-    const headers = objectHeaders(object, cacheControl);
+    // Short-lived: the original stands in for a size only until the binding is there.
+    const headers = objectHeaders(object, "public, max-age=300");
     headers.set("x-image", "unavailable-no-images-binding");
     return new Response(object.body, { headers });
   }

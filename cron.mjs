@@ -421,7 +421,7 @@ export function describeRuns(what, call) {
 
 /**
  * Whether a `run_job` answer shows every run succeeded or skipped by its own gate: false for a failed call, an answer
- * without its runs, or any run that failed or was refused.
+ * without its runs, with none, or any run that failed, was refused or has no status.
  * @param {{ ok: boolean, data: unknown }} call
  * @returns {boolean}
  */
@@ -430,7 +430,10 @@ export function runsSucceeded(call) {
   return (
     call.ok &&
     Array.isArray(runs) &&
-    runs.every((r) => r.status !== "failed" && r.status !== "refused")
+    runs.length > 0 &&
+    runs.every(
+      (r) => typeof r?.status === "string" && r.status !== "failed" && r.status !== "refused",
+    )
   );
 }
 

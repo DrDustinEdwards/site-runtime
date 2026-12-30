@@ -161,7 +161,7 @@ export function readViewer(request) {
     id: v.id,
     name: v.name,
     access: v.access,
-    ...(v.deletesAny ? { deletesAny: true } : {}),
+    ...(v.deletesAny === true ? { deletesAny: true } : {}),
   };
 }
 

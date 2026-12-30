@@ -58,6 +58,7 @@ export function keyring({ key, id = "k1", old = [], label = "the active key" }) 
     if (entry.id === activeId) throw new Error(`An old key reuses the active key id '${entry.id}'`);
     if (!entry.id || entry.id.includes(":"))
       throw new Error("An old key's id must be set and must not contain ':'");
+    if (byId.has(entry.id)) throw new Error(`Two old keys share the id '${entry.id}'`);
     byId.set(entry.id, keyBytes(entry.key, `old key '${entry.id}'`));
   }
   return { activeId, byId };

@@ -30,6 +30,10 @@ test("an unknown key id, a malformed value and a bad keyring fail loud", async (
     /reuses the active key id/,
   );
   assert.throws(
+    () => keyringFromEnv({ ENCRYPTION_KEY: KEY_A, ENCRYPTION_KEYS_OLD: `k0:${KEY_B},k0:${KEY_A}` }),
+    /share the id/,
+  );
+  assert.throws(
     () => keyringFromEnv({ ENCRYPTION_KEY: KEY_A, ENCRYPTION_KEYS_OLD: "k0:short" }),
     /32 bytes/,
   );

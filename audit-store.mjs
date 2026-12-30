@@ -250,7 +250,9 @@ export class ToolCallLog {
    */
   async append(row, key) {
     const field = (/** @type {unknown} */ value) =>
-      value === undefined || value === null ? null : String(value).slice(0, FIELD_CHARS);
+      value === undefined || value === null
+        ? null
+        : scrubEmails(String(value)).slice(0, FIELD_CHARS);
     const full = /** @type {import("./audit-log.mjs").AuditRow} */ (row);
     /** @type {Record<string, string | null>} */
     const values = {
