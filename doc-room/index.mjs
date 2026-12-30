@@ -4,7 +4,7 @@
 // Only the app's door reaches it, having checked access and set DOC_ROOM_VIEWER_HEADER (`viewerRequest`). "edit" may
 // change anything; "suggest" only changes that touch nothing but one's own suggestions (`suggestOnly`), anything else
 // refused and the editor told to reload; everyone may comment, resolving takes edit or being the thread's starter.
-// Access is asked of the app again while a connection is open (`access`), so a removed or demoted person loses it at once.
+// Access is asked of the app again while a connection is open (`access`), so a removed or demoted person loses it soon.
 //
 // The working copy is stored after every change (debounced) and handed to the app's `mirror`. A save is the app's: it
 // reads `snapshot`, writes through its own version check, then tells the room (`saved`).
@@ -148,6 +148,7 @@ export class DocRoom extends YServer {
   }
 
   async onSave() {
+    await this.#recheckAll();
     if (this.model.isSeeded(this.document)) await this.#persist();
   }
 
@@ -433,6 +434,9 @@ export class DocRoom extends YServer {
     return now;
   }
 
+  // A connection that only listens sends nothing to check it on, so a stored change and the comments ask everyone due.
+  #recheckAll = () => Promise.all([...this.getConnections()].map((c) => this.#recheck(c)));
+
   /**
    * @param {Connection} conn
    * @param {string} raw
@@ -489,6 +493,7 @@ export class DocRoom extends YServer {
     const store = this.comments;
     if (!store) return;
     const comments = await store.list();
+    if (!conn) await this.#recheckAll();
     if (conn) this.#send(conn, { t: "comments", comments });
     else this.#broadcast({ t: "comments", comments });
   }

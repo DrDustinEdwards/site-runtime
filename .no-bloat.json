@@ -1,6 +1,6 @@
 {
   "baseline": {
-    "measured_at": "8d2ce50",
+    "measured_at": "3edf601",
     "knip": {},
     "jscpd": {
       "clones": 0,
@@ -17,13 +17,13 @@
       "sites.mjs": 658
     },
     "tests": {
-      "files": 91,
-      "cases": 517
+      "files": 92,
+      "cases": 518
     },
     "comments": {
-      "lines": 10861,
-      "code": 37529,
-      "percentage": 22.44
+      "lines": 10873,
+      "code": 37601,
+      "percentage": 22.43
     }
   }
 }
