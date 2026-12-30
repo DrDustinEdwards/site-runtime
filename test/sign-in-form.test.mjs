@@ -564,6 +564,40 @@ test("a typed code keeps the browser's device and place, so a second one is no n
   assert.deepEqual(notices, []);
 });
 
+test("a sign-in as someone else in a signed-in browser is told to the one who signed in", async () => {
+  const notices = [];
+  const { auth, mails, post } = await realSignIn(
+    {},
+    { sendSecurityNotice: async (kind, notice) => void notices.push([kind, notice.user.email]) },
+  );
+  const signIn = async (email, userAgent, cookie = "") => {
+    const asked = await post("/sign-in/magic-link", { email, callbackURL: "/" });
+    const res = await auth.handler(
+      new Request("https://example.com/api/auth/sign-in/email-otp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "https://example.com",
+          "user-agent": userAgent,
+          cookie: `${cookieHeader(asked)}${cookie}`,
+        },
+        body: JSON.stringify({ email, otp: mails.at(-1).code }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    return cookieHeader(res)
+      .split("; ")
+      .find((c) => /session_token=/.test(c));
+  };
+  const laptop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0 Safari/537.36";
+  await signIn("second@example.com", "Mozilla/5.0 (iPhone) Version/19.0 Mobile Safari/604.1");
+  const first = await signIn("first@example.com", laptop);
+  assert.deepEqual(notices, []);
+  // The laptop still holds the first person's session when the second signs in on it.
+  await signIn("second@example.com", laptop, `; ${first}`);
+  assert.deepEqual(notices, [["new-device", "second@example.com"]]);
+});
+
 test("a social start goes through the handler, so Better Auth's limiter counts it", async () => {
   const auth = fakeAuth(() =>
     json(200, { url: "https://accounts.example.com/o" }, { "Set-Cookie": "state=1; HttpOnly" }),
