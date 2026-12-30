@@ -1,5 +1,51 @@
 # @dustinedwards/site-runtime
 
+## 1.6.2
+
+### Patch Changes
+
+- More small fixes from the code audit.
+  - Cron: a job that resolves `refused` or `skipped` is treated so without history too. The ticker reads any number of jobs with one bound parameter.
+  - /health: the backup warning in the body is scrubbed and cut like a check's detail.
+  - Images: an edge cache that throws no longer fails the request, and a failed transform logs the path, not the whole URL.
+  - Cache purge: a failed purge keeps its tags, and a success clears only the tags it purged.
+  - Audit log: credentials in a client's id or name are cut.
+  - Agent keys: a key two secrets share is now refused, since it cannot say which agent called.
+  - Access drift: an exclude rule it cannot read is reported, a body that is not JSON is an error, lists without a page count are followed, and calls time out after 15 s.
+  - MCP sign-in: a callback with no code writes a sign-in row.
+  - Passkeys: a failed last-use read no longer breaks the account page.
+  - security.txt check: an empty field no longer takes the next line as its value.
+  - `site-runtime-security`: an address it cannot read no longer crashes it, and checks with nothing to try say so.
+  - `site-runtime-ai-audit`: `--from` rewrites only URLs on the origin itself, and the conformance proxy sends the grant to `/mcp` alone.
+  - `site-runtime-images`: an original that cannot be fetched or read is reported as unmeasured.
+  - `site-runtime-headers`: a `--header` with a bad name or a line break is refused.
+- Small fixes from the code audit.
+  - Web push: `sendPush` answers `gone` only when the push service says so (404 or 410). A subscription it cannot use or a
+    payload it cannot encrypt is `status: 0`, never gone, so a site no longer drops a device over a local error.
+  - MCP: a tool that throws has its error scrubbed of credentials and addresses before it is logged, like any other
+    result. `outsideResult` keeps its own `notice` when the data has a field of that name.
+  - 404 counter: `countNotFound` takes the site's token pattern, and the Worker passes it, so a token route is counted as
+    `/<route>/[token]`.
+  - Owner page: when the tool-call log cannot be read the page says so and still lists the grants with their Revoke
+    buttons.
+  - Redirects: `addRedirect` refuses a loop whose target carries a query.
+- Small fixes from the code audit. `redeemConfirm` refuses an empty `expect`. `runsSucceeded` is false for an answer with no runs or a run with no status. `rowsPerInsert` throws for a row wider than D1's bound-parameter limit. An alert health check with no level is a warning. The audit log stores no email address in a client's id or name. A purge of more than 100 tags goes out in requests of 100. `keyring` refuses two old keys with one id. `rateLimitAllow` drops the report when its binding throws, and `trimReportUrl` cuts the query from a value that is not a URL. An original sent because the Images binding is missing is cached for five minutes, not a year. `priceOf` no longer answers for an inherited property name, and the doc room takes `deletesAny` only when it is exactly true.
+- Edge cache fixes from the code audit.
+  - A page a route marks shared (`public, max-age=0`) with no `Cache-Tag` is stored under the pages tag, so a purge
+    reaches it. Before, it was stored for a day with no tag and no purge could drop it.
+  - A public cookie sent twice (two `theme` values) is rendered live, never stored. Public cookies sent in another order
+    share one stored page.
+  - Only a GET or a HEAD goes through the cache; an OPTIONS request is rendered live.
+  - A `publicPages` lookup that throws or rejects leaves the page unstored and logs `public_pages_failed`; the page is
+    no longer a 500.
+  - A throw in the admin idle check or in `wrap` gets the gateway's 500 (or 503) with the security headers and a
+    `gateway_error` line.
+  - `withAdminIdle` times a page's `.data` request like the page, so `/admin.data` signs an idle admin out too.
+- The image route's redirect from an AVIF to its WebP carries only the inputs the route checked, so one caller's extra query names can no longer be cached into a redirect that fails for everyone. The doc room asks for every open connection's access again when a change is stored or the comments go out, so a removed person who only listens is disconnected too.
+- Sign-in: a typed code now keeps the browser's device cookie and Cloudflare's place for the request, so a repeat sign-in
+  by code is no longer told as a new device, and its session records where it was made. A sign-in's event and notices
+  name the person who just signed in.
+
 ## 1.6.1
 
 ### Patch Changes
