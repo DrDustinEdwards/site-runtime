@@ -366,6 +366,8 @@ test("PLANT: a row written before client_name and one that names its client veri
   });
   const kept = all(named.db).at(-1);
   assert.doesNotMatch(`${kept.client_id} ${kept.client_name}`, /b@example\.com/);
+  // The hash is taken over what is stored, so the scrubbed row verifies.
+  assert.equal((await verifyAuditChain(all(named.db), { keys: [key.publicKey] })).ok, true);
   assert.deepEqual(await verifyAuditChain(rows, { keys: [key.publicKey] }), {
     ok: true,
     hashed: 3,

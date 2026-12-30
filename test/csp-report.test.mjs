@@ -6,6 +6,7 @@ import {
   reportBodies,
   summarizeReport,
   summarizeVital,
+  rateLimitAllow,
   trimReportUrl,
 } from "../csp-report.mjs";
 import { cloudflareBeaconPinned } from "../page-tags.mjs";
@@ -319,4 +320,16 @@ test("PLANT: the Trusted Types default policy passes only React's script stub an
     sink: "Element innerHTML",
     disposition: "report",
   });
+});
+
+test("a rate limit binding that is missing or throws drops the report", async () => {
+  const request = new Request("https://example.com/report", { method: "POST" });
+  assert.equal(await rateLimitAllow(undefined)(request), false);
+  const thrower = {
+    limit: () => {
+      throw new Error("planted");
+    },
+  };
+  assert.equal(await rateLimitAllow(thrower)(request), false);
+  assert.equal(await rateLimitAllow({ limit: async () => ({ success: true }) })(request), true);
 });

@@ -221,9 +221,13 @@ async function readReport(request, max) {
  * @returns {(request: Request) => Promise<boolean>}
  */
 export function rateLimitAllow(binding) {
-  return async (request) =>
-    binding !== undefined &&
-    (await binding.limit({ key: clientIp(request) }).catch(() => ({ success: false }))).success;
+  return async (request) => {
+    try {
+      return binding !== undefined && (await binding.limit({ key: clientIp(request) })).success;
+    } catch {
+      return false;
+    }
+  };
 }
 
 /**
