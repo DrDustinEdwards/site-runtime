@@ -120,6 +120,21 @@ export async function respondImage(
   // A cached Response has immutable headers.
   if (hit) return new Response(hit.body, hit);
 
+  // The WebP of this size, for an AVIF that cannot be made. Built from the validated inputs like the key: the answer
+  // is cached for every caller, so the first caller's other query names (a repeated `f=avif` on a suffixed URL, which
+  // the WebP URL refuses) must not ride along.
+  const webpTwin = () => {
+    const twin = new URL(request.url);
+    twin.search = "";
+    if (suffix) twin.pathname = twin.pathname.replace(/\.avif$/i, ".webp");
+    if (version !== null) twin.searchParams.set("v", version);
+    twin.searchParams.set("w", String(width));
+    if (ratio !== null) twin.searchParams.set("r", ratio);
+    if (fp !== null) twin.searchParams.set("fp", fp);
+    if (still !== null) twin.searchParams.set("still", still);
+    return `${twin.pathname}${twin.search}`;
+  };
+
   /** @param {BodyInit | null} body @param {Headers} headers */
   const finished = async (body, headers) => {
     for (const [name, value] of Object.entries(UPLOAD_HEADERS)) headers.set(name, value);
@@ -178,13 +193,10 @@ export async function respondImage(
     // route makes and caches for good, so no .avif URL holds a WebP and the page still gets its right size. The
     // redirect is short-lived and never cached: the failure may be the encoder's, not the image's.
     if (format === "avif") {
-      const twin = new URL(request.url);
-      if (suffix) twin.pathname = twin.pathname.replace(/\.avif$/i, ".webp");
-      else twin.searchParams.delete("f");
       return new Response(null, {
         status: 302,
         headers: {
-          location: `${twin.pathname}${twin.search}`,
+          location: webpTwin(),
           "cache-control": "public, max-age=300",
           "cross-origin-resource-policy": "cross-origin",
           "x-image": `w=${width} avif-failed webp`,
@@ -203,13 +215,10 @@ export async function respondImage(
   // Over the AVIF limit the binding writes WebP: answer with the WebP's own URL, permanent and cached.
   if (format === "avif" && mediaType(headers.get("content-type")) === IMAGE_FORMATS.webp) {
     if (!bytes) await response.body?.cancel();
-    const twin = new URL(request.url);
-    if (suffix) twin.pathname = twin.pathname.replace(/\.avif$/i, ".webp");
-    else twin.searchParams.delete("f");
     const moved = new Response(null, {
       status: 301,
       headers: {
-        location: `${twin.pathname}${twin.search}`,
+        location: webpTwin(),
         "cache-control": cacheControl,
         "cross-origin-resource-policy": "cross-origin",
         "x-image": `w=${width} avif-over-limit webp`,

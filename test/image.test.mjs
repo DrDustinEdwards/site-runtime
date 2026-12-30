@@ -533,6 +533,19 @@ test("over Cloudflare's 1,200 px AVIF limit the AVIF source names the WebP, and 
   assert.equal(res.status, 301);
   assert.equal(res.headers.get("location"), "/media/w.jpg.webp?v=abc123&w=2048");
   assert.match(res.headers.get("cache-control") ?? "", /immutable/);
+  // The redirect is cached for every caller, so it carries only what the route checked: a repeated f=avif, which the
+  // WebP URL refuses, and any other name the first caller sent stay out of it.
+  const first = await wide.respond(
+    new Request("https://example.com/media/w.jpg.avif?w=2048&f=avif&junk=1"),
+    { object: object(), images: fallback },
+  );
+  const location = first.headers.get("location") ?? "";
+  assert.equal(location, "/media/w.jpg.webp?w=2048");
+  const followed = await wide.respond(new Request(`https://example.com${location}`), {
+    object: object(),
+    images: fallback,
+  });
+  assert.equal(followed.status, 200);
 });
 
 test("a size cached under one Cache-Control never answers under another (the site may pick it per request)", async () => {
