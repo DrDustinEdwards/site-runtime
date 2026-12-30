@@ -361,7 +361,8 @@ export async function withAdminIdle(
   handle,
   { prefixes = ["/admin"], idleSeconds, session, cookieName, secret },
 ) {
-  const { pathname } = new URL(request.url);
+  // React Router asks for a page's data at `<path>.data`: `/admin.data` is the admin page.
+  const pathname = new URL(request.url).pathname.replace(/\.data$/, "");
   if (
     !prefixes.some(
       (prefix) => prefix === "/" || pathname === prefix || pathname.startsWith(`${prefix}/`),

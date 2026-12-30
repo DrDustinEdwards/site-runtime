@@ -12,6 +12,7 @@ import {
   BACKGROUND_HEADER,
   accessAdmin,
   adminIdle,
+  withAdminIdle,
   accessIssuer,
   accessKeys,
   accessToken,
@@ -417,6 +418,31 @@ test("PLANT: a background request is timed but does not keep the admin awake; a 
     secret,
   });
   assert.ok(/** @type {{ cookie: string }} */ (lab).cookie.startsWith("__Host-lab-seen="));
+});
+
+test("withAdminIdle times a page's .data request like the page; a path that only starts like the prefix is not timed", async () => {
+  const options = {
+    session: { id: "opaque-1", signedInAt: Date.now() - 2 * 3600 * 1000 },
+    idleSeconds: 3600,
+    secret: "s".repeat(32),
+  };
+  const status = async (/** @type {string} */ path) =>
+    (
+      await withAdminIdle(
+        new Request(`https://example.com${path}`),
+        async () => new Response("ok"),
+        options,
+      )
+    ).status;
+  assert.deepEqual(
+    [
+      await status("/admin"),
+      await status("/admin.data"),
+      await status("/admin/posts.data"),
+      await status("/administer.data"),
+    ],
+    [302, 302, 302, 200],
+  );
 });
 
 test("safeAdminNext lands only on a clean path under the prefix", () => {
