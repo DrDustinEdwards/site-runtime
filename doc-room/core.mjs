@@ -1,6 +1,7 @@
 // The parts of a file's room that need no Durable Object: who a connection is, the size limits, the gate that lets a
 // suggester change only suggestions, and the comment rules.
 
+import { sha256Hex } from "../encoding.mjs";
 import * as Y from "yjs";
 
 /**
@@ -290,6 +291,21 @@ export async function applyComment(store, viewer, message, now = new Date().toIS
     default:
       return "That is not a comment message.";
   }
+}
+
+/**
+ * Stores a brought-in comment under an id made from the comment itself, unless it is already there, so an import tried
+ * again adds only what is missing. Answers the id.
+ * @param {CommentStore} store
+ * @param {unknown[]} where what tells this comment from another with the same words
+ * @param {Omit<StoredComment, "id">} comment
+ */
+export async function addOnce(store, where, comment) {
+  const { personId, body, quote } = comment;
+  const hex = await sha256Hex(JSON.stringify([...where, personId, body, quote]));
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+  if (!(await store.find(id))) await store.add({ id, ...comment });
+  return id;
 }
 
 /**

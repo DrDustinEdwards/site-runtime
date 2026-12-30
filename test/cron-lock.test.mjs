@@ -148,3 +148,24 @@ test("the ticker runs sub-hourly jobs whose trigger missed a run and retries a f
     ["missed", "never", "retry"],
   );
 });
+
+test("the ticker reads any number of jobs with one bound parameter, D1's limit being 100", async () => {
+  const store = d1(CRON_SQL);
+  /** @type {number[]} */
+  const bound = [];
+  const db = {
+    prepare: (/** @type {string} */ sql) => ({
+      bind: (/** @type {unknown[]} */ ...values) => {
+        bound.push(values.length);
+        return store.prepare(sql).bind(...values);
+      },
+    }),
+  };
+  const jobs = Array.from({ length: 150 }, (_, i) => ({
+    name: `job-${i}`,
+    everyMinutes: 5,
+    run: async () => undefined,
+  }));
+  assert.equal((await missedJobs(db, { "*/5 * * * *": jobs }, 10 * MINUTE)).length, 150);
+  assert.deepEqual(bound, [1]);
+});

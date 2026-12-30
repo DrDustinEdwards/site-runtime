@@ -14,12 +14,13 @@
  *   failed.
  * - `runJobNow` and `runJobTool` run one job by name through the same path. A job marked `backup` is one Capsid
  *   Admin's back up now runs.
+ * - A job may resolve `{ outcome: "ok" | "refused" | "skipped", reason }`: `refused` records a failure without
+ *   throwing, `skipped` records no success.
  * - History (opt in, `{ history }`): each run that came to something is appended to `cron_run_log`, the newest few
- *   kept per job. A job may resolve `{ outcome: "ok" | "refused" | "skipped", reason }`: `refused` records a failure
- *   without throwing, `skipped` records nothing.
+ *   kept per job.
  * - Event jobs (`everyMinutes: null`) have no stale window; only a failure inside the last day flags them.
- * - Lease (`lock`, a CronLock namespace): each job runs under its own lease, so two firings never overlap; a held
- *   lease is a skip.
+ * - Lease (`lock`, a CronLock namespace): each job runs under its own lease, so two firings do not overlap while it
+ *   lasts; a held lease is a skip.
  * - `cronCheck` is the /health check (level warn): a job's last run failed, its last success is older than its
  *   interval plus a grace (the larger of 10 minutes and a tenth of the interval), or a listed job has never run.
  */
@@ -116,7 +117,7 @@ function oneLine(text) {
 }
 
 /**
- * What a run resolved to once history is on: `{ outcome, reason }` from a job that says what it did, else a plain ok.
+ * What a run resolved to: `{ outcome, reason }` from a job that says what it did, else a plain ok.
  * @param {unknown} value
  * @returns {{ outcome: "ok" | "refused" | "skipped", reason: string, told: boolean }} `told`: the job said it itself
  */
@@ -231,9 +232,7 @@ async function runOne(
   try {
     const value = await withTimeout(work, limit, undefined, (error) => controller.abort(error));
     const at = now();
-    const verdict = history
-      ? verdictOf(value)
-      : { outcome: value === CRON_SKIPPED ? "skipped" : "ok", reason: "", told: false };
+    const verdict = verdictOf(value);
     if (verdict.outcome === "skipped") {
       logEvent("cron_job_skipped", {
         name,

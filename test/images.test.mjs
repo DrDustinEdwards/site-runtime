@@ -219,8 +219,12 @@ test("one planted mistake from each family is found, on the page or the file tha
     "E3",
   ]);
   assert.ok(
-    findings.every((f) => f.severity === "error" || f.item === "C2"),
+    findings.every((f) => f.severity === "error" || f.item === "C2" || f.severity === "unmeasured"),
     "only an oversized card is a warning",
+  );
+  assert.match(
+    details("D2"),
+    /\/late\.png this original answered 404, so its metadata and headers went unchecked/,
   );
   // A5: two high images, and at 1440 the hero is the largest paint (at 390 the article's text is) but lazy and not high.
   assert.match(details("A5"), /2 images are fetchpriority="high"/);
@@ -257,7 +261,9 @@ test("one planted mistake from each family is found, on the page or the file tha
   assert.match(details("A12"), /linked\.png answers 200 to If-None-Match/);
   // D2 on the original the page only links to; C3 on the type a browser is served; C11 on CORP and CSP.
   assert.deepEqual(
-    items("D2").map((f) => f.url),
+    items("D2")
+      .filter((f) => f.severity === "error")
+      .map((f) => f.url),
     ["https://example.com/media/big.png", "https://example.com/media/linked.png"],
   );
   assert.match(

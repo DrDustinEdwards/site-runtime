@@ -68,3 +68,13 @@ export async function objectBody(/** @type {Response} */ res) {
     return null;
   }
 }
+
+/** `url` on `from` when it is on `origin` itself (not on a longer host name that starts with it) and `from` is given. */
+export function rebased(
+  /** @type {string} */ url,
+  /** @type {string} */ origin,
+  /** @type {string | undefined} */ from,
+) {
+  const on = url === origin || ["/", "?", "#"].some((end) => url.startsWith(origin + end));
+  return from && on ? from + url.slice(origin.length) : url;
+}

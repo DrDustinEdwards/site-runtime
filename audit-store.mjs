@@ -2,6 +2,7 @@
 
 import { ANCHOR, HASHED, auditChainKey, rowHash } from "./audit-chain.mjs";
 import { scrubEmails, withoutEmails } from "./audit-principal.mjs";
+import { CREDENTIAL_PATTERN, STRIPE_KEY_PATTERN } from "./log.mjs";
 
 export const AUDIT_KEEP_DAYS = 90;
 export const EXPORT_BATCH = 1000;
@@ -252,7 +253,9 @@ export class ToolCallLog {
     const field = (/** @type {unknown} */ value) =>
       value === undefined || value === null
         ? null
-        : scrubEmails(String(value)).slice(0, FIELD_CHARS);
+        : scrubEmails(
+            String(value).replace(STRIPE_KEY_PATTERN, "[key]").replace(CREDENTIAL_PATTERN, "[key]"),
+          ).slice(0, FIELD_CHARS);
     const full = /** @type {import("./audit-log.mjs").AuditRow} */ (row);
     /** @type {Record<string, string | null>} */
     const values = {

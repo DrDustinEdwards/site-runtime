@@ -708,3 +708,16 @@ test("keyOfAddress and keysAtAddresses read a stored key back out of the address
     ["media/one.jpg", "media/two.png", "media/three.gif", "media/four.jpg"],
   );
 });
+
+test("an edge cache that fails costs a transform, never the picture", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const fail = async () => {
+    throw new Error("cache down");
+  };
+  const res = await images.respond(new Request("https://example.com/media/a.jpg?w=640"), {
+    object: object(),
+    images: binding([]),
+    cache: /** @type {Cache} */ (/** @type {unknown} */ ({ match: fail, put: fail })),
+  });
+  assert.equal(res.status, 200);
+});

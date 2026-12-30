@@ -39,3 +39,9 @@ test("PLANT: a key names its own agent; a blank, short, misnamed or absent secre
     ["sample.read"],
   );
 });
+
+test("a key two agents share names neither of them", async () => {
+  const env = { AGENT_KEY_GROK: GROK, AGENT_KEY_OTHER: GROK, AGENT_KEY_READER: READER };
+  assert.equal(await agentPrincipal(env, `Bearer ${GROK}`), null);
+  assert.equal(await agentPrincipal(env, `Bearer ${READER}`), "reader");
+});

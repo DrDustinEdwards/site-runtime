@@ -58,10 +58,11 @@ export function bearerToken(authorization) {
 export async function agentPrincipal(env, authorization) {
   const presented = bearerToken(authorization);
   if (!presented) return null;
-  /** @type {string | null} */
-  let found = null;
-  for (const [name, key] of agentKeys(env)) if (await safeEqual(presented, key)) found = name;
-  return found;
+  /** @type {string[]} */
+  const found = [];
+  for (const [name, key] of agentKeys(env)) if (await safeEqual(presented, key)) found.push(name);
+  // A key two secrets share names nobody: the log could not say which agent called.
+  return found.length === 1 ? (found[0] ?? null) : null;
 }
 
 /**

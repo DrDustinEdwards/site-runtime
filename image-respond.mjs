@@ -116,7 +116,14 @@ export async function respondImage(
   // The Cache-Control goes in too: a size stored under one policy must not answer under another.
   keyUrl.searchParams.set("__cc", cacheControl);
   const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
-  const hit = cache ? await cache.match(cacheKey) : undefined;
+  // An edge cache that fails costs a transform, never the picture.
+  const cacheFailed = (/** @type {unknown} */ error) => {
+    console.error(
+      JSON.stringify({ alert: "image-cache-failed", key: sizeKey, detail: errorMessage(error) }),
+    );
+    return undefined;
+  };
+  const hit = cache ? await cache.match(cacheKey).catch(cacheFailed) : undefined;
   // A cached Response has immutable headers.
   if (hit) return new Response(hit.body, hit);
 
@@ -145,7 +152,7 @@ export async function respondImage(
       `w=${width}${ratio ? ` r=${ratio}` : ""}${still ? " still" : ""} ${format}`,
     );
     const out = new Response(body, { headers });
-    if (cache) await cache.put(cacheKey, out.clone());
+    if (cache) await cache.put(cacheKey, out.clone()).catch(cacheFailed);
     return out;
   };
   // A store that fails costs a transform, never the picture.
@@ -186,13 +193,13 @@ export async function respondImage(
     console.error(
       JSON.stringify({
         alert: "image-transform-failed",
-        url: request.url,
+        url: new URL(request.url).pathname,
         detail: errorMessage(error),
       }),
     );
     // An AVIF the encoder cannot make (it fails on some images at some sizes) goes to that size's WebP, which the
     // route makes and caches for good, so no .avif URL holds a WebP and the page still gets its right size. The
-    // redirect is short-lived and never cached: the failure may be the encoder's, not the image's.
+    // redirect is short-lived and not kept at the edge: the failure may be the encoder's, not the image's.
     if (format === "avif") {
       return new Response(null, {
         status: 302,
@@ -225,7 +232,7 @@ export async function respondImage(
         "x-image": `w=${width} avif-over-limit webp`,
       },
     });
-    if (cache) await cache.put(cacheKey, moved.clone());
+    if (cache) await cache.put(cacheKey, moved.clone()).catch(cacheFailed);
     return moved;
   }
   if (!sizes || !bytes) return finished(response.body, headers);

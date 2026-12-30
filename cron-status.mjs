@@ -82,7 +82,7 @@ export async function cronFindings(db, { graceMinutes, jobs, deployedAt, now } =
 }
 
 /**
- * The /health check for the jobs in `cron_runs` (name "cron", level warn). Given `jobs`, it reads only those, so a
+ * The /health check for the jobs in `cron_runs` (name "cron", level warn). Given `jobs`, it reports only those, so a
  * removed job's old row is ignored.
  * @param {D1Like | (() => D1Like)} db
  * @param {{ graceMinutes?: number | ((everyMinutes: number) => number), jobs?: Array<{ name: string, everyMinutes: number | null }>, deployedAt?: Date, now?: Date }} [options]

@@ -1,4 +1,4 @@
-import { OWASP_EVENTS } from "./log.mjs";
+import { OWASP_EVENTS, logEvent } from "./log.mjs";
 import { recordAuthEvent } from "./sign-in-audit.mjs";
 import { sessionLookup } from "./sign-in-sessions.mjs";
 
@@ -141,7 +141,13 @@ export async function accountPasskeys(auth, request, db) {
   if (!found) return null;
   const [passkeys, lastUsed] = await Promise.all([
     auth.api.listPasskeys({ headers }),
-    db ? passkeyLastUsed(db, found.user.id) : Promise.resolve(new Map()),
+    // Last use only decorates the list, so a failed read of it never takes the account page down.
+    db
+      ? passkeyLastUsed(db, found.user.id).catch((error) => {
+          logEvent("passkey_last_used_failed", { error }, { level: "error" });
+          return new Map();
+        })
+      : Promise.resolve(new Map()),
   ]);
   return passkeyRows(passkeys, lastUsed);
 }

@@ -32,17 +32,19 @@ import { UA, createProbe } from "./site-runtime-security-probe.mjs";
 const FOREIGN = "https://site-runtime-security.example";
 
 let args;
+let origin;
+let served;
 try {
   args = parseArgs({ options: { origin: { type: "string" }, from: { type: "string" } } }).values;
   if (!args.origin) throw new Error("--origin is required");
+  origin = new URL(args.origin).origin;
+  served = new URL(args.from ?? args.origin).origin;
 } catch (error) {
   console.error(
     `${error instanceof Error ? error.message : error}\nusage: site-runtime-security --origin <origin> [--from <origin>]`,
   );
   process.exit(2);
 }
-const origin = new URL(args.origin).origin;
-const served = new URL(args.from ?? args.origin).origin;
 const entry = siteForOrigin(origin) ?? siteForOrigin(served);
 
 const { report, fail, print, get, accessGate, grade, sample, expectStatus, counts } = createProbe({
@@ -56,6 +58,13 @@ if (!entry)
     origin,
     "is not in the site registry (sites.mjs): graded against the bare standard",
   );
+
+/** A check this run had nothing to try on: said, so it does not read as a pass. */
+const unmeasured = (
+  /** @type {string} */ id,
+  /** @type {string} */ url,
+  /** @type {string} */ what,
+) => report("notice", id, url, `not measured, ${what}`);
 
 const NONCE = /'nonce-([^']+)'/;
 
@@ -109,8 +118,8 @@ for (const [tag] of homeHtml.matchAll(/<(?:script|link)\b[^<>]*>/gi)) {
   if (/^<link/i.test(tag) && !/\srel=["']?stylesheet/i.test(tag)) continue;
   const src = /\s(?:src|href)=["']([^"']+)["']/i.exec(tag)?.[1];
   if (!src || /\sintegrity=/i.test(tag)) continue;
-  const at = new URL(unescapeHtml(src), home.url);
-  if (at.origin !== served && at.origin !== origin && /^https?:$/.test(at.protocol)) {
+  const at = URL.parse(unescapeHtml(src), home.url);
+  if (at && at.origin !== served && at.origin !== origin && /^https?:$/.test(at.protocol)) {
     report(
       "warning",
       "S1",
@@ -171,11 +180,15 @@ if (sitemap?.res.status === 200) {
     await (await sample(`${page.pathname}${page.search}`))?.res.body?.cancel();
     const turned = page.pathname.endsWith("/") ? page.pathname.slice(0, -1) : `${page.pathname}/`;
     const hop = await get(turned).catch(() => null);
+    if (!hop) unmeasured("T2", `${served}${turned}`, "the trailing-slash redirect: no answer");
     await hop?.res.body?.cancel();
     if (hop && hop.res.status >= 300 && hop.res.status < 400)
       grade(hop.url, hop.res, { only: "T2" });
+  } else {
+    unmeasured("T2", sitemap.url, "the trailing-slash redirect: the sitemap names no other page");
   }
 } else {
+  unmeasured("T2", `${served}/sitemap.xml`, "the trailing-slash redirect: no sitemap");
   await sitemap?.res.body?.cancel();
 }
 
@@ -193,7 +206,8 @@ if (apex.hostname.split(".").length === 2) {
 
 // A hashed asset, its source map, and one other static file the home page names.
 const refs = [...homeHtml.matchAll(/\s(?:src|href)="([^"]+)"/gi)]
-  .map((m) => new URL(unescapeHtml(m[1] ?? ""), home.url))
+  .map((m) => URL.parse(unescapeHtml(m[1] ?? ""), home.url))
+  .filter((u) => u !== null)
   .filter(
     (u) => u.origin === served && /\.[a-z0-9]+$/i.test(u.pathname) && !/\.html?$/i.test(u.pathname),
   );
@@ -209,6 +223,7 @@ if (asset)
     [404, 410],
     "a public source map hands out the source",
   );
+else unmeasured("A5", home.url, "source maps: the home page names no hashed script or stylesheet");
 
 await (await sample(`/site-runtime-security-${crypto.randomUUID()}`))?.res.body?.cancel();
 
@@ -216,13 +231,15 @@ await (await sample(`/site-runtime-security-${crypto.randomUUID()}`))?.res.body?
 const uploads = entry?.optIns?.uploads?.value;
 const uploaded = uploads
   ? [...homeHtml.matchAll(/\s(?:src|href|srcset)="([^"\s]+)/gi)]
-      .map((m) => new URL(unescapeHtml(m[1] ?? ""), home.url))
-      .find((u) => u.origin === served && u.pathname.startsWith(uploads))
+      .map((m) => URL.parse(unescapeHtml(m[1] ?? ""), home.url))
+      .find((u) => u?.origin === served && u.pathname.startsWith(uploads))
   : undefined;
 if (uploaded)
   await (
     await sample(`${uploaded.pathname}${uploaded.search}`, "GET", { upload: true })
   )?.res.body?.cancel();
+else if (uploads)
+  unmeasured("A3", home.url, `uploads: the home page shows nothing under ${uploads}`);
 
 // X3: a stylesheet name under a signed-in path is a 404, or at least never a page a shared cache would store as one.
 try {

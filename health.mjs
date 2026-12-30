@@ -7,7 +7,8 @@
  * A failed "fail" check (the database `ping`, by default any site check) makes the status fail and the response 503;
  * a failed "warn" check makes it warn and leaves it 200. `ok` is `status !== "fail"`.
  *
- * An alert check (`alert: true`) stays level warn, so devkit's worker-deploy never rolls a deploy back for it, but its
+ * An alert check (`alert: true`) is level warn unless it names another, so devkit's worker-deploy does not roll a
+ * deploy back for it, but its
  * result carries `alert: true`, which a watcher keys on to mail a person; `alerts` names the failing ones.
  *
  * Each check is raced against `checkTimeoutMs`. The backup read is kept for `backupTtlMs` (an hour by default) in the
@@ -73,6 +74,14 @@ async function keptBackup(read, ttlMs, sha, cache) {
   return value;
 }
 
+/** The backup status as /health answers it: its warning scrubbed and cut like a check's detail. */
+function scrubbedWarning(/** @type {unknown} */ status) {
+  const { warning } = /** @type {{ warning?: unknown }} */ (status ?? {});
+  if (!warning) return status;
+  const cut = scrubText(String(warning)).slice(0, CHECK_DETAIL_MAX);
+  return { .../** @type {object} */ (status), warning: cut };
+}
+
 /**
  * @typedef {{ name: string, level?: "fail" | "warn", alert?: boolean, run: () => Promise<unknown> }} HealthCheck
  * @typedef {Array<{ name: string, everyMinutes: number | null }>} CronJobs
@@ -123,7 +132,7 @@ export async function healthResponse({
     ok: status !== "fail",
     alerts: alerts.length ? alerts : undefined,
     db: ping ? (results[0]?.status === "pass" ? "up" : "down") : undefined,
-    backup: backupStatus,
+    backup: scrubbedWarning(backupStatus),
     sha: sha || undefined,
     time: now.toISOString(),
     checks: results,

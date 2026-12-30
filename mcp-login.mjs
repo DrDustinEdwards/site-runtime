@@ -282,8 +282,10 @@ ${target.local ? `<div class="cap-alert" data-tone="warn" role="alert"><span cla
     const { request: original, data, headers } = await oauth.finishUpstream(request);
     const { verifier, nonce } = /** @type {{ verifier: string, nonce: string }} */ (data);
     const code = new URL(request.url).searchParams.get("code");
-    if (!code)
+    if (!code) {
+      await signInRow(env, original, "unknown", "no-code", false);
       return redirectError(original, "Sign-in with Cloudflare Access did not complete.", headers);
+    }
 
     const signedIn = await finishSignIn(saas, {
       code,

@@ -14,6 +14,13 @@ const run = (/** @type {string[]} */ args) =>
     ),
   );
 
+/** Starts `server` on a free port and answers its origin. */
+async function listen(/** @type {import("node:http").Server} */ server) {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const address = server.address();
+  return `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+}
+
 test("the live check prints each finding as an annotation under its item id, exits 1 on errors and 2 when it cannot run", async () => {
   // One nonce for every response: the replay the check exists to catch.
   const nonce = "AAAAAAAAAAAAAAAAAAAAAA==";
@@ -30,9 +37,7 @@ test("the live check prints each finding as an annotation under its item id, exi
     if (req.url === "/") res.writeHead(200, page).end(`<script nonce="${nonce}"></script>`);
     else res.writeHead(404, { ...page, "X-Powered-By": "Express" }).end();
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
-  const address = server.address();
-  const from = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
+  const from = await listen(server);
   try {
     const { code, stdout } = /** @type {any} */ (
       await run(["--origin", "https://example.com", "--from", from])
@@ -61,4 +66,26 @@ test("the live check prints each finding as an annotation under its item id, exi
   const unreachable = /** @type {any} */ (await run(["--origin", from]));
   assert.equal(unreachable.code, 2);
   assert.equal(/** @type {any} */ (await run([])).code, 2);
+});
+
+test("an address the check cannot read is exit 2 or skipped, and what had nothing to try is said", async () => {
+  const bad = /** @type {any} */ (await run(["--origin", "not a url"]));
+  assert.equal(bad.code, 2, bad.stderr);
+  const server = createServer((req, res) => {
+    if (req.url !== "/") return void res.writeHead(404).end();
+    res
+      .writeHead(200, { "Content-Type": "text/html" })
+      .end('<script src="http://["></script><a href="http://[">x</a>');
+  });
+  const from = await listen(server);
+  try {
+    const { code, stdout, stderr } = /** @type {any} */ (
+      await run(["--origin", "https://example.com", "--from", from])
+    );
+    assert.equal(code, 1, stderr);
+    assert.match(stdout, /^::notice title=T2::\S+ not measured/m);
+    assert.match(stdout, /^::notice title=A5::\S+ not measured/m);
+  } finally {
+    server.close();
+  }
 });

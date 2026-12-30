@@ -237,3 +237,16 @@ test("site-api's maintenance has one name and shape on every site", async () => 
   });
   assert.equal(siteApiMaintenanceJob(run, { timeoutMs: 20_000 }).timeoutMs, 20_000);
 });
+
+test("a job that says it was refused is recorded failed with history off too", async () => {
+  const store = d1(CRON_SQL);
+  const job = {
+    name: "charge",
+    everyMinutes: 60,
+    run: async () => ({ outcome: "refused", reason: "switched off" }),
+  };
+  const [outcome] = await runJobs(store, [job]);
+  assert.equal(outcome.status, "refused");
+  const row = store.db.prepare("SELECT last_ok_at, last_error FROM cron_runs").get();
+  assert.deepEqual({ ...row }, { last_ok_at: null, last_error: "switched off" });
+});

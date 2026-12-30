@@ -48,7 +48,14 @@ import {
 } from "./ai-audit-conformance.mjs";
 import { auditModels, auditProse } from "./ai-audit-prose.mjs";
 import { auditTools, burst, declaredCapabilities } from "./ai-audit-tools.mjs";
-import { DISCOVER, MCP_HEADERS, TIMEOUT_MS, VERSION, objectBody } from "./ai-audit-wire.mjs";
+import {
+  DISCOVER,
+  MCP_HEADERS,
+  TIMEOUT_MS,
+  VERSION,
+  objectBody,
+  rebased,
+} from "./ai-audit-wire.mjs";
 import { finish as finishRun } from "./findings.mjs";
 import { probeFetch } from "../http.mjs";
 
@@ -114,7 +121,7 @@ const ctx = { get, report };
  * @returns {Promise<{ url: string, res: Response | null, why: string }>}
  */
 async function get(url, init = {}) {
-  const requested = from && url.startsWith(origin) ? from + url.slice(origin.length) : url;
+  const requested = rebased(url, origin, from);
   const got = await probeFetch(requested, init, {
     userAgent: "site-runtime-ai-audit",
     timeoutMs: TIMEOUT_MS,
@@ -334,10 +341,7 @@ async function auditMcp() {
   await auditTools(ctx, keyed, grant, values["tools-hash"]);
   if (!values["no-conformance"]) {
     const capabilities = await declaredCapabilities(ctx, keyed, grant);
-    const proxy = await grantProxy(
-      from && keyed.startsWith(origin) ? from + keyed.slice(origin.length) : keyed,
-      grant,
-    );
+    const proxy = await grantProxy(rebased(keyed, origin, from), grant);
     try {
       for (const scenario of SERVER_SCENARIOS) {
         await sleep(WINDOW_MS);

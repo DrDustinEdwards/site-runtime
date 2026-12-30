@@ -218,3 +218,13 @@ test("standardHealth answers 200 with the media, images, rate limiter and cron c
     ["db", "backup", "media", "images", "rate_limiter", "cron"],
   );
 });
+
+test("the backup warning in the body is scrubbed like a check's detail", async () => {
+  const response = await healthResponse({
+    backup: async () => ({ warning: `dump failed for x@example.com ${"y".repeat(300)}` }),
+    backupTtlMs: 0,
+  });
+  const { backup } = await response.json();
+  assert.match(backup.warning, /^dump failed for \[email\] y+$/);
+  assert.equal(backup.warning.length, 200);
+});

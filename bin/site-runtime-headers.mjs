@@ -27,8 +27,11 @@ try {
   const headers = {};
   for (const line of values.header ?? []) {
     const at = line.indexOf(":");
-    if (at < 1) throw new Error(`--header ${JSON.stringify(line)} is not "Name: value"`);
-    headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    const name = line.slice(0, at).trim();
+    // A line break would add lines of its own to the file, and a blank or spaced name is no header.
+    if (at < 1 || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(name) || /[\r\n]/.test(line))
+      throw new Error(`--header ${JSON.stringify(line)} is not "Name: value"`);
+    headers[name] = line.slice(at + 1).trim();
   }
   writeFileSync(values.out, staticHeaders(siteEntry(values.site), { headers }).file);
 } catch (error) {

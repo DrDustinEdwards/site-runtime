@@ -22,6 +22,9 @@ export const SERVER_SCENARIOS = ["server-stateless", "http-header-validation", "
 export async function grantProxy(/** @type {string} */ target, /** @type {string} */ grant) {
   /** @param {import("node:http").IncomingMessage} req @param {import("node:http").ServerResponse} res */
   const proxy = async (req, res) => {
+    // The grant goes out for the one endpoint the suite was given, and for no other path asked of this port.
+    if (new URL(req.url ?? "", "http://127.0.0.1").pathname !== "/mcp")
+      return void res.writeHead(404).end();
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) {
       if (
