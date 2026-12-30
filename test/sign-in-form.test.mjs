@@ -153,11 +153,11 @@ test("a right code redirects with only the session cookies; a wrong one stays on
   assert.equal(ok.location, "/passkey?next=%2Fconsole");
   assert.deepEqual(ok.headers.getSetCookie(), ["session=s; HttpOnly; Secure; SameSite=Lax"]);
   assert.deepEqual(signedIn.seen[0].body, { email: "a@example.com", otp: "123456" });
-  // Only the cookie that says this browser asked for the code goes on, never the browser's others.
+  // Only the cookies that say this browser asked for the code and name its device go on, never its others.
   const withBinding = new Request(request(), {
     headers: {
       ...Object.fromEntries(request().headers),
-      cookie: "other=1; __Secure-better-auth.code_browser=b",
+      cookie: "other=1; __Secure-better-auth.code_browser=b; __Secure-better-auth.device=d",
     },
   });
   const bound = fakeAuth(() => json(400, { code: "INVALID_OTP" }));
@@ -167,7 +167,10 @@ test("a right code redirects with only the session cookies; a wrong one stays on
     page({ intent: "code", email: "a@example.com", code: "000000" }),
     site,
   );
-  assert.equal(bound.seen[0].headers.get("cookie"), "__Secure-better-auth.code_browser=b");
+  assert.equal(
+    bound.seen[0].headers.get("cookie"),
+    "__Secure-better-auth.code_browser=b; __Secure-better-auth.device=d",
+  );
 
   for (const [code, kind] of [
     ["INVALID_OTP", "wrong"],
@@ -513,6 +516,86 @@ test("PLANT: the code works only in the browser that asked for it, and another b
     (await post("/sign-in/email-otp", { email, otp: appCode }, cookieHeader(app))).status,
     200,
   );
+});
+
+test("a typed code keeps the browser's device and place, so a second one is no new device", async (t) => {
+  // Workers keeps a request's `cf` when it is given to `new Request`; Node drops it, so this stands in.
+  const NodeRequest = globalThis.Request;
+  globalThis.Request = class extends NodeRequest {
+    constructor(input, init) {
+      super(input, init);
+      this.cf = init?.cf;
+    }
+  };
+  t.after(() => void (globalThis.Request = NodeRequest));
+  const notices = [];
+  const { auth, mails, mem, post } = await realSignIn(
+    {},
+    { sessionDetails: true, sendSecurityNotice: async (kind) => void notices.push(kind) },
+  );
+  const email = "reader@example.com";
+  const typed = async (cookie) => {
+    const asked = await post("/sign-in/magic-link", { email, callbackURL: "/" });
+    const browser = new Request("https://example.com/login", {
+      method: "POST",
+      headers: {
+        origin: "https://example.com",
+        "user-agent": "UA",
+        cookie: `other=1; ${cookieHeader(asked)}${cookie}`,
+      },
+      cf: { city: "Portland", region: "Oregon", country: "US" },
+    });
+    const done = await signInFormAction(
+      auth,
+      browser,
+      page({ intent: "code", email, code: mails.at(-1).code }),
+      site,
+    );
+    assert.equal(done.location, "/passkey?next=%2F");
+    return done.headers.getSetCookie().find((c) => /\.device=/.test(c));
+  };
+  const device = await typed("");
+  assert.ok(device, "the first sign-in sets the device cookie");
+  await typed(`; ${device.split(";")[0]}`);
+  assert.equal(mem.session.length, 2);
+  assert.ok(mem.session[0].deviceId);
+  assert.equal(mem.session[1].deviceId, mem.session[0].deviceId);
+  assert.equal(mem.session[1].location, "Portland, Oregon, United States");
+  assert.deepEqual(notices, []);
+});
+
+test("a sign-in as someone else in a signed-in browser is told to the one who signed in", async () => {
+  const notices = [];
+  const { auth, mails, post } = await realSignIn(
+    {},
+    { sendSecurityNotice: async (kind, notice) => void notices.push([kind, notice.user.email]) },
+  );
+  const signIn = async (email, userAgent, cookie = "") => {
+    const asked = await post("/sign-in/magic-link", { email, callbackURL: "/" });
+    const res = await auth.handler(
+      new Request("https://example.com/api/auth/sign-in/email-otp", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          origin: "https://example.com",
+          "user-agent": userAgent,
+          cookie: `${cookieHeader(asked)}${cookie}`,
+        },
+        body: JSON.stringify({ email, otp: mails.at(-1).code }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    return cookieHeader(res)
+      .split("; ")
+      .find((c) => /session_token=/.test(c));
+  };
+  const laptop = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0.0.0 Safari/537.36";
+  await signIn("second@example.com", "Mozilla/5.0 (iPhone) Version/19.0 Mobile Safari/604.1");
+  const first = await signIn("first@example.com", laptop);
+  assert.deepEqual(notices, []);
+  // The laptop still holds the first person's session when the second signs in on it.
+  await signIn("second@example.com", laptop, `; ${first}`);
+  assert.deepEqual(notices, [["new-device", "second@example.com"]]);
 });
 
 test("a social start goes through the handler, so Better Auth's limiter counts it", async () => {

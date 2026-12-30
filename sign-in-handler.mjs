@@ -1,4 +1,5 @@
 import { CODE_COOKIE } from "./sign-in-link.mjs";
+import { DEVICE_COOKIE } from "./sign-in-sessions.mjs";
 
 /** The form field that says the post is a typed code, not a link request. */
 export const SIGN_IN_INTENT = "intent";
@@ -20,6 +21,7 @@ function handlerURL(auth, request, path) {
 
 /**
  * One signed-out POST through Better Auth's handler, never `auth.api`: only the handler runs its per-address limiter.
+ * The browser request's `cf` goes with it, so a session made here records its place (`coarseLocation`).
  * @param {AuthLike} auth @param {Request} request @param {string} path @param {Headers} headers @param {unknown} body
  */
 export const postToHandler = (auth, request, path, headers, body) =>
@@ -28,13 +30,14 @@ export const postToHandler = (auth, request, path, headers, body) =>
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      cf: request.cf,
     }),
   );
 
 /**
  * The headers Better Auth's handler is handed for a signed-out POST: the origin it checks, the address its limiter
- * counts and the user agent; for a typed code, the one cookie that says this browser asked for it (CODE_COOKIE, under
- * any prefix), never the browser's other cookies.
+ * counts and the user agent; for a typed code, the cookie that says this browser asked for it and the one that names
+ * its device (CODE_COOKIE and DEVICE_COOKIE, under any prefix), never the browser's other cookies.
  * @param {Request} request
  * @param {{ codeCookie?: boolean }} [options]
  */
@@ -48,7 +51,9 @@ export function forwardedHeaders(request, { codeCookie = false } = {}) {
     const held = (request.headers.get("cookie") ?? "")
       .split(";")
       .map((part) => part.trim())
-      .filter((part) => part.split("=")[0].endsWith(`.${CODE_COOKIE}`));
+      .filter((part) =>
+        [CODE_COOKIE, DEVICE_COOKIE].some((name) => part.split("=")[0].endsWith(`.${name}`)),
+      );
     if (held.length) headers.set("cookie", held.join("; "));
   }
   return headers;
