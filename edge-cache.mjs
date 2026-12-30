@@ -169,7 +169,7 @@ const tracking = (/** @type {string} */ name) =>
 /**
  * The Renderer's cache key: the path, then the query without `TRACKING_PARAMS`, sorted so `?a&b` and `?b&a` share one
  * entry. A custom `cf.cacheKey` replaces the platform's own. `dimensions` are what else the page varies by (a theme
- * cookie), each added as `;name=value` after the query.
+ * cookie), each added as `;name=value` after the query, sorted by name so the order a browser sends its cookies in makes no second entry.
  * @param {URL | string} url
  * @param {{ dimensions?: Record<string, string | undefined> }} [options]
  */
@@ -180,6 +180,7 @@ export function cacheKey(url, { dimensions = {} } = {}) {
   const search = params.length ? `?${new URLSearchParams(params)}` : "";
   const extra = Object.entries(dimensions)
     .filter(([, value]) => value !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([name, value]) => `;${name}=${encodeURIComponent(/** @type {string} */ (value))}`)
     .join("");
   return `${u.pathname}${search}${extra}`;

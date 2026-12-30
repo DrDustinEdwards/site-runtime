@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defineSite, siteWorker } from "../worker.mjs";
+import { defineSite, siteRenderer, siteWorker } from "../worker.mjs";
 
 const build = { routes: { root: { path: "" } }, assets: { routes: { root: { css: [] } } } };
 
@@ -81,7 +81,102 @@ test("any other cookie, a write or a refused path never reaches the Renderer", a
   assert.equal(signedIn.headers.get("X-Set"), "1");
   await fetch(new Request("https://example.com/account"));
   await fetch(new Request("https://example.com/about", { method: "POST" }));
+  await fetch(new Request("https://example.com/about", { method: "OPTIONS" }));
+  // A cookie sent twice has no one value to key the stored page on.
+  await fetch(
+    new Request("https://example.com/about", { headers: { Cookie: "theme=dark; theme=light" } }),
+  );
   assert.equal(stored.length, 0);
+});
+
+test("public cookies sent in another order share one stored page", async () => {
+  const { fetch, stored } = harness({ publicCookies: ["theme", "size"] });
+  for (const Cookie of ["theme=dark; size=l", "size=l; theme=dark"])
+    await fetch(new Request("https://example.com/about", { headers: { Cookie } }));
+  assert.deepEqual(
+    stored.map((s) => s.key),
+    Array(2).fill("/about;host=example.com;size=l;theme=dark"),
+  );
+});
+
+test("a throw in `wrap`, outside the gateway, is the same 500 with the security set", async () => {
+  const error = console.error;
+  /** @type {string[]} */
+  const lines = [];
+  console.error = (/** @type {string} */ line) => void lines.push(String(line));
+  try {
+    const { fetch } = harness({
+      wrap: () => () => {
+        throw new Error("wrap failed");
+      },
+    });
+    const answer = await fetch(new Request("https://example.com/about"));
+    assert.equal(answer.status, 500);
+    assert.equal(answer.headers.get("X-Set"), "1");
+    assert.ok(lines.some((line) => line.includes("gateway_error")));
+  } finally {
+    console.error = error;
+  }
+});
+
+/** The Renderer over a site whose every page is `page()`. */
+function renderer(/** @type {() => Response} */ page, options = {}) {
+  const site = defineSite({
+    name: "Sample",
+    serverBuild: async () => /** @type {any} */ (build),
+    withSecurityHeaders: (response) => response,
+    ...options,
+  });
+  site.render = async () => page();
+  class Base {
+    /** @param {any} ctx @param {any} env */
+    constructor(ctx, env) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  }
+  const Renderer = /** @type {any} */ (siteRenderer(/** @type {any} */ (Base), site));
+  return () => new Renderer({ waitUntil() {} }, {}).fetch(new Request("https://example.com/a.md"));
+}
+
+test("a shared page that names no tag is stored under the pages tag, so a purge reaches it; its own tag is kept", async () => {
+  const shared = (/** @type {Record<string, string>} */ more = {}) =>
+    renderer(
+      () => new Response("# a", { headers: { "Cache-Control": "public, max-age=0", ...more } }),
+    )();
+  const bare = await shared();
+  assert.match(bare.headers.get("Cloudflare-CDN-Cache-Control") ?? "", /^max-age=86400/);
+  assert.equal(bare.headers.get("Cache-Tag"), "pages");
+  assert.equal((await shared({ "Cache-Tag": "post:a" })).headers.get("Cache-Tag"), "post:a");
+  const live = await renderer(
+    () => new Response("x", { headers: { "Cache-Control": "no-store" } }),
+  )();
+  assert.equal(live.headers.get("Cache-Tag"), null);
+});
+
+test("a publicPages lookup that throws or rejects leaves the page unstored, not a 500", async () => {
+  const warn = console.warn;
+  /** @type {string[]} */
+  const lines = [];
+  console.warn = (/** @type {string} */ line) => void lines.push(String(line));
+  try {
+    for (const publicPages of [
+      () => {
+        throw new Error("lookup failed");
+      },
+      async () => {
+        throw new Error("lookup failed");
+      },
+    ]) {
+      const page = await renderer(() => new Response("<p>page</p>"), { publicPages })();
+      assert.equal(page.status, 200);
+      assert.equal(page.headers.get("Cache-Control"), "private, no-store");
+      assert.equal(page.headers.get("Cloudflare-CDN-Cache-Control"), "no-store");
+    }
+    assert.equal(lines.filter((line) => line.includes("public_pages_failed")).length, 2);
+  } finally {
+    console.warn = warn;
+  }
 });
 
 test("the canonical move and security.txt are answered before the page", async () => {

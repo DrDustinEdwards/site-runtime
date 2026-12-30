@@ -5,6 +5,7 @@ import { cloudflareContext, cspNonceContext, serverTimingContext } from "./conte
 import { CSP_REPORT_PATH, generateNonce } from "./csp.mjs";
 import {
   EDGE_CACHE_HEADER,
+  PAGES_CACHE_TAG,
   SHARED_CACHE_CONTROL,
   publicPageHeaders,
   settleCacheHeaders,
@@ -132,18 +133,31 @@ export function siteRenderer(Base, site) {
         // The Renderer runs in the reader's city, not where placement puts the gateway: its reads go to the nearest
         // copy of D1 when read replication is on (./d1-session).
         const env = withNearestReads(this.env);
-        const shared = options.publicPages?.(new URL(request.url), env);
+        const url = new URL(request.url);
+        // Called inside a promise, so a lookup that throws is a failed lookup like one that rejects.
+        const shared = options.publicPages && (async () => options.publicPages?.(url, env))();
         shared?.catch(() => {}); // awaited only for a cacheable 200: a failing lookup must not go unhandled
         const rendered = await site.render(request, env, this.ctx, { nonce });
         if (shared && rendered.status === 200 && !rendered.headers.has("Cache-Control"))
-          for (const [name, value] of Object.entries(publicPageHeaders(await shared)))
-            rendered.headers.set(name, value);
-        // With no edge lifetime the Workers cache reads `max-age=0` and keeps nothing a purge could reach.
-        if (
-          rendered.headers.get("Cache-Control") === SHARED_CACHE_CONTROL &&
-          !rendered.headers.has(EDGE_CACHE_HEADER)
-        )
-          rendered.headers.set(EDGE_CACHE_HEADER, DEFAULT_EDGE_LIFETIME);
+          try {
+            for (const [name, value] of Object.entries(publicPageHeaders(await shared)))
+              rendered.headers.set(name, value);
+          } catch (error) {
+            // The page drew: it goes out unstored (settleCacheHeaders) instead of as a 500.
+            logEvent(
+              "public_pages_failed",
+              { path: url.pathname, error },
+              { level: "warn", tokenPath },
+            );
+          }
+        if (rendered.headers.get("Cache-Control") === SHARED_CACHE_CONTROL) {
+          // With no edge lifetime the Workers cache reads `max-age=0` and keeps nothing a purge could reach.
+          if (!rendered.headers.has(EDGE_CACHE_HEADER))
+            rendered.headers.set(EDGE_CACHE_HEADER, DEFAULT_EDGE_LIFETIME);
+          // With no tag no purge reaches the stored page: it takes the tag every write purges.
+          if (!rendered.headers.has("Cache-Tag"))
+            rendered.headers.set("Cache-Tag", PAGES_CACHE_TAG);
+        }
         const secured = await site.earlyHints(
           options.withSecurityHeaders(rendered, request, pageNonce(rendered, nonce), env),
         );

@@ -7,13 +7,14 @@ import { SPECULATION_RULES_HEADER } from "./prefetch.mjs";
 /**
  * @param {Request} request
  * @param {readonly string[]} publicCookies
- * @returns {Record<string, string> | null} the public cookies' values, or null when any other cookie is present
+ * @returns {Record<string, string> | null} the public cookies' values, or null when any other cookie is present or one is repeated
  */
 export function publicCookieValues(request, publicCookies) {
   /** @type {Record<string, string>} */
-  const values = {};
+  const values = Object.create(null);
   for (const [name, value] of cookiePairs(request)) {
-    if (!publicCookies.includes(name)) return null;
+    // A name sent twice has no one value: the key would hold one and the page could be drawn for the other.
+    if (!publicCookies.includes(name) || name in values) return null;
     values[name] = value;
   }
   return values;

@@ -272,7 +272,7 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
 
     const cookies = publicCookieValues(request, publicCookies);
     if (
-      !isWrite(request) &&
+      (request.method === "GET" || request.method === "HEAD") &&
       cookies &&
       url.pathname !== "/health" &&
       (options.cacheable?.(request, url, env) ?? true)
@@ -298,30 +298,40 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
   }
 
   /**
+   * The answer when the gateway, or the idle check or `wrap` around it, throws.
+   * @param {unknown} error
+   * @param {Request} request
+   * @param {E} env
+   */
+  function failed(error, request, env) {
+    // D1 or R2 down for a moment is a 503 the reader or crawler retries (log.mjs databaseDownStatus), not a 500.
+    const down = isDatabaseDown(error);
+    const path = new URL(request.url).pathname;
+    logEvent("gateway_error", { path, error }, { level: "error", tokenPath });
+    const answer = secure(
+      textResponse("Something went wrong on our side. Please try again.", down ? 503 : 500),
+      request,
+      undefined,
+      env,
+    );
+    if (down) {
+      answer.headers.set("Retry-After", String(DATABASE_DOWN_RETRY_AFTER));
+      answer.headers.set("Cache-Control", "no-store");
+    }
+    return answer;
+  }
+
+  /**
    * @param {Request} request
    * @param {E} env
    * @param {ExecutionContext} ctx
    */
   async function guarded(request, env, ctx) {
-    const path = new URL(request.url).pathname;
     let response;
     try {
       response = await gateway(request, env, ctx);
     } catch (error) {
-      // D1 or R2 down for a moment is a 503 the reader or crawler retries (log.mjs databaseDownStatus), not a 500.
-      const down = isDatabaseDown(error);
-      logEvent("gateway_error", { path, error }, { level: "error", tokenPath });
-      const answer = secure(
-        textResponse("Something went wrong on our side. Please try again.", down ? 503 : 500),
-        request,
-        undefined,
-        env,
-      );
-      if (down) {
-        answer.headers.set("Retry-After", String(DATABASE_DOWN_RETRY_AFTER));
-        answer.headers.set("Cache-Control", "no-store");
-      }
-      return answer;
+      return failed(error, request, env);
     }
     if (response.status === 404 && options.onNotFound)
       response = await options.onNotFound(response, request, env);
@@ -363,7 +373,10 @@ export function siteWorker(site, handlers = /** @type {H} */ ({})) {
     ) => {
       // After the answer: two imports of the build at once on an isolate's first request make vitest's mocker answer
       // with the unmocked module.
-      const response = await wrapped(request, env, ctx);
+      // The idle check and `wrap` run outside the gateway: what they throw gets the same answer and report.
+      const response = await (async () => wrapped(request, env, ctx))().catch((error) =>
+        failed(error, request, env),
+      );
       // The answer the visitor got, not one `wrap` asked for inside it: Prelum's markdownCopies asks the site for a
       // `.md` path first and fills in a 404 with a copy.
       const path = new URL(request.url).pathname;

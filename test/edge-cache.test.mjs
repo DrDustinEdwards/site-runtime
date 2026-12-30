@@ -172,6 +172,10 @@ test("the key drops tracking parameters, sorts the rest and adds the page's dime
     cacheKey("https://example.com/a?q=1", { dimensions: { theme: "dark", none: undefined } }),
     "/a?q=1;theme=dark",
   );
+  assert.equal(
+    cacheKey("https://example.com/a", { dimensions: { theme: "dark", host: "example.com" } }),
+    "/a;host=example.com;theme=dark",
+  );
 });
 
 test("a failed purge is kept until one succeeds, and /health warns with only its time", async () => {
