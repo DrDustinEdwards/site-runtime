@@ -17,7 +17,6 @@ import * as Y from "yjs";
 
 import { logEvent } from "../log.mjs";
 import {
-  addOnce,
   applyComment,
   MAX_ANCHOR,
   MAX_COMMENT,
@@ -225,15 +224,17 @@ export class DocRoom extends YServer {
     const store = this.comments;
     if (!store) return;
     const now = new Date().toISOString();
-    for (const [t, thread] of threads.entries()) {
+    for (const thread of threads) {
       const anchor = this.model.anchor
         ? this.model.anchor(this.document, thread.from, thread.to)
         : null;
       let parentId = null;
-      for (const [i, c] of thread.comments.entries()) {
+      for (const c of thread.comments) {
         const body = c.body.trim().slice(0, MAX_COMMENT);
         if (!body) continue;
-        const id = await addOnce(store, [this.name, t, i, c.createdAt], {
+        const id = crypto.randomUUID();
+        await store.add({
+          id,
           parentId,
           personId: c.personId,
           body,
