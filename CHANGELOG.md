@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 1.7.0
+
+### Minor Changes
+
+- `./signup-source`: `signupVia(sources, cookie)` remembers which listing sent a sign-up (`?via=`), which Foxing and Foxhound each wrote themselves.
+
 ## 1.6.2
 
 ### Patch Changes
