@@ -73,6 +73,7 @@ const home = `<!doctype html><html><head>
 <img src="/img/hero.jpg?w=1200" srcset="/img/hero.jpg?w=1200 1200w" sizes="100vw" width="1200" height="800" alt="A field at dawn" loading="lazy" decoding="async">
 <p>${"Words that take up the screen. ".repeat(150)}</p>
 <img src="/late.png" width="600" height="400" alt="A late chart">
+<img src="/logo.svg" width="120" height="40" alt="Example" decoding="async">
 <img src="/media/big.png" alt="big.png" loading="lazy" decoding="async">
 <img src="/media/big.png" width="400" height="200" alt="A chart of cases" loading="lazy" decoding="async">
 <img src="/x.jpg" width="10" height="10" loading="lazy" decoding="async">
@@ -237,7 +238,8 @@ test("one planted mistake from each family is found, on the page or the file tha
     /hero\.jpg\?w=1200 is the largest image above the fold at 1440 px, likely the largest paint, with no fetchpriority="high"/,
   );
   assert.doesNotMatch(details("A5"), /at 390 px/);
-  // A6: the lazy hero above the fold; below it, an eager image and its preload. The eager logo in the header passes.
+  // A6: the lazy hero above the fold; below it, an eager image and its preload. The eager logo in the header
+  // passes, and so does its repeat below, which the header already fetched.
   assert.match(
     details("A6"),
     /\/late\.png is below the fold \(y≈\d+ at 390, y≈\d+ at 1440\) and not lazy \(no loading attribute\), no decoding="async"/,

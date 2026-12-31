@@ -159,6 +159,14 @@ export async function auditPage({
     };
   };
 
+  // A file an eager image above the fold has already fetched costs nothing to show again (a header's logo repeated in
+  // the footer), so the repeat need not be lazy: on a short page it is on the first screen, on a long one it is not.
+  const fetched = new Set(
+    imgs
+      .filter((i) => i.attrs.loading?.toLowerCase() !== "lazy" && !i.attrs.srcset && fold(i).above)
+      .map((i) => absolute(i.attrs.src)),
+  );
+
   /** @type {Set<string>} */
   const sizeUrls = new Set();
   let contentImages = 0;
@@ -192,7 +200,7 @@ export async function auditPage({
     const where = fold(img);
     if (where.below) {
       const wrong = [];
-      if (!lazy)
+      if (!lazy && !(fetched.has(src) && !attrs.srcset))
         wrong.push(
           attrs.loading ? `loading="${attrs.loading}"` : "not lazy (no loading attribute)",
         );
