@@ -21,7 +21,8 @@
  *   over Cloudflare's 1,200 px AVIF limit, and one the route sends on to its WebP because the binding wrote WebP); A4 an <img>
  *   without width and height; A5 more than one fetchpriority=high image, a lazy one, or a largest image above the fold
  *   (bigger than any text there) that is lazy or not high; A6 an image below the fold that is not lazy and async or is
- *   high, a lazy image above it, or a preload of one below it; A7 a file, the srcset candidate a browser picks or the
+ *   high, a lazy image above it, or a preload of one below it (a repeat of a file an eager
+ *   image above the fold already fetched need not be lazy); A7 a file, the srcset candidate a browser picks or the
  *   src, more than 1.5 times its shown width times the DPR (2 for a lone-file slot of 48 px or less, an icon); A12 a srcset size URL without `immutable` or that is not an
  *   edge HIT when asked again, and an original with no ETag or that does not answer 304 to it.
  * - B1 an <img> with no alt; B2 an alt that is the file name, "image", "photo" or a URL.
