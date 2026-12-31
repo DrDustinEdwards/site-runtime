@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 1.7.1
+
+### Patch Changes
+
+- The images audit no longer asks a repeated, already-fetched image below the fold to be lazy.
+
 ## 1.7.0
 
 ### Minor Changes
