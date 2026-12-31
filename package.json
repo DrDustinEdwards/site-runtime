@@ -86,6 +86,7 @@
     "security-txt.mjs",
     "encoding.mjs",
     "signed-token.mjs",
+    "signup-source.mjs",
     "turnstile.mjs",
     "turnstile-key.mjs",
     "sign-in.mjs",
@@ -320,6 +321,10 @@
     "./signed-token": {
       "types": "./dist/signed-token.d.mts",
       "default": "./signed-token.mjs"
+    },
+    "./signup-source": {
+      "types": "./dist/signup-source.d.mts",
+      "default": "./signup-source.mjs"
     },
     "./turnstile": {
       "types": "./dist/turnstile.d.mts",
