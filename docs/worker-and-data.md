@@ -649,6 +649,12 @@ if (!(await safeEqual(presentedToken, env.OPERATOR_TOKEN)))
 - It is async, since WebCrypto's digest is. A side that is not a string, or is empty, matches nothing, so an unset secret
   never admits an absent credential.
 
+## Signup source
+
+`./signup-source`: `signupVia(sources, cookie)` answers which listing or integration sent a sign-up. A link there carries
+`?via=<source>`. `remember(request, response)` keeps the first one a browser follows in the `__Host-<cookie>` cookie for
+thirty days, `held(request)` reads it, `named(url)` reads the address itself, and `isSource(value)` checks a stored one.
+
 ## Business details
 
 `./business` exports `BUSINESS_NAME`, the legal name, `BUSINESS_ADDRESS`, the mailing address, and `BUSINESS_PHONE` with `BUSINESS_PHONE_HREF`, the phone number: public pages and the footer of every email read them from here, so one edit reaches every site.
