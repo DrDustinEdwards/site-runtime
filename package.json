@@ -741,7 +741,8 @@
     }
   },
   "overrides": {
-    "@cloudflare/workers-types": "$@cloudflare/workers-types"
+    "@cloudflare/workers-types": "$@cloudflare/workers-types",
+    "glob@^14": "^15.0.14"
   },
   "engines": {
     "node": ">=24"
