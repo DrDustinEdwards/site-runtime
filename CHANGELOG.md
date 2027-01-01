@@ -1,5 +1,11 @@
 # @dustinedwards/site-runtime
 
+## 1.7.2
+
+### Patch Changes
+
+- The images audit reads an image inside a popover as hidden, as it does one in a closed dialog.
+
 ## 1.7.1
 
 ### Patch Changes
