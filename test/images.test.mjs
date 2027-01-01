@@ -70,6 +70,7 @@ const home = `<!doctype html><html><head>
 <meta property="og:image" content="https://example.com/card.jpg"><meta property="og:image:type" content="image/jpeg"><meta name="twitter:card" content="summary">
 <link rel="preload" as="image" href="/late.png">
 </head><body><header><img src="/logo.svg" width="120" height="40" alt="Example"></header><main>
+<div popover="manual"><img src="/menu.png" width="120" height="180" alt="A cover in a closed menu" loading="lazy" decoding="async"></div>
 <img src="/img/hero.jpg?w=1200" srcset="/img/hero.jpg?w=1200 1200w" sizes="100vw" width="1200" height="800" alt="A field at dawn" loading="lazy" decoding="async">
 <p>${"Words that take up the screen. ".repeat(150)}</p>
 <img src="/late.png" width="600" height="400" alt="A late chart">
@@ -250,6 +251,7 @@ test("one planted mistake from each family is found, on the page or the file tha
   );
   assert.match(details("A6"), /hero\.jpg\?w=1200 is loading="lazy" above the fold/);
   assert.doesNotMatch(details("A6"), /logo/);
+  assert.doesNotMatch(details("A6"), /menu\.png/);
   // A7 on a file with no srcset, judged at the DPR; A12 on a second request, an ETag and its 304.
   assert.match(
     details("A7"),
