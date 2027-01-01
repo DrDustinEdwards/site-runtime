@@ -128,6 +128,8 @@ export function placeImages(root, vp, fileOf) {
   const hidden = (/** @type {El} */ el) =>
     HIDDEN.has(el.tag) ||
     el.attrs.hidden !== undefined ||
+    // A popover is closed until something opens it, as a dialog is (a header's menu).
+    el.attrs.popover !== undefined ||
     /display\s*:\s*none/i.test(el.attrs.style ?? "") ||
     (el.parent?.tag === "details" && el.parent.attrs.open === undefined && el.tag !== "summary");
   /** @param {El} el @param {number} column */
